@@ -1,0 +1,32 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-custom-undeclared",
+  "kind": "validate",
+  "description": "A custom id with no definition in custom_fields.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.demo.thing"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_CUSTOM_UNDECLARED",
+        "path": "/fields/0/id"
+      }
+    ]
+  }
+}

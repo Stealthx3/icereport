@@ -1,0 +1,46 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-custom-duplicate",
+  "kind": "validate",
+  "description": "Two definitions with the same id.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.demo.flag"
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.demo.flag",
+          "class": "S0",
+          "type": "boolean",
+          "description": "A flag"
+        },
+        {
+          "id": "x.demo.flag",
+          "class": "S0",
+          "type": "boolean",
+          "description": "The same flag"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_CUSTOM_DUPLICATE",
+        "path": "/custom_fields/1/id"
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-param-lines-over-max",
+  "kind": "validate",
+  "description": "More lines than the entry's max_lines (log.excerpt allows 2000).",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "log.excerpt",
+          "params": {
+            "lines": 3000
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_PARAM_VALUE",
+        "path": "/fields/0/params/lines"
+      }
+    ]
+  }
+}

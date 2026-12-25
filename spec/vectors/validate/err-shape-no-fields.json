@@ -1,0 +1,28 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-shape-no-fields",
+  "kind": "validate",
+  "description": "At least one field.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": []
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SHAPE",
+        "path": ""
+      }
+    ]
+  }
+}

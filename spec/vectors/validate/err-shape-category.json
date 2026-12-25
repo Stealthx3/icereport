@@ -1,0 +1,32 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-shape-category",
+  "kind": "validate",
+  "description": "A category outside the list.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash-report",
+      "fields": [
+        {
+          "id": "app.version"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SHAPE",
+        "path": ""
+      }
+    ]
+  }
+}

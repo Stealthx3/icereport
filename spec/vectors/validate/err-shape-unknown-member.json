@@ -1,0 +1,35 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-shape-unknown-member",
+  "kind": "validate",
+  "description": "A misspelt member is refused (closed documents), so a typo can't widen collection.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version"
+        }
+      ],
+      "budget": {
+        "maxbytes": 4096
+      }
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SHAPE",
+        "path": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "ok-defaults-only",
+  "kind": "validate",
+  "description": "A request with no budget, policy or params gets the defaults: 32768 bytes, warn, each field's default level, lines and cap.",
+  "spec": [
+    "request.md#normalized-form"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "performance",
+      "fields": [
+        {
+          "id": "os.version"
+        },
+        {
+          "id": "hw.ram"
+        },
+        {
+          "id": "log.excerpt"
+        },
+        {
+          "id": "user.description"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "request": {
+        "schema": "icereport.request/1",
+        "category": "performance",
+        "fields": [
+          {
+            "id": "os.version",
+            "params": {
+              "granularity": "major",
+              "max_bytes": 128
+            }
+          },
+          {
+            "id": "hw.ram",
+            "params": {
+              "granularity": "band",
+              "max_bytes": 128
+            }
+          },
+          {
+            "id": "log.excerpt",
+            "params": {
+              "lines": 100,
+              "max_bytes": 32768
+            }
+          },
+          {
+            "id": "user.description",
+            "params": {
+              "max_bytes": 8192
+            }
+          }
+        ],
+        "custom_fields": [],
+        "budget": {
+          "max_bytes": 32768
+        },
+        "policy": "warn"
+      }
+    }
+  }
+}

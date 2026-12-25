@@ -1,0 +1,120 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "ok-custom-fields",
+  "kind": "validate",
+  "description": "Custom fields keep their definitions; their only param is max_bytes, from the definition or 4096.",
+  "spec": [
+    "request.md#normalized-form"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        },
+        {
+          "id": "x.icefin.server_major",
+          "purpose": "server API differences between major versions"
+        },
+        {
+          "id": "x.icefin.queue_state",
+          "purpose": "what the play queue held"
+        },
+        {
+          "id": "user.description",
+          "purpose": "what the user saw"
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.icefin.server_major",
+          "class": "S0",
+          "type": "enum",
+          "values": [
+            "10",
+            "11",
+            "12"
+          ],
+          "description": "Major version of the media server the app talks to"
+        },
+        {
+          "id": "x.icefin.queue_state",
+          "class": "S2",
+          "type": "json",
+          "description": "The play queue's item kinds and positions",
+          "max_bytes": 4096
+        }
+      ],
+      "policy": "strict"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "request": {
+        "schema": "icereport.request/1",
+        "category": "custom",
+        "fields": [
+          {
+            "id": "app.version",
+            "purpose": "match the build",
+            "params": {
+              "max_bytes": 128
+            }
+          },
+          {
+            "id": "x.icefin.server_major",
+            "purpose": "server API differences between major versions",
+            "params": {
+              "max_bytes": 4096
+            }
+          },
+          {
+            "id": "x.icefin.queue_state",
+            "purpose": "what the play queue held",
+            "params": {
+              "max_bytes": 4096
+            }
+          },
+          {
+            "id": "user.description",
+            "purpose": "what the user saw",
+            "params": {
+              "max_bytes": 8192
+            }
+          }
+        ],
+        "custom_fields": [
+          {
+            "id": "x.icefin.server_major",
+            "class": "S0",
+            "type": "enum",
+            "values": [
+              "10",
+              "11",
+              "12"
+            ],
+            "description": "Major version of the media server the app talks to"
+          },
+          {
+            "id": "x.icefin.queue_state",
+            "class": "S2",
+            "type": "json",
+            "description": "The play queue's item kinds and positions",
+            "max_bytes": 4096
+          }
+        ],
+        "budget": {
+          "max_bytes": 32768
+        },
+        "policy": "strict"
+      }
+    }
+  }
+}

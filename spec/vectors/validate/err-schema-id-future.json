@@ -1,0 +1,32 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-schema-id-future",
+  "kind": "validate",
+  "description": "A future major version is refused, not read as version 1.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/2",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SCHEMA_ID",
+        "path": ""
+      }
+    ]
+  }
+}

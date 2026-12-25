@@ -1,0 +1,88 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "ok-crash-minimal",
+  "kind": "validate",
+  "description": "The development plan's crash example normalizes with every default made explicit.",
+  "spec": [
+    "request.md#normalized-form"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        },
+        {
+          "id": "os.family",
+          "purpose": "platform-specific bug"
+        },
+        {
+          "id": "error.stacktrace",
+          "purpose": "locate the fault"
+        },
+        {
+          "id": "log.tail",
+          "purpose": "events before the fault",
+          "params": {
+            "lines": 200
+          }
+        }
+      ],
+      "budget": {
+        "max_bytes": 32768
+      },
+      "policy": "warn"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "request": {
+        "schema": "icereport.request/1",
+        "category": "crash",
+        "fields": [
+          {
+            "id": "app.version",
+            "purpose": "match the build",
+            "params": {
+              "max_bytes": 128
+            }
+          },
+          {
+            "id": "os.family",
+            "purpose": "platform-specific bug",
+            "params": {
+              "max_bytes": 128
+            }
+          },
+          {
+            "id": "error.stacktrace",
+            "purpose": "locate the fault",
+            "params": {
+              "max_bytes": 32768
+            }
+          },
+          {
+            "id": "log.tail",
+            "purpose": "events before the fault",
+            "params": {
+              "lines": 200,
+              "max_bytes": 65536
+            }
+          }
+        ],
+        "custom_fields": [],
+        "budget": {
+          "max_bytes": 32768
+        },
+        "policy": "warn"
+      }
+    }
+  }
+}

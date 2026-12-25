@@ -1,0 +1,15 @@
+{
+  "schema": "icereport.request/1",
+  "category": "ui",
+  "fields": [
+    { "id": "app.version",      "purpose": "match the build" },
+    { "id": "app.component",    "purpose": "which screen the problem is on" },
+    { "id": "os.family",        "purpose": "platform-specific bug" },
+    { "id": "os.desktop",       "purpose": "input handling differs between desktops and Game Mode" },
+    { "id": "attach.inputcaps", "purpose": "which controllers are connected and how they are mapped", "params": { "max_bytes": 30000 } },
+    { "id": "user.description", "purpose": "what the user saw" },
+    { "id": "user.steps",       "purpose": "how to reproduce it" }
+  ],
+  "budget": { "max_bytes": 49152 },
+  "policy": "warn"
+}

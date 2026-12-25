@@ -1,0 +1,35 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-param-granularity",
+  "kind": "validate",
+  "description": "A granularity that isn't on the field's ladder.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "os.version",
+          "params": {
+            "granularity": "exact"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_PARAM_VALUE",
+        "path": "/fields/0/params/granularity"
+      }
+    ]
+  }
+}

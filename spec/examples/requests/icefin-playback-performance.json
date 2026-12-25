@@ -1,0 +1,18 @@
+{
+  "schema": "icereport.request/1",
+  "category": "performance",
+  "fields": [
+    { "id": "app.version",      "purpose": "match the build" },
+    { "id": "app.channel",      "purpose": "know whether a nightly is involved" },
+    { "id": "os.family",        "purpose": "platform-specific bug" },
+    { "id": "os.version",       "purpose": "driver and codec support differ by release" },
+    { "id": "runtime.sandbox",  "purpose": "Flatpak and Snap change the decoder path" },
+    { "id": "hw.gpu",           "purpose": "hardware decoding depends on the GPU family" },
+    { "id": "hw.gpu_driver",    "purpose": "hardware decoding depends on the driver" },
+    { "id": "display.hdr",      "purpose": "HDR output takes a different path" },
+    { "id": "media.playback",   "purpose": "codec, container and decoder in use when playback stuttered" },
+    { "id": "log.tail",         "purpose": "player events before the stutter", "params": { "lines": 300 } },
+    { "id": "user.description", "purpose": "what the user saw" }
+  ],
+  "policy": "warn"
+}

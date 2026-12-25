@@ -1,0 +1,35 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-param-max-bytes-over-entry",
+  "kind": "validate",
+  "description": "A max_bytes above the entry's own cap (error.stacktrace: 32768).",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.stacktrace",
+          "params": {
+            "max_bytes": 40000
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_PARAM_VALUE",
+        "path": "/fields/0/params/max_bytes"
+      }
+    ]
+  }
+}

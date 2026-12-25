@@ -1,0 +1,911 @@
+{
+  "schema": "icereport.catalog/1",
+  "version": "1.0.0",
+  "fields": [
+    {
+      "id": "app.id",
+      "class": "S0",
+      "type": "token",
+      "title": "App id",
+      "description": "The app's reverse-DNS id or package name.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "app.version",
+      "class": "S0",
+      "type": "version",
+      "title": "App version",
+      "description": "The app's version string.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "app.build",
+      "class": "S0",
+      "type": "token",
+      "title": "App build",
+      "description": "Build id or source revision of the app binary.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "app.channel",
+      "class": "S0",
+      "type": "enum",
+      "title": "Release channel",
+      "description": "The channel this build came from.",
+      "source": "host",
+      "scrub": "validate",
+      "values": [
+        "stable",
+        "beta",
+        "nightly",
+        "dev"
+      ],
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "app.flags",
+      "class": "S0",
+      "type": "token_list",
+      "title": "Feature flags",
+      "description": "Feature flags or experiments enabled in this build or session.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 2048
+    },
+    {
+      "id": "app.component",
+      "class": "S0",
+      "type": "token",
+      "title": "Component",
+      "description": "The app's own name for the screen, module or subsystem involved.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "app.uptime",
+      "class": "S0",
+      "type": "integer",
+      "title": "App uptime",
+      "description": "Seconds since the app started.",
+      "source": "host",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "bucket",
+            "description": "under 1 min, 10 min, 1 h, 1 day, or longer"
+          },
+          {
+            "id": "exact",
+            "description": "Whole seconds"
+          }
+        ],
+        "default": "bucket"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "error.kind",
+      "class": "S0",
+      "type": "enum",
+      "title": "Error kind",
+      "description": "What sort of failure the host observed.",
+      "source": "host",
+      "scrub": "validate",
+      "values": [
+        "crash",
+        "panic",
+        "exception",
+        "assertion",
+        "hang",
+        "oom",
+        "other"
+      ],
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "error.code",
+      "class": "S0",
+      "type": "token",
+      "title": "Error code",
+      "description": "The app's own error code or symbolic name.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "report.repro",
+      "class": "S0",
+      "type": "enum",
+      "title": "Reproducibility",
+      "description": "How often the problem happens, as the user or host judged it.",
+      "source": "host",
+      "scrub": "validate",
+      "values": [
+        "always",
+        "sometimes",
+        "once",
+        "unknown"
+      ],
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "os.family",
+      "class": "S1",
+      "type": "enum",
+      "title": "OS family",
+      "description": "The operating system family.",
+      "source": "platform",
+      "scrub": "validate",
+      "values": [
+        "linux",
+        "windows",
+        "macos",
+        "ios",
+        "android",
+        "freebsd",
+        "web",
+        "other"
+      ],
+      "fingerprint_bits": 2,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "os.version",
+      "class": "S1",
+      "type": "version",
+      "title": "OS version",
+      "description": "The operating system version.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "major",
+            "description": "Major version, e.g. 15",
+            "fingerprint_bits": 3
+          },
+          {
+            "id": "minor",
+            "description": "Major and minor, e.g. 15.2",
+            "fingerprint_bits": 5
+          },
+          {
+            "id": "full",
+            "description": "The full version and build",
+            "fingerprint_bits": 8
+          }
+        ],
+        "default": "major"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "os.distro",
+      "class": "S1",
+      "type": "token",
+      "title": "Linux distribution",
+      "description": "Distribution id from os-release (ID), e.g. debian, fedora.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 4,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "os.arch",
+      "class": "S1",
+      "type": "enum",
+      "title": "CPU architecture",
+      "description": "The process's CPU architecture.",
+      "source": "platform",
+      "scrub": "validate",
+      "values": [
+        "x86_64",
+        "aarch64",
+        "armv7",
+        "x86",
+        "riscv64",
+        "wasm32",
+        "other"
+      ],
+      "fingerprint_bits": 1,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "os.desktop",
+      "class": "S1",
+      "type": "token",
+      "title": "Desktop session",
+      "description": "Desktop or session type, e.g. gnome, kde, sway, gamescope.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 3,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "runtime.sandbox",
+      "class": "S1",
+      "type": "enum",
+      "title": "Sandbox",
+      "description": "The packaging sandbox the app runs in.",
+      "source": "platform",
+      "scrub": "validate",
+      "values": [
+        "none",
+        "flatpak",
+        "snap",
+        "appimage",
+        "msix",
+        "app_sandbox",
+        "android",
+        "browser",
+        "other"
+      ],
+      "fingerprint_bits": 1,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "runtime.libraries",
+      "class": "S1",
+      "type": "token_list",
+      "title": "Library versions",
+      "description": "Versions of libraries the app loaded, as name/version tokens, e.g. qt/6.8.2.",
+      "source": "host",
+      "scrub": "validate",
+      "fingerprint_bits": 3,
+      "params": [],
+      "max_bytes": 2048
+    },
+    {
+      "id": "device.form_factor",
+      "class": "S1",
+      "type": "enum",
+      "title": "Form factor",
+      "description": "The device's form factor.",
+      "source": "platform",
+      "scrub": "validate",
+      "values": [
+        "desktop",
+        "laptop",
+        "handheld",
+        "tv",
+        "phone",
+        "tablet",
+        "other"
+      ],
+      "fingerprint_bits": 2,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "device.model",
+      "class": "S1",
+      "type": "token",
+      "title": "Device model",
+      "description": "The device's model, for phones, handhelds and prebuilt machines.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "vendor",
+            "description": "Vendor only, e.g. AMD",
+            "fingerprint_bits": 3
+          },
+          {
+            "id": "family",
+            "description": "Vendor and family or series",
+            "fingerprint_bits": 6
+          },
+          {
+            "id": "model",
+            "description": "The exact model string",
+            "fingerprint_bits": 10
+          }
+        ],
+        "default": "family"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "hw.cpu",
+      "class": "S1",
+      "type": "token",
+      "title": "CPU",
+      "description": "The processor.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "vendor",
+            "description": "Vendor only, e.g. AMD",
+            "fingerprint_bits": 2
+          },
+          {
+            "id": "family",
+            "description": "Vendor and family or series",
+            "fingerprint_bits": 5
+          },
+          {
+            "id": "model",
+            "description": "The exact model string",
+            "fingerprint_bits": 9
+          }
+        ],
+        "default": "family"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "hw.cpu_cores",
+      "class": "S1",
+      "type": "integer",
+      "title": "CPU cores",
+      "description": "Logical CPU count.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "band",
+            "description": "1-2, 3-4, 5-8, 9-16, 17 or more",
+            "fingerprint_bits": 2
+          },
+          {
+            "id": "exact",
+            "description": "The exact count",
+            "fingerprint_bits": 3
+          }
+        ],
+        "default": "band"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "hw.ram",
+      "class": "S1",
+      "type": "integer",
+      "title": "Memory",
+      "description": "Installed memory in MiB.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "band",
+            "description": "under 4, 4-8, 8-16, 16-32, 32-64, 64 GiB or more",
+            "fingerprint_bits": 2
+          },
+          {
+            "id": "exact",
+            "description": "MiB",
+            "fingerprint_bits": 4
+          }
+        ],
+        "default": "band"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "hw.gpu",
+      "class": "S1",
+      "type": "token",
+      "title": "GPU",
+      "description": "The graphics adapter in use.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "vendor",
+            "description": "Vendor only, e.g. AMD",
+            "fingerprint_bits": 2
+          },
+          {
+            "id": "family",
+            "description": "Vendor and family or series",
+            "fingerprint_bits": 5
+          },
+          {
+            "id": "model",
+            "description": "The exact model string",
+            "fingerprint_bits": 9
+          }
+        ],
+        "default": "family"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "hw.gpu_driver",
+      "class": "S1",
+      "type": "token",
+      "title": "GPU driver",
+      "description": "Graphics driver name and version, e.g. mesa/25.0.3.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "name",
+            "description": "Driver name only",
+            "fingerprint_bits": 2
+          },
+          {
+            "id": "major",
+            "description": "Name and major version",
+            "fingerprint_bits": 4
+          },
+          {
+            "id": "full",
+            "description": "Name and full version",
+            "fingerprint_bits": 7
+          }
+        ],
+        "default": "major"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "display.resolution",
+      "class": "S1",
+      "type": "token",
+      "title": "Display resolution",
+      "description": "Resolution of the display showing the app, as WIDTHxHEIGHT.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "class",
+            "description": "sd, hd, fhd, qhd, uhd or other",
+            "fingerprint_bits": 2
+          },
+          {
+            "id": "exact",
+            "description": "WIDTHxHEIGHT",
+            "fingerprint_bits": 6
+          }
+        ],
+        "default": "class"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "display.refresh",
+      "class": "S1",
+      "type": "integer",
+      "title": "Refresh rate",
+      "description": "Refresh rate in Hz.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "band",
+            "description": "under 60, 60, 61-120, over 120",
+            "fingerprint_bits": 1
+          },
+          {
+            "id": "exact",
+            "description": "Whole Hz",
+            "fingerprint_bits": 3
+          }
+        ],
+        "default": "band"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "display.scale",
+      "class": "S1",
+      "type": "integer",
+      "title": "Display scale",
+      "description": "UI scale factor in percent.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 2,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "display.hdr",
+      "class": "S1",
+      "type": "boolean",
+      "title": "HDR",
+      "description": "Whether the display is in an HDR mode.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 1,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "display.count",
+      "class": "S1",
+      "type": "integer",
+      "title": "Display count",
+      "description": "Number of connected displays.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 1,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "locale.language",
+      "class": "S1",
+      "type": "token",
+      "title": "UI language",
+      "description": "BCP 47 language subtag of the UI, e.g. en.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 4,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "locale.region",
+      "class": "S1",
+      "type": "token",
+      "title": "Locale region",
+      "description": "BCP 47 region subtag of the locale, e.g. CA. Formatting only; never used for location.",
+      "source": "platform",
+      "scrub": "validate",
+      "fingerprint_bits": 6,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "locale.timezone",
+      "class": "S1",
+      "type": "token",
+      "title": "Time zone",
+      "description": "The device's time zone.",
+      "source": "platform",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "offset",
+            "description": "UTC offset, e.g. UTC-08:00",
+            "fingerprint_bits": 4
+          },
+          {
+            "id": "zone",
+            "description": "IANA zone name",
+            "fingerprint_bits": 6
+          }
+        ],
+        "default": "offset"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "network.type",
+      "class": "S1",
+      "type": "enum",
+      "title": "Network type",
+      "description": "The kind of network link in use.",
+      "source": "platform",
+      "scrub": "validate",
+      "values": [
+        "none",
+        "ethernet",
+        "wifi",
+        "cellular",
+        "vpn",
+        "other"
+      ],
+      "fingerprint_bits": 2,
+      "params": [],
+      "max_bytes": 128
+    },
+    {
+      "id": "time.occurred",
+      "class": "S1",
+      "type": "token",
+      "title": "Time of the problem",
+      "description": "When the problem happened, RFC 3339 in UTC. Linkable to server logs, hence S1.",
+      "source": "host",
+      "scrub": "validate",
+      "granularity": {
+        "levels": [
+          {
+            "id": "day",
+            "description": "Date only",
+            "fingerprint_bits": 0
+          },
+          {
+            "id": "hour",
+            "description": "Date and hour",
+            "fingerprint_bits": 0
+          },
+          {
+            "id": "minute",
+            "description": "To the minute",
+            "fingerprint_bits": 0
+          },
+          {
+            "id": "exact",
+            "description": "As given, to the millisecond",
+            "fingerprint_bits": 0
+          }
+        ],
+        "default": "hour"
+      },
+      "params": [
+        "granularity"
+      ],
+      "max_bytes": 128
+    },
+    {
+      "id": "error.message",
+      "class": "S2",
+      "type": "text",
+      "title": "Error message",
+      "description": "The error's message text.",
+      "source": "host",
+      "scrub": "full",
+      "params": [],
+      "max_bytes": 4096
+    },
+    {
+      "id": "error.stacktrace",
+      "class": "S2",
+      "type": "stacktrace",
+      "title": "Stack trace",
+      "description": "The stack trace or backtrace of the fault.",
+      "source": "host",
+      "scrub": "full",
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 32768
+    },
+    {
+      "id": "log.tail",
+      "class": "S2",
+      "type": "log",
+      "title": "Log tail",
+      "description": "The last lines of the app's log before the report.",
+      "source": "host",
+      "scrub": "full",
+      "defaults": {
+        "lines": 200
+      },
+      "max_lines": 5000,
+      "params": [
+        "lines",
+        "window_seconds",
+        "max_bytes"
+      ],
+      "max_bytes": 65536
+    },
+    {
+      "id": "log.excerpt",
+      "class": "S2",
+      "type": "log",
+      "title": "Log excerpt",
+      "description": "Log lines the host chose around the fault.",
+      "source": "host",
+      "scrub": "full",
+      "defaults": {
+        "lines": 100
+      },
+      "max_lines": 2000,
+      "params": [
+        "lines",
+        "max_bytes"
+      ],
+      "max_bytes": 32768
+    },
+    {
+      "id": "network.error",
+      "class": "S2",
+      "type": "text",
+      "title": "Network error",
+      "description": "The failing request's error, status and URL (query strings and userinfo are scrubbed).",
+      "source": "host",
+      "scrub": "full",
+      "params": [],
+      "max_bytes": 4096
+    },
+    {
+      "id": "app.state",
+      "class": "S2",
+      "type": "json",
+      "title": "App state",
+      "description": "Host-chosen JSON describing app state at the time.",
+      "source": "host",
+      "scrub": "full",
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 16384
+    },
+    {
+      "id": "app.config",
+      "class": "S2",
+      "type": "json",
+      "title": "App settings",
+      "description": "Host-chosen JSON snapshot of the app's settings.",
+      "source": "host",
+      "scrub": "full",
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 16384
+    },
+    {
+      "id": "media.playback",
+      "class": "S2",
+      "type": "json",
+      "title": "Playback state",
+      "description": "For media apps: player state, container, codecs, tracks and decoder path. Stream URLs are scrubbed.",
+      "source": "host",
+      "scrub": "full",
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 16384
+    },
+    {
+      "id": "user.description",
+      "class": "S2",
+      "type": "text",
+      "title": "User's description",
+      "description": "What the user wrote about the problem. MIN-008 flags PII the scrubber finds in it.",
+      "source": "host",
+      "scrub": "full",
+      "params": [],
+      "max_bytes": 8192
+    },
+    {
+      "id": "user.steps",
+      "class": "S2",
+      "type": "text",
+      "title": "Steps to reproduce",
+      "description": "Steps to reproduce, as the user wrote them.",
+      "source": "host",
+      "scrub": "full",
+      "params": [],
+      "max_bytes": 8192
+    },
+    {
+      "id": "attach.inputcaps",
+      "class": "S2",
+      "type": "attachment",
+      "title": "InputCaps report",
+      "description": "InputCaps' redacted input-device report (inc_snapshot_report_json). Pass the field's max_bytes to InputCaps as its size cap.",
+      "source": "host",
+      "scrub": "full",
+      "formats": [
+        "inputcaps-report-v1"
+      ],
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 60000
+    },
+    {
+      "id": "attach.screenshot",
+      "class": "S3",
+      "type": "binary",
+      "title": "Screenshot",
+      "description": "A screenshot. Metadata is stripped; the host marks regions to mask; sent only with S3 consent and a preview.",
+      "source": "host",
+      "scrub": "binary",
+      "media_types": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 1048576
+    },
+    {
+      "id": "file.excerpt",
+      "class": "S3",
+      "type": "text",
+      "title": "File excerpt",
+      "description": "An excerpt of a user file.",
+      "source": "host",
+      "scrub": "full",
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 16384
+    },
+    {
+      "id": "network.config",
+      "class": "S3",
+      "type": "json",
+      "title": "Network configuration",
+      "description": "Proxy, DNS and interface configuration.",
+      "source": "host",
+      "scrub": "full",
+      "params": [],
+      "max_bytes": 8192
+    },
+    {
+      "id": "location.precise",
+      "class": "S3",
+      "type": "token",
+      "title": "Precise location",
+      "description": "Latitude and longitude, only when the bug is about location.",
+      "source": "host",
+      "scrub": "validate",
+      "params": [],
+      "max_bytes": 64
+    },
+    {
+      "id": "clipboard.content",
+      "class": "S3",
+      "type": "text",
+      "title": "Clipboard",
+      "description": "Clipboard text, only when the bug is about the clipboard.",
+      "source": "host",
+      "scrub": "full",
+      "params": [],
+      "max_bytes": 8192
+    }
+  ]
+}

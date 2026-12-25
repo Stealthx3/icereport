@@ -1,0 +1,38 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-duplicate-field",
+  "kind": "validate",
+  "description": "The same field requested twice: the later one is the error.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "app.version"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_DUPLICATE_FIELD",
+        "path": "/fields/2/id"
+      }
+    ]
+  }
+}

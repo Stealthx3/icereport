@@ -1,0 +1,42 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-unknown-field",
+  "kind": "validate",
+  "description": "A standard-namespace id the catalog doesn't have is refused, not ignored; the error carries no raw text from the request.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "os.hostname",
+          "purpose": "reach canary.user.7f3a@example.invalid"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_UNKNOWN_FIELD",
+        "path": "/fields/1/id"
+      }
+    ]
+  },
+  "canaries": [
+    "canary.user.7f3a@example.invalid"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-sorted-errors",
+  "kind": "validate",
+  "description": "Several semantic errors are all reported, sorted by path then code.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "os.mac_address"
+        },
+        {
+          "id": "app.version",
+          "params": {
+            "lines": 5
+          }
+        },
+        {
+          "id": "os.mac_address"
+        },
+        {
+          "id": "x.demo.missing"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_UNKNOWN_FIELD",
+        "path": "/fields/0/id"
+      },
+      {
+        "code": "REQ_PARAM_UNSUPPORTED",
+        "path": "/fields/1/params/lines"
+      },
+      {
+        "code": "REQ_DUPLICATE_FIELD",
+        "path": "/fields/2/id"
+      },
+      {
+        "code": "REQ_UNKNOWN_FIELD",
+        "path": "/fields/2/id"
+      },
+      {
+        "code": "REQ_CUSTOM_UNDECLARED",
+        "path": "/fields/3/id"
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-param-unsupported",
+  "kind": "validate",
+  "description": "lines on a field that has no lines param.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version",
+          "params": {
+            "lines": 10
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_PARAM_UNSUPPORTED",
+        "path": "/fields/0/params/lines"
+      }
+    ]
+  }
+}

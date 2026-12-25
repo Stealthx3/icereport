@@ -1,0 +1,15 @@
+{
+  "schema": "icereport.request/1",
+  "category": "custom",
+  "fields": [
+    { "id": "app.version",            "purpose": "match the build" },
+    { "id": "x.icefin.server_major",  "purpose": "server API differences between major versions" },
+    { "id": "x.icefin.queue_state",   "purpose": "what the play queue held" },
+    { "id": "user.description",       "purpose": "what the user saw" }
+  ],
+  "custom_fields": [
+    { "id": "x.icefin.server_major", "class": "S0", "type": "enum", "values": ["10", "11", "12"], "description": "Major version of the media server the app talks to" },
+    { "id": "x.icefin.queue_state",  "class": "S2", "type": "json", "description": "The play queue's item kinds and positions", "max_bytes": 4096 }
+  ],
+  "policy": "strict"
+}

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/profiles-1.schema.json",
+  "title": "icereport.profiles/1",
+  "description": "Category profiles: for each report category, the fields usually needed and the coarsest granularity usually enough. Minimization findings are measured against them. See spec/profiles.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "profiles"],
+  "properties": {
+    "schema": { "const": "icereport.profiles/1" },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/profile" }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "description", "visibility", "max_bytes", "fingerprint_max_bits", "baseline"],
+      "properties": {
+        "category": {
+          "enum": ["crash", "ui", "performance", "data-integrity", "network", "install", "security", "custom"]
+        },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "visibility": {
+          "description": "any: public or private destinations. private_only: refused by any connector whose capabilities say private: false.",
+          "enum": ["any", "private_only"]
+        },
+        "max_bytes": {
+          "description": "The budget this category usually needs; a request budget above it raises MIN-003's advisory form.",
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 1048576
+        },
+        "fingerprint_max_bits": {
+          "description": "MIN-005 fires when the requested S1 fields' fingerprint_bits, at their requested granularity, sum above this.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "baseline": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+              "granularity": {
+                "description": "The coarsest level usually enough. Requesting a finer one raises MIN-002.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              "lines": {
+                "description": "Lines usually enough. Requesting more raises MIN-003.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

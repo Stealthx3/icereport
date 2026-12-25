@@ -1,0 +1,43 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-param-custom-granularity",
+  "kind": "validate",
+  "description": "Custom fields accept only max_bytes.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.demo.level",
+          "params": {
+            "granularity": "exact"
+          }
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.demo.level",
+          "class": "S0",
+          "type": "integer",
+          "description": "A level"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_PARAM_UNSUPPORTED",
+        "path": "/fields/0/params/granularity"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "icereport.request/1",
+  "category": "crash",
+  "fields": [
+    { "id": "app.version",      "purpose": "match the build" },
+    { "id": "os.family",        "purpose": "platform-specific bug" },
+    { "id": "error.stacktrace", "purpose": "locate the fault" },
+    { "id": "log.tail",         "purpose": "events before the fault", "params": { "lines": 200 } }
+  ],
+  "budget": { "max_bytes": 32768 },
+  "policy": "warn"
+}

@@ -1,0 +1,31 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-schema-id-missing",
+  "kind": "validate",
+  "description": "No schema member.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SCHEMA_ID",
+        "path": ""
+      }
+    ]
+  }
+}

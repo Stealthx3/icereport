@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/rulepack-1.schema.json",
+  "title": "icereport.rulepack/1",
+  "description": "A versioned data file of consent and notice rules for one strategy or jurisdiction. Rule packs update without a code release. See spec/rule-packs.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "version", "title", "strategy", "regions", "status", "effective_from", "classes", "consent", "notice", "retention", "sources"],
+  "properties": {
+    "schema": { "const": "icereport.rulepack/1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 48
+    },
+    "version": { "$ref": "#/$defs/semver" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "strategy": {
+      "description": "The consent strategy (development plan, Consent strategies): A strictest common flow; B jurisdiction-adaptive; C tiered by class; D managed; E user-mediated; F consent-manager bridge; G restricted modes.",
+      "enum": ["A", "B", "C", "D", "E", "F", "G"]
+    },
+    "regions": {
+      "description": "Where the pack applies: * for everywhere, ISO 3166-1 alpha-2 codes, or ISO 3166-2 subdivision codes. The host supplies the region; icereport never infers it. An unknown region resolves to the strictest pack in the set.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(\\*|[A-Z]{2}(-[A-Z0-9]{1,3})?)$" }
+    },
+    "extends": {
+      "description": "Another pack's id. This pack's members replace the base's member by member; lists replace, never merge.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "status": {
+      "description": "draft: not legally reviewed (every pack until the counsel question is answered). reviewed: reviewed, with the review recorded in sources.",
+      "enum": ["draft", "reviewed"]
+    },
+    "effective_from": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "classes": {
+      "description": "Per sensitivity class: whether it may be sent at all, on which lawful bases, and what consent it needs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["S0", "S1", "S2", "S3"],
+      "properties": {
+        "S0": { "$ref": "#/$defs/classRule" },
+        "S1": { "$ref": "#/$defs/classRule" },
+        "S2": { "$ref": "#/$defs/classRule" },
+        "S3": { "$ref": "#/$defs/classRule" }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["granular_by_class", "preview_required", "max_token_ttl_seconds", "withdrawal"],
+      "properties": {
+        "granular_by_class": {
+          "description": "The user can grant classes separately (S1 yes, S3 no).",
+          "type": "boolean"
+        },
+        "preview_required": {
+          "description": "submit() refuses a token whose capture method doesn't record that the user saw the scrubbed preview.",
+          "type": "boolean"
+        },
+        "max_token_ttl_seconds": {
+          "description": "Longest lifetime a per-report token may have.",
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 31536000
+        },
+        "standing_max_days": {
+          "description": "Longest a standing grant lasts before it must be asked again. Absent when no class allows standing consent.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 400
+        },
+        "withdrawal": {
+          "description": "as_easy_as_grant: the host must offer withdrawal with no more steps than the grant (GDPR Art. 7(3)).",
+          "const": "as_easy_as_grant"
+        },
+        "separate_consent_for": {
+          "description": "Events that need their own consent step, apart from the report's.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["cross_border", "sensitive_data", "public_destination"] }
+        }
+      }
+    },
+    "age": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["child_under", "child_mode"],
+      "properties": {
+        "child_under": {
+          "description": "Age below which children mode applies.",
+          "type": "integer",
+          "minimum": 13,
+          "maximum": 18
+        },
+        "child_mode": {
+          "description": "restricted: S2 free text and all S3 off, no standing consent, parental-consent hook required.",
+          "const": "restricted"
+        },
+        "parental_consent": { "type": "boolean" }
+      }
+    },
+    "signals": {
+      "description": "Privacy signals the host reads and passes in, and what each does.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["signal", "effect"],
+        "properties": {
+          "signal": { "enum": ["gpc", "os_diagnostics_off", "managed_policy_off", "gpp_opt_out"] },
+          "effect": { "enum": ["block_all", "block_standing", "require_per_report"] }
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_elements"],
+      "properties": {
+        "required_elements": {
+          "description": "What the generated notice must show. The notice generator refuses to produce a notice missing one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["fields", "purposes", "destination", "public_visibility", "recipients", "retention", "controller_contact", "lawful_basis", "rights", "withdrawal", "cross_border", "no_sale_or_share", "automated_decisions"]
+          }
+        }
+      }
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default_days"],
+      "properties": {
+        "default_days": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "max_days": { "type": "integer", "minimum": 1, "maximum": 3650 }
+      }
+    },
+    "cross_border": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["flag"],
+      "properties": {
+        "flag": { "type": "boolean" },
+        "in_country_connector_required": { "type": "boolean" }
+      }
+    },
+    "restrictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "private_only_categories": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["crash", "ui", "performance", "data-integrity", "network", "install", "security", "custom"] }
+        },
+        "connectors": {
+          "description": "self_hosted_only: only connectors whose capabilities say self_hosted (health mode).",
+          "enum": ["any", "self_hosted_only"]
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "checked"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "url": { "type": "string", "pattern": "^https://" },
+          "checked": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "classRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "bases", "consent"],
+      "properties": {
+        "allowed": { "type": "boolean" },
+        "bases": {
+          "description": "Lawful bases a token may name for this class.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["consent", "legitimate_interest", "contract", "legal_obligation"] }
+        },
+        "consent": {
+          "description": "per_report: a token scoped to one report. standing: a standing grant is allowed. notice_only: no consent, notice and opt-out (only with legitimate_interest). none: the class is not allowed.",
+          "enum": ["per_report", "standing", "notice_only", "none"]
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "allowed": { "const": false } } }, "then": { "properties": { "consent": { "const": "none" }, "bases": { "maxItems": 0 } } } },
+        { "if": { "properties": { "allowed": { "const": true } } }, "then": { "properties": { "consent": { "not": { "const": "none" } }, "bases": { "minItems": 1 } } } }
+      ]
+    }
+  }
+}

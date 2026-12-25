@@ -1,0 +1,65 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "ok-extensions-dropped",
+  "kind": "validate",
+  "description": "extensions members are ignored and dropped from the normalized form; an unused custom definition is allowed.",
+  "spec": [
+    "request.md#normalized-form"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        }
+      ],
+      "extensions": {
+        "x_trace_id": "build-42"
+      },
+      "custom_fields": [
+        {
+          "id": "x.demo.unused",
+          "class": "S0",
+          "type": "boolean",
+          "description": "Defined but not requested"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "request": {
+        "schema": "icereport.request/1",
+        "category": "custom",
+        "fields": [
+          {
+            "id": "app.version",
+            "purpose": "match the build",
+            "params": {
+              "max_bytes": 128
+            }
+          }
+        ],
+        "custom_fields": [
+          {
+            "id": "x.demo.unused",
+            "class": "S0",
+            "type": "boolean",
+            "description": "Defined but not requested"
+          }
+        ],
+        "budget": {
+          "max_bytes": 32768
+        },
+        "policy": "warn"
+      }
+    }
+  }
+}

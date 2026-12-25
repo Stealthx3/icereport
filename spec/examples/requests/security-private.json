@@ -1,0 +1,12 @@
+{
+  "schema": "icereport.request/1",
+  "category": "security",
+  "fields": [
+    { "id": "app.version",      "purpose": "match the build" },
+    { "id": "app.build",        "purpose": "match the exact binary" },
+    { "id": "os.family",        "purpose": "platform-specific issue" },
+    { "id": "user.description", "purpose": "the reporter's account of the issue" },
+    { "id": "user.steps",       "purpose": "how to reproduce it" }
+  ],
+  "policy": "strict"
+}

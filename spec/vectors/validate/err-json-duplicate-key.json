@@ -1,0 +1,24 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-json-duplicate-key",
+  "kind": "validate",
+  "description": "A duplicate object key is refused, because parsers disagree on which one wins.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request_text": "{\"schema\":\"icereport.request/1\",\"category\":\"crash\",\"category\":\"security\",\"fields\":[{\"id\":\"app.version\"}]}"
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_JSON",
+        "path": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-shape-custom-id-short",
+  "kind": "validate",
+  "description": "A custom id needs x.<app>.<name>: x.<name> is refused.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.thing"
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.thing",
+          "class": "S0",
+          "type": "boolean",
+          "description": "A thing"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SHAPE",
+        "path": ""
+      }
+    ]
+  }
+}

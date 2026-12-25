@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/request-1.schema.json",
+  "title": "icereport.request/1",
+  "description": "A host app's request for one bug report: a category and the exact fields to collect, each with a purpose. icereport reads nothing outside this list. Semantic rules a schema can't express (duplicate ids, catalog membership, params per field, custom-field classes) are in spec/request.md and carry REQ_ error codes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "category", "fields"],
+  "properties": {
+    "schema": {
+      "const": "icereport.request/1"
+    },
+    "category": {
+      "$ref": "#/$defs/category"
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/fieldRequest" }
+    },
+    "custom_fields": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/customField" }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_bytes": {
+          "description": "Upper bound on the scrubbed payload's canonical JSON size. Default 32768.",
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 1048576
+        }
+      }
+    },
+    "policy": {
+      "description": "How findings affect submit(). Default warn (decided 21 Nov).",
+      "enum": ["warn", "strict", "auto-trim"]
+    },
+    "extensions": {
+      "description": "Vendor data that consumers ignore. Never collected or sent.",
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": { "pattern": "^x_[a-z0-9_]{1,62}$" }
+    }
+  },
+  "$defs": {
+    "category": {
+      "enum": ["crash", "ui", "performance", "data-integrity", "network", "install", "security", "custom"]
+    },
+    "standardFieldId": {
+      "type": "string",
+      "maxLength": 96,
+      "description": "Any dotted id whose first segment is not exactly x (no look-around, so linear-time regex engines accept the pattern).",
+      "pattern": "^([a-wyz][a-z0-9_]*|x[a-z0-9_]+)(\\.[a-z][a-z0-9_]*)+$"
+    },
+    "customFieldId": {
+      "description": "x.<app>.<name>[.<name>…]: at least three segments, so two apps can't collide on x.<name>.",
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^x\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+    },
+    "fieldId": {
+      "anyOf": [
+        { "$ref": "#/$defs/standardFieldId" },
+        { "$ref": "#/$defs/customFieldId" }
+      ]
+    },
+    "purpose": {
+      "description": "Why this field is needed, in plain language. Shown in the notice and the audit record. Missing or vague purposes raise MIN-007; they are not a schema error.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 280
+    },
+    "fieldRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/fieldId" },
+        "purpose": { "$ref": "#/$defs/purpose" },
+        "params": { "$ref": "#/$defs/params" }
+      }
+    },
+    "params": {
+      "description": "Field parameters. Which ones a field accepts is in the catalog entry's params list (REQ_PARAM_UNSUPPORTED otherwise).",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "granularity": {
+          "description": "A level from the field's granularity ladder (REQ_PARAM_VALUE otherwise).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "window_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1048576
+        }
+      }
+    },
+    "customField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "type", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/customFieldId" },
+        "class": { "$ref": "#/$defs/class" },
+        "type": {
+          "description": "Any value type except attachment, which only catalog fields with a registered format use.",
+          "allOf": [{ "$ref": "#/$defs/valueType" }, { "not": { "const": "attachment" } }]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "values": {
+          "description": "Allowed values; required when type is enum.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.+-]{0,63}$" }
+        },
+        "media_types": {
+          "description": "Allowed media types; required when type is binary.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "enum": ["image/png", "image/jpeg", "image/webp"] }
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1048576
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "enum" } } }, "then": { "required": ["values"] } },
+        { "if": { "properties": { "type": { "const": "binary" } } }, "then": { "required": ["media_types"] } }
+      ]
+    },
+    "class": {
+      "description": "Sensitivity class: S0 not about the user or device; S1 device quasi-identifier; S2 free or machine text that may hold PII; S3 high-risk content.",
+      "enum": ["S0", "S1", "S2", "S3"]
+    },
+    "valueType": {
+      "enum": ["enum", "integer", "boolean", "version", "token", "token_list", "text", "log", "stacktrace", "json", "attachment", "binary"]
+    }
+  }
+}

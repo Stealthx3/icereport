@@ -1,0 +1,40 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-shape-custom-attachment",
+  "kind": "validate",
+  "description": "Custom fields can't use the attachment type.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.demo.report"
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.demo.report",
+          "class": "S2",
+          "type": "attachment",
+          "description": "A report"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SHAPE",
+        "path": ""
+      }
+    ]
+  }
+}

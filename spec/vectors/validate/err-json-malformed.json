@@ -1,0 +1,24 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-json-malformed",
+  "kind": "validate",
+  "description": "Not well-formed JSON.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request_text": "{\"schema\": \"icereport.request/1\", \"category\": \"crash\", \"fields\": [ {\"id\": \"app.version\"} "
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_JSON",
+        "path": ""
+      }
+    ]
+  }
+}

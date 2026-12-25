@@ -1,0 +1,26 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-shape-not-object",
+  "kind": "validate",
+  "description": "A request that isn't an object.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": [
+      "icereport.request/1"
+    ]
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_SCHEMA_ID",
+        "path": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,317 @@
+{
+  "schema": "icereport.profiles/1",
+  "version": "1.0.0",
+  "profiles": [
+    {
+      "category": "crash",
+      "description": "The app crashed, panicked or threw. Needs the build, the fault and the events just before it.",
+      "visibility": "any",
+      "max_bytes": 32768,
+      "fingerprint_max_bits": 12,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "app.build"
+        },
+        {
+          "id": "app.channel"
+        },
+        {
+          "id": "error.kind"
+        },
+        {
+          "id": "error.code"
+        },
+        {
+          "id": "error.message"
+        },
+        {
+          "id": "error.stacktrace"
+        },
+        {
+          "id": "log.tail",
+          "lines": 200
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "os.version",
+          "granularity": "major"
+        },
+        {
+          "id": "os.arch"
+        },
+        {
+          "id": "runtime.sandbox"
+        },
+        {
+          "id": "time.occurred",
+          "granularity": "hour"
+        }
+      ]
+    },
+    {
+      "category": "ui",
+      "description": "Something looks or behaves wrong on screen. Needs the screen, the display class and the user's words.",
+      "visibility": "any",
+      "max_bytes": 32768,
+      "fingerprint_max_bits": 16,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "app.build"
+        },
+        {
+          "id": "app.component"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "os.version",
+          "granularity": "major"
+        },
+        {
+          "id": "os.desktop"
+        },
+        {
+          "id": "display.resolution",
+          "granularity": "class"
+        },
+        {
+          "id": "display.scale"
+        },
+        {
+          "id": "locale.language"
+        },
+        {
+          "id": "user.description"
+        },
+        {
+          "id": "user.steps"
+        },
+        {
+          "id": "attach.screenshot"
+        }
+      ]
+    },
+    {
+      "category": "performance",
+      "description": "Slow, stuttering or using too much. Needs hardware bands, not exact models, plus timing context.",
+      "visibility": "any",
+      "max_bytes": 32768,
+      "fingerprint_max_bits": 20,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "app.build"
+        },
+        {
+          "id": "app.channel"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "os.version",
+          "granularity": "major"
+        },
+        {
+          "id": "os.arch"
+        },
+        {
+          "id": "runtime.sandbox"
+        },
+        {
+          "id": "hw.cpu",
+          "granularity": "vendor"
+        },
+        {
+          "id": "hw.ram",
+          "granularity": "band"
+        },
+        {
+          "id": "hw.gpu",
+          "granularity": "family"
+        },
+        {
+          "id": "hw.gpu_driver",
+          "granularity": "major"
+        },
+        {
+          "id": "app.uptime",
+          "granularity": "bucket"
+        },
+        {
+          "id": "log.tail",
+          "lines": 200
+        },
+        {
+          "id": "media.playback"
+        },
+        {
+          "id": "user.description"
+        }
+      ]
+    },
+    {
+      "category": "data-integrity",
+      "description": "Data was lost, corrupted or shown wrongly. Needs the error, the state and the steps.",
+      "visibility": "any",
+      "max_bytes": 32768,
+      "fingerprint_max_bits": 8,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "app.build"
+        },
+        {
+          "id": "error.code"
+        },
+        {
+          "id": "error.message"
+        },
+        {
+          "id": "log.tail",
+          "lines": 200
+        },
+        {
+          "id": "app.state"
+        },
+        {
+          "id": "user.steps"
+        },
+        {
+          "id": "os.family"
+        }
+      ]
+    },
+    {
+      "category": "network",
+      "description": "A request failed or a server couldn't be reached. Needs the error and the link type, not the network's configuration.",
+      "visibility": "any",
+      "max_bytes": 16384,
+      "fingerprint_max_bits": 8,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "error.code"
+        },
+        {
+          "id": "network.error"
+        },
+        {
+          "id": "network.type"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "runtime.sandbox"
+        },
+        {
+          "id": "log.tail",
+          "lines": 100
+        }
+      ]
+    },
+    {
+      "category": "install",
+      "description": "Install, update or start-up failed. Needs the platform in more detail than other categories.",
+      "visibility": "any",
+      "max_bytes": 16384,
+      "fingerprint_max_bits": 16,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "app.channel"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "os.version",
+          "granularity": "minor"
+        },
+        {
+          "id": "os.distro"
+        },
+        {
+          "id": "os.arch"
+        },
+        {
+          "id": "runtime.sandbox"
+        },
+        {
+          "id": "runtime.libraries"
+        },
+        {
+          "id": "error.message"
+        },
+        {
+          "id": "log.tail",
+          "lines": 200
+        }
+      ]
+    },
+    {
+      "category": "security",
+      "description": "A suspected vulnerability. Never posted publicly: private vulnerability reporting or a private connector only.",
+      "visibility": "private_only",
+      "max_bytes": 32768,
+      "fingerprint_max_bits": 8,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "app.build"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "os.version",
+          "granularity": "major"
+        },
+        {
+          "id": "user.description"
+        },
+        {
+          "id": "user.steps"
+        }
+      ]
+    },
+    {
+      "category": "custom",
+      "description": "Anything else. A minimal baseline, so every extra field needs its purpose.",
+      "visibility": "any",
+      "max_bytes": 16384,
+      "fingerprint_max_bits": 8,
+      "baseline": [
+        {
+          "id": "app.version"
+        },
+        {
+          "id": "os.family"
+        },
+        {
+          "id": "user.description"
+        }
+      ]
+    }
+  ]
+}

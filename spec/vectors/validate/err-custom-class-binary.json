@@ -1,0 +1,43 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-custom-class-binary",
+  "kind": "validate",
+  "description": "A binary declared S2 is refused: binaries need S3.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.demo.photo"
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.demo.photo",
+          "class": "S2",
+          "type": "binary",
+          "media_types": [
+            "image/png"
+          ],
+          "description": "A photo"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_CUSTOM_CLASS",
+        "path": "/custom_fields/0/class"
+      }
+    ]
+  }
+}

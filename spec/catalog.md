@@ -1,0 +1,104 @@
+# Field catalog: `icereport.catalog/1`
+
+The catalog lists every standard field id with its sensitivity class, value type, granularity ladder and limits. Catalog version **1.0.0**: [catalog/fields.json](catalog/fields.json) (generated from `tools/gen_catalog.py`), schema [schema/catalog-1.schema.json](schema/catalog-1.schema.json).
+
+## Sensitivity classes
+
+| Class | Meaning | Examples | Scrubbing |
+| --- | --- | --- | --- |
+| **S0** | Not about the user or device | app version, build, channel, feature flags, error code | Validated against the type; never free text |
+| **S1** | Device quasi-identifier | OS version, device model, CPU, GPU, locale, time zone, screen size | Validated; generalized down the ladder; summed for the fingerprint check (MIN-005) |
+| **S2** | Free or machine text that may hold PII | logs, stack traces, error messages, app state, the user's description, library reports | Every scrubber stage, fail closed |
+| **S3** | High-risk content | screenshots, file excerpts, network configuration, precise location, clipboard | Every stage (or metadata stripping for binaries); sent only under an S3 consent token, always with a preview |
+
+A consent token names the classes it covers; a field above the token's classes is dropped at `submit()` and raises MIN-006 earlier, at `prepare()`.
+
+## Entry members
+
+| Member | Meaning |
+| --- | --- |
+| `id`, `title`, `description` | The field's id and its plain-language name and meaning (used by the notice generator) |
+| `class` | S0–S3 |
+| `type` | Value type, below |
+| `source` | `host`: only the host can supply it. `platform`: a binding's platform collector may supply it when the host doesn't. The core itself collects nothing (no filesystem, no OS calls) |
+| `scrub` | `validate`, `full` or `binary` (below) |
+| `values` | Allowed values, for `enum` |
+| `media_types` | Allowed media types, for `binary` |
+| `formats` | Accepted attachment formats, for `attachment` |
+| `granularity` | A ladder of levels, coarsest first, each with `fingerprint_bits` for S1, and the `default` level |
+| `fingerprint_bits` | For an S1 field without a ladder |
+| `params` | Which request params the field accepts |
+| `defaults.lines`, `max_lines` | Default and maximum line counts for log fields |
+| `max_bytes` | The field's own size cap (UTF-8 bytes of the encoded value; decoded bytes for binaries) |
+
+The schema enforces the safety pairings: free-text types (`text`, `log`, `stacktrace`, `json`, `attachment`) are at least S2 and always fully scrubbed; `binary` is always S3; every S1 field carries fingerprint bits.
+
+## Value types and encoding {#value-encoding}
+
+How a value travels in `prepare()`'s input (and in `prepare` vectors). A value that doesn't match its type is **dropped**, with a finding; it is never passed through as text.
+
+| Type | JSON encoding | Validation (`scrub: validate`) |
+| --- | --- | --- |
+| `enum` | string | one of `values` |
+| `integer` | integer, within ±(2^53 − 1) | — |
+| `boolean` | `true` / `false` | — |
+| `version` | string | `^[0-9A-Za-z][0-9A-Za-z.+~_-]{0,63}$` |
+| `token` | string | `^[0-9A-Za-z][0-9A-Za-z./:+_-]{0,127}$` (no spaces, no `@`, no free text) |
+| `token_list` | array of up to 64 tokens | each a `token` |
+| `text` | string | — (full scrub) |
+| `log` | string, lines separated by `\n` | — (full scrub, line by line; the line cap applies before scrubbing) |
+| `stacktrace` | string | — (full scrub, frame-aware) |
+| `json` | any JSON value, nesting depth ≤ 32 | — (full scrub of every string, keys included) |
+| `attachment` | object with a string member `format`, plus the producer's members | `format` must be in `formats`; then full scrub as `json` |
+| `binary` | `{ "media_type": "image/png", "base64": "…" }` | media type in `media_types`; metadata stripped |
+
+Token patterns are deliberately narrow, so an S0 or S1 field can't smuggle free text. Validation has a second step: the known-value, path, pattern and secret detectors also run over every validated value, and **any hit drops the value** (MIN-004) instead of redacting it, because a host or user name inside an S0 field means the field is being misused. So `app.component: "home-alice"` with the known value `alice` is dropped, not sent as `home-<USERNAME>`.
+
+## Granularity
+
+S1 fields (and a few S0 ones) carry a ladder from coarse to fine. The request picks a level (`params.granularity`); the profile says the coarsest level usually enough. Asking for a finer level than the profile's raises MIN-002; `auto-trim` moves the value down to the profile's level. Generalization rules per level (the RAM bands, resolution classes, uptime buckets) are given in each level's `description` and implemented in Phase 1; `prepare` vectors pin them.
+
+**Fingerprint bits** are rough, deliberately conservative estimates of how much each S1 value narrows down a device, in whole bits. They are summed across the requested S1 fields at their requested levels and compared with the profile's `fingerprint_max_bits` (MIN-005). The sum over-counts, because the fields are correlated (a GPU model says a lot about the driver); that errs toward warning. Each profile's own baseline clears its threshold, which `tools/check_spec.py` checks.
+
+## Custom fields
+
+Hosts define their own fields as `x.<app>.<name>` in the request's `custom_fields`, each with a class, a type and a description (shown in the notice). The same safety rules apply (`REQ_CUSTOM_CLASS`): free-text types need at least S2, binaries need S3. Custom fields can't use the `attachment` type; a library report the host wants to attach goes through a catalog `attach.*` field, or as `json`.
+
+## Attachments from IceSuite libraries
+
+An `attach.<producer>` field carries a report produced by another library, under a format id the producer owns (`<name>-v<major>`). icereport doesn't parse the producer's members; it checks `format`, enforces `max_bytes`, and scrubs the whole object as JSON, keys included, whatever redaction the producer already did.
+
+- **`attach.inputcaps`** accepts `inputcaps-report-v1`, InputCaps 1.0's `inc_snapshot_report_json(snap, max_bytes)` output, unchanged. The host passes the field's `max_bytes` param (default 60,000) as InputCaps' cap; when InputCaps drops its snapshot to fit (`"truncated": true`), icereport sends the summary as is. **This makes InputCaps' provisional shape the agreed one** (InputCaps PLAN open item), with one note for its next minor release: InputCaps' `max_bytes` counts its own JSON, and icereport's scrubber can lengthen values slightly (`<EMAIL#1>` placeholders), so a host should leave about 5% headroom.
+- Other producers (AudioCaps, DisplayCaps) get their own `attach.*` entry in a minor catalog version when they publish a report format.
+
+## Standard fields in 1.0.0
+
+| Id | Class | Type | Ladder (default first in bold) |
+| --- | --- | --- | --- |
+| `app.id`, `app.version`, `app.build`, `app.component`, `error.code` | S0 | token / version | — |
+| `app.channel`, `error.kind`, `report.repro` | S0 | enum | — |
+| `app.flags` | S0 | token_list | — |
+| `app.uptime` | S0 | integer | **bucket**, exact |
+| `os.family`, `os.arch`, `runtime.sandbox`, `device.form_factor`, `network.type` | S1 | enum | — |
+| `os.version` | S1 | version | **major**, minor, full |
+| `os.distro`, `os.desktop`, `locale.language`, `locale.region` | S1 | token | — |
+| `runtime.libraries` | S1 | token_list | — |
+| `device.model`, `hw.cpu`, `hw.gpu` | S1 | token | vendor, **family**, model |
+| `hw.gpu_driver` | S1 | token | name, **major**, full |
+| `hw.cpu_cores`, `hw.ram`, `display.refresh` | S1 | integer | **band**, exact |
+| `display.resolution` | S1 | token | **class**, exact |
+| `display.scale`, `display.count` | S1 | integer | — |
+| `display.hdr` | S1 | boolean | — |
+| `locale.timezone` | S1 | token | **offset**, zone |
+| `time.occurred` | S1 | token | day, **hour**, minute, exact |
+| `error.message`, `network.error`, `user.description`, `user.steps` | S2 | text | — |
+| `error.stacktrace` | S2 | stacktrace | — |
+| `log.tail` (200 lines), `log.excerpt` (100 lines) | S2 | log | — |
+| `app.state`, `app.config`, `media.playback` | S2 | json | — |
+| `attach.inputcaps` | S2 | attachment | — |
+| `attach.screenshot` | S3 | binary | — |
+| `file.excerpt`, `clipboard.content` | S3 | text | — |
+| `network.config` | S3 | json | — |
+| `location.precise` | S3 | token | — |
+
+`media.playback`, `hw.gpu_driver`, `display.hdr`, `os.desktop` and `runtime.sandbox` are there for the first consumers, IceFin Player and IceBreaker (media playback, GPU paths, HDR, Linux desktops, Flatpak and Snap).

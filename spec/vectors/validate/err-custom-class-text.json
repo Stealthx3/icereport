@@ -1,0 +1,40 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "err-custom-class-text",
+  "kind": "validate",
+  "description": "Free text declared S1 is refused: text needs at least S2.",
+  "spec": [
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "x.demo.note"
+        }
+      ],
+      "custom_fields": [
+        {
+          "id": "x.demo.note",
+          "class": "S1",
+          "type": "text",
+          "description": "A note"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_CUSTOM_CLASS",
+        "path": "/custom_fields/0/class"
+      }
+    ]
+  }
+}
