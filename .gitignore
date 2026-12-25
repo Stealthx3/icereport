@@ -1,0 +1,39 @@
+# Local-only planning and Claude files
+/planning/
+CLAUDE.local.md
+
+# Rust
+/target/
+**/*.rs.bk
+*.profraw
+*.profdata
+
+# Fuzzing
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+
+# Bindings and tooling
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+.gradle/
+*.xcframework/
+pkg/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Secrets (never commit)
+.env
+*.pem
+*.key
