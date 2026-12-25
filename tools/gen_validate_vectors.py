@@ -82,7 +82,7 @@ def R(category, fields, **extra):
 
 F = lambda id, purpose=None, **params: dict({"id": id}, **({"purpose": purpose} if purpose else {}), **({"params": params} if params else {}))
 
-CANARY = "canary.user.7f3a@example.invalid"
+CANARY = "canary.user.7f3a@example.com"
 
 VECTORS = [
     ok("ok-crash-minimal", "The development plan's crash example normalizes with every default made explicit.",

@@ -76,6 +76,6 @@ These follow from byte-identical comparison and bind every implementation:
 
 ## Writing vectors
 
-- Use synthetic values only, never real ones (PII Redaction Standard). Canaries look like the identifier they test (`canary.user.7f3a@example.invalid`), use reserved domains and documentation address ranges, and are unique per vector.
+- Use synthetic values only, never real ones (PII Redaction Standard). Canaries look like the identifier they test (`canary.user.7f3a@example.com`), use the reserved example.com, example.org and example.net domains (RFC 2606) and documentation address ranges (RFC 5737, RFC 3849), and are unique per vector.
 - Prefer many small vectors over a few large ones: a failing small vector names its own fault.
 - `tools/check_spec.py` (run by `scripts/gate.sh`) checks every vector against the schema, that ids are unique and match their file names, that each sits in its kind's folder, and that no canary appears in its own `expect`.

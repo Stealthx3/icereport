@@ -19,7 +19,7 @@
         },
         {
           "id": "os.hostname",
-          "purpose": "reach canary.user.7f3a@example.invalid"
+          "purpose": "reach canary.user.7f3a@example.com"
         }
       ]
     }
@@ -34,7 +34,7 @@
     ]
   },
   "canaries": [
-    "canary.user.7f3a@example.invalid"
+    "canary.user.7f3a@example.com"
   ],
   "tags": [
     "canary"
