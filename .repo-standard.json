@@ -1,0 +1,6 @@
+{
+  "defaultBranch": "main",
+  "fork": false,
+  "timezone": "America/Los_Angeles",
+  "rootFilesAllowed": ["CLAUDE.local.md"]
+}

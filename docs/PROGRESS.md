@@ -2,11 +2,11 @@
 
 The public progress page. Each phase ends at a gate the maintainer must approve before the next one starts. Durations are planning estimates.
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-25 · Roadmap with task checkboxes: [PLAN.md](PLAN.md) (the generated page is `docs/progress/index.html`)
 
 | Phase | Scope | Estimate | Status | Gate result |
 | --- | --- | --- | --- | --- |
-| 0 · Foundations | Wire schema, field catalog, category profiles, threat model, rule-pack format, workspace and CI, licenses, dev LXC | 2 weeks | Not started | — |
+| 0 · Foundations | Wire schema, field catalog, category profiles, threat model, rule-pack format, workspace and CI, licenses, dev lab guest | 2 weeks | In progress (started 2026-12-24) | — |
 | 1 · Core and scrubber | `prepare()`/`Draft`, pull-only collectors, scrubber stages 1 to 6 plus the allowlist, redaction ledger, MIN-001 to MIN-008, corpus and canary harness, fuzzing | 6 weeks | Not started | — |
 | 2 · Consent toolkit | ConsentToken, ledger, notice generator, signal readers, rule packs (Strategy A, GDPR, US states, COPPA, DPDP, PIPL), children and health modes | 4 weeks | Not started | — |
 | 3 · GitHub connector and relay | Sans-I/O connector, relay / direct token / prefilled URL modes, issue rendering, dedupe, private security route, self-host relay template | 3 weeks | Not started | — |

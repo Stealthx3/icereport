@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="84" viewBox="0 0 720 84" role="img" aria-label="Progress: 2% (1 of 41 tasks), Phase 0 — Foundations">
+<style>
+.pct{font:700 26px Georgia,serif;fill:#700908}.sub{font:13px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#6d655e}
+.track{fill:#e2dcc6}.fill{fill:#700908}.tick{stroke:#6d655e;stroke-width:1}.ph{font:10px ui-monospace,Menlo,Consolas,monospace;fill:#6d655e}
+@media (prefers-color-scheme:dark){.pct{fill:#d4574f}.sub,.ph{fill:#a99f94}.track{fill:#4a3a2f}.fill{fill:#d4574f}.tick{stroke:#a99f94}}
+</style>
+<text class="pct" x="0" y="28">2%</text><text class="sub" x="46" y="27">1 of 41 tasks · Phase 0 — Foundations</text>
+<rect class="track" x="0" y="46" width="720" height="12" rx="6"/><rect class="fill" x="0" y="46" width="17.6" height="12" rx="6"/><line class="tick" x1="0" y1="42" x2="0" y2="62"/><text class="ph" x="0" y="76" text-anchor="start">P0</text><line class="tick" x1="193" y1="42" x2="193" y2="62"/><text class="ph" x="192" y="76" text-anchor="middle">P1</text><line class="tick" x1="334" y1="42" x2="334" y2="62"/><text class="ph" x="333" y="76" text-anchor="middle">P2</text><line class="tick" x1="439" y1="42" x2="439" y2="62"/><text class="ph" x="438" y="76" text-anchor="middle">P3</text><line class="tick" x1="544" y1="42" x2="544" y2="62"/><text class="ph" x="543" y="76" text-anchor="middle">P4</text><line class="tick" x1="632" y1="42" x2="632" y2="62"/><text class="ph" x="631" y="76" text-anchor="middle">P5</text>
+</svg>
