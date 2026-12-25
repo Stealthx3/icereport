@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "icereport-core"
+description = "The icereport pipeline: request validation, pull-only collection, the scrubber and minimization findings. No network, UI, filesystem or async runtime (P6)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+icereport-spec = { workspace = true }
+
+[dev-dependencies]
+
+[lints]
+workspace = true

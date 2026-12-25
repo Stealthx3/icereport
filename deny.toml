@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# cargo-deny configuration: licence gate for a MIT OR Apache-2.0 library.
+# Permissive licences are allowed. Copyleft licences (GPL, LGPL, MPL) and unknown or unlisted
+# licences fail the check so the owner can review them: an MIT/Apache library must not pull copyleft
+# code into the apps that bundle it.
+
+[graph]
+all-features = true
+
+[licenses]
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "BSL-1.0",
+]
+confidence-threshold = 0.93
+# The allow list is the policy, not an inventory: a licence no dependency uses yet is fine.
+unused-allowed-license = "allow"
+# Our own crates (publish = false): see Cargo.toml and NOTICE for their licence.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[advisories]
+yanked = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+# The core crates stay free of network, async, UI and filesystem crates (P6, threat T72).
+# These are banned for the whole workspace until a connector or the relay needs one; when one
+# does, it is allowed with `wrappers` naming only that crate, so the core still can't use it.
+[[bans.deny]]
+crate = "tokio"
+[[bans.deny]]
+crate = "async-std"
+[[bans.deny]]
+crate = "reqwest"
+[[bans.deny]]
+crate = "hyper"
+[[bans.deny]]
+crate = "ureq"
+[[bans.deny]]
+crate = "curl"
+[[bans.deny]]
+crate = "openssl"
+[[bans.deny]]
+crate = "native-tls"
+[[bans.deny]]
+crate = "rustls"

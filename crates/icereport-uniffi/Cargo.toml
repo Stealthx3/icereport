@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "icereport-uniffi"
+description = "UniFFI bindings over the icereport core for Kotlin, Swift and Python."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+icereport-core = { workspace = true }
+
+[dev-dependencies]
+
+[lints]
+workspace = true

@@ -6,3 +6,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - Repository standards: devkit 1.2.0 pin, vendored standards, plan, usage plan, journal and progress configuration.
+- Spec: `icereport.request/1`, field catalog 1.0.0, category profiles 1.0.0, rule-pack and conformance-vector formats, 28 validate vectors.
+- Threat model 0.1.
+- Cargo workspace with eight placeholder crates, licences (MIT OR Apache-2.0), CI workflow, lab guest and `scripts/gate.sh`.

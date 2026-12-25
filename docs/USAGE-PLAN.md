@@ -46,3 +46,4 @@ Checkpoint (a note in `docs/handoff/`, then stop) if the weekly limit passes 75%
 
 ## Log
 - 2026-12-25 — repository and standards at medium; wire schema and threat model at high (brief). No slides.
+- 2026-12-25 — spec formats, catalog and threat model at high (planning/design per the brief); workspace, CI and lab at medium. No slides.

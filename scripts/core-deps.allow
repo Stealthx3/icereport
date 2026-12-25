@@ -1,0 +1,2 @@
+# Third-party crates the core crates (spec, core, consent) may depend on, one name per line.
+# Phase 0: none. Each addition is a reviewed decision, logged in docs/DECISIONS.md.

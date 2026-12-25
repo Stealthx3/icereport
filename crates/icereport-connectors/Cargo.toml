@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "icereport-connectors"
+description = "Sans-I/O connectors: turn a scrubbed payload into an HTTP request description the host executes. GitHub Issues is the default."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+icereport-core = { workspace = true }
+
+[dev-dependencies]
+
+[lints]
+workspace = true

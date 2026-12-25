@@ -26,18 +26,20 @@ Quality bar at every gate: `cargo fmt --check`, `cargo clippy --all-targets -- -
 Goal: the spec is the contract. Write it, model the threats, freeze the conformance-vector format, and stand up the workspace, CI and lab.
 
 - [x] **0.1** Adopt the standards: devkit 1.2.0 pin, repo layout, decision log, usage plan, journal, progress page, PII config; vendor the standards under `docs/standards/`
-- [ ] **0.2** Wire schema `icereport.request/1` (JSON Schema, with CBOR mapping rules) and example requests
-- [ ] **0.3** Field catalog: standard field ids with sensitivity classes S0–S3, value types, granularity ladders and custom-field rules (`x.<app>.*`); InputCaps' attachment as the first attachment field
-- [ ] **0.4** Category profiles: baselines for `crash`, `ui`, `performance`, `data-integrity`, `network`, `install`, `security`, `custom`
-- [ ] **0.5** Threat model (`docs/threat-model.md`): assets, trust boundaries, actors, threats per stage, mitigations mapped to phases and tests
-- [ ] **0.6** Rule-pack format (`icereport.rulepack/1`): schema and a skeleton Strategy A pack
-- [ ] **0.7** Conformance-vector format (`icereport.vector/1`): layout, canonical encoding, comparison rules; frozen at the gate
-- [ ] **0.8** Rust workspace with the README's crate layout, licences (MIT OR Apache-2.0), toolchain pin, `deny.toml`; the core crates have no network, UI, filesystem or async runtime, checked by a test
-- [ ] **0.9** CI config: fmt, clippy `-D warnings`, tests, cargo-deny, cargo-audit, schema and vector validation, PII scan
-- [ ] **0.10** Dev lab guest (VM Lab Standard v1.4, disks in `VMDisks`) with the Rust toolchain, cargo-fuzz, cbindgen and wasm tooling; the quality bar runs in it
+- [x] **0.2** Wire schema `icereport.request/1` (JSON Schema, with CBOR mapping rules) and example requests
+- [x] **0.3** Field catalog: standard field ids with sensitivity classes S0–S3, value types, granularity ladders and custom-field rules (`x.<app>.*`); InputCaps' attachment as the first attachment field
+- [x] **0.4** Category profiles: baselines for `crash`, `ui`, `performance`, `data-integrity`, `network`, `install`, `security`, `custom`
+- [x] **0.5** Threat model (`docs/threat-model.md`): assets, trust boundaries, actors, threats per stage, mitigations mapped to phases and tests
+- [x] **0.6** Rule-pack format (`icereport.rulepack/1`): schema and a skeleton Strategy A pack
+- [x] **0.7** Conformance-vector format (`icereport.vector/1`): layout, canonical encoding, comparison rules; frozen at the gate
+- [x] **0.8** Rust workspace with the README's crate layout, licences (MIT OR Apache-2.0), toolchain pin, `deny.toml`; the core crates have no network, UI, filesystem or async runtime, checked by a test
+- [x] **0.9** CI config: fmt, clippy `-D warnings`, tests, cargo-deny, cargo-audit, schema and vector validation, PII scan
+- [x] **0.10** Dev lab guest (VM Lab Standard v1.4, disks in `VMDisks`) with the Rust toolchain, cargo-fuzz, cbindgen and wasm tooling; the quality bar runs in it
 - [ ] **0.11** Gate: spec and threat model ready for the owner's review; vector format frozen; quality bar clean in the guest
 
 Exit tests: `scripts/gate.sh` passes in the guest; every example request and vector validates against its schema; `icesuite pii scan` clean.
+
+Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. Waiting for the owner's review of the spec and the threat model, and the freeze of the vector format.
 
 ### Phase 1 — Core and scrubber
 
@@ -111,7 +113,11 @@ Development and testing run inside a libvirt/KVM guest per the VM Lab Standard v
 - Every phase gate
 - Outside counsel for the rule packs (before Phase 5)
 - The schedule flags in §3
+- Freezing the conformance-vector format (Phase 0 gate)
 
 ## Open items
 
-- None yet beyond §5.
+- **Vector format freeze** (Phase 0 gate): `icereport.vector/1` freezes when the owner accepts the gate.
+- **Host-specific baselines** (Phase 1): may a host add its own profile baselines in `icereport.toml`? Recommended no: a host-written baseline silences the warning meant for the host. IceFin's playback reports then carry MIN-001 for `media.playback` under `crash`, justified by the purpose.
+- **InputCaps headroom** (InputCaps' next minor release): icereport accepts `inputcaps-report-v1` unchanged; hosts should pass InputCaps a cap about 5% under the field's `max_bytes`, because scrubber placeholders can lengthen values. A note for InputCaps' consumer guide, through the coordinating session.
+- **Phase 1 dependencies for the core**: a linear-time regex engine, Unicode normalization, HMAC/SHA-256 and zeroize are expected; each goes into `scripts/core-deps.allow` as a logged decision.

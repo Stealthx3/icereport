@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# gate.sh — the quality bar (docs/PLAN.md §2). Runs inside the lab guest:
+#   scripts/lab.sh run 'bash scripts/gate.sh'
+set -euo pipefail
+cd "$(dirname "$0")/.."
+. "$HOME/.cargo/env" 2>/dev/null || true
+PY="${ICEREPORT_PY:-$HOME/.venv-spec/bin/python}"
+step() { printf '\n== %s\n' "$*"; }
+step "spec: schemas, catalog, profiles, rule packs, vectors"
+"$PY" -I tools/check_spec.py
+step "spec: generated files are up to date"
+before=$(find spec -type f -name '*.json' -print0 | sort -z | xargs -0 sha256sum)
+for g in gen_catalog gen_profiles gen_validate_vectors; do "$PY" -I "tools/$g.py" >/dev/null; done
+after=$(find spec -type f -name '*.json' -print0 | sort -z | xargs -0 sha256sum)
+[ "$before" = "$after" ] || { diff <(echo "$before") <(echo "$after") || true; echo "gate: spec/ differs from its generators"; exit 1; }
+step "fmt";     cargo fmt --all --check
+step "clippy";  cargo clippy --workspace --all-targets --locked -- -D warnings
+step "test";    cargo test --workspace --locked
+step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
+step "core purity"; bash scripts/check-core-purity.sh
+step "deny";    cargo deny --locked check
+step "audit";   cargo audit --deny warnings
+printf '\ngate: PASS\n'

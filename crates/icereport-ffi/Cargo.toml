@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "icereport-ffi"
+description = "The C ABI over the icereport core (header by cbindgen). The only crate allowed unsafe, each block with a safety comment and fuzz coverage."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+icereport-core = { workspace = true }
+
+[dev-dependencies]
+
+[lints]
+workspace = true
