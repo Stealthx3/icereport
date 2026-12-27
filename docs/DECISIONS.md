@@ -49,6 +49,13 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-12-26** · action · Synthetic canary from commit 14b36c3 allow-listed in `.pii-redaction.json` so full-history scans pass (no history rewrite); first CI run on `main` green (4 jobs)
 - **2026-12-26** · approval · Phase 0 gate accepted with schedule (a); Phase 1 may start
 
+### Phase 1 — Core and scrubber (from 2026-12-26)
+
+- **2026-12-26** · decision · The core parses JSON with its own strict parser and writes RFC 8785 itself (`icereport-core::json`), with no dependency — _why:_ the spec needs duplicate-key refusal, document order for error paths, bounded nesting and byte-exact JCS, which general libraries don't give by default; it also keeps the core small (the 1.5 MB gate) and the dependency allow-list empty — _by claude_, veto open
+- **2026-12-26** · decision · Pass 1 writes the request schema's rules out in Rust instead of embedding a JSON Schema validator; the vectors and `tools/check_spec.py` keep the two in step, and the fuzz targets (task 1.7) will compare them — _why:_ no validator crate is linear-time, dependency-free and small; the schema is closed and short — _by claude_, veto open
+- **2026-12-26** · decision · Spec clarifications, without new behaviour for any existing vector: nesting deeper than 128 and a byte-order mark are `REQ_JSON`; a custom field's `max_bytes` param may not exceed its definition's cap (else 4096, or 262144 for binary) — _why:_ request.md left both open; bounded nesting bounds recursion (T40) — _by claude_, veto open
+- **2026-12-26** · action · Request validation built: `Request::parse` and `Request::from_value` (both passes, sorted errors, normalized form); all 28 `validate` vectors and the 5 example requests pass byte for byte; `scripts/gate.sh` PASS in the guest
+
 ## Open questions
 
 - **2026-11-21** · open · Budget outside counsel to review Strategy A and the GDPR, US and COPPA rule packs? — needed before Phase 5

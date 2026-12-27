@@ -57,7 +57,7 @@ Validation happens in two passes, in this order. A request that fails either pas
 | Code | When |
 | --- | --- |
 | `REQ_TOO_LARGE` | The document is over 65,536 bytes (JSON) before parsing |
-| `REQ_JSON` | Not well-formed JSON, not UTF-8, or an object has a duplicate key |
+| `REQ_JSON` | Not well-formed JSON (RFC 8259), not UTF-8 (a byte-order mark is refused too), an object has a duplicate key, or arrays and objects nest deeper than 128 |
 | `REQ_SCHEMA_ID` | `schema` is missing, not a string, or not `icereport.request/1` |
 | `REQ_SHAPE` | The document fails the JSON Schema. Implementations may add a human-readable detail, but conformance compares only the code, because schema validators locate errors differently |
 
@@ -71,7 +71,7 @@ Validation happens in two passes, in this order. A request that fails either pas
 | `REQ_CUSTOM_DUPLICATE` | the later `custom_fields/N/id` | Two definitions share an id |
 | `REQ_CUSTOM_CLASS` | `custom_fields/N/class` | The class is too low for the type: `text`, `log`, `stacktrace` and `json` need at least S2, and `binary` needs S3 |
 | `REQ_PARAM_UNSUPPORTED` | `fields/N/params/<name>` | The catalog entry (or custom definition) doesn't accept that parameter. Custom fields accept only `max_bytes` |
-| `REQ_PARAM_VALUE` | `fields/N/params/<name>` | `granularity` isn't a level of the field's ladder, or `lines`/`max_bytes` exceeds the entry's own maximum |
+| `REQ_PARAM_VALUE` | `fields/N/params/<name>` | `granularity` isn't a level of the field's ladder, or `lines`/`max_bytes` exceeds the entry's own maximum (`max_lines`, `max_bytes`; for a custom field, its definition's `max_bytes`, else 4096, or 262144 for `binary`) |
 
 A custom definition that no field requests is allowed and has no effect.
 
