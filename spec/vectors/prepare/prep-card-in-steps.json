@@ -70,9 +70,11 @@
         "findings": [
           {
             "code": "MIN-008",
-            "field": "user.steps"
+            "field": "user.steps",
+            "blocking": false
           }
-        ]
+        ],
+        "trimmed": []
       }
     }
   },

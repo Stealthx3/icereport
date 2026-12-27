@@ -96,7 +96,8 @@
             "count": 3
           }
         ],
-        "findings": []
+        "findings": [],
+        "trimmed": []
       }
     }
   },

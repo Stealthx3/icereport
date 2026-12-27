@@ -8,8 +8,9 @@ use crate::catalog::{Catalog, Class, ScrubMode, ValueType};
 use crate::detect::{self, KnownKind, KnownMatcher, PiiType};
 use crate::generalize::generalize;
 use crate::json::{self, Value};
+use crate::minimize::{Trim, TrimValue, auto_trim_request, request_findings};
 use crate::normalize::normalize;
-use crate::request::{Request, RequestError, is_custom_id};
+use crate::request::{Policy, Request, RequestError, is_custom_id};
 use crate::scrub::{ReportKey, Scrubber};
 use core::fmt;
 use zeroize::Zeroize;
@@ -123,6 +124,8 @@ pub enum DropReason {
     Format,
     /// Not scrubbable with confidence in this build.
     Unsupported,
+    /// Dropped by `auto-trim` to fit the budget (logged in `trimmed`, no finding of its own).
+    Trimmed,
 }
 
 impl DropReason {
@@ -136,6 +139,7 @@ impl DropReason {
             Self::Depth => "depth",
             Self::Format => "format",
             Self::Unsupported => "unsupported",
+            Self::Trimmed => "trimmed",
         }
     }
 }
@@ -218,6 +222,8 @@ pub struct Draft {
     pub findings: Vec<Finding>,
     /// RFC 8785 size of the payload.
     pub payload_bytes: usize,
+    /// What `auto-trim` changed, in the order it did it.
+    pub trimmed: Vec<Trim>,
 }
 
 /// Parses a `prepare` input document (spec/draft.md#input) and prepares it.
@@ -357,7 +363,7 @@ struct Spec<'c> {
 /// Prepares a validated request with the host's values (spec/draft.md).
 #[must_use]
 pub fn prepare(
-    request: Request,
+    mut request: Request,
     mut values: RawValues,
     known: &[KnownValue],
     allowlist: &[String],
@@ -375,6 +381,12 @@ pub fn prepare(
         .collect();
     let allow: Vec<String> = allowlist.iter().map(|a| normalize(a)).collect();
     let mut scrubber = Scrubber::new(&matchers, &allow, key);
+    let profile = catalog.profile(request.category.as_str());
+    let mut trimmed = if request.policy == Policy::AutoTrim {
+        auto_trim_request(&mut request, catalog, profile)
+    } else {
+        Vec::new()
+    };
 
     let mut fields = Vec::with_capacity(request.fields.len());
     let mut ledger = Vec::new();
@@ -427,7 +439,56 @@ pub fn prepare(
         });
     }
 
-    let findings = findings(&fields, &ledger);
+    let mut payload_bytes = payload_size(&fields);
+    if request.policy == Policy::AutoTrim {
+        // Over budget: drop kept fields outside the baseline, last first, until it fits.
+        for i in (0..fields.len()).rev() {
+            if payload_bytes <= request.budget_max_bytes as usize {
+                break;
+            }
+            let outside = profile.is_none_or(|p| p.baseline_field(&fields[i].id).is_none());
+            if outside && matches!(fields[i].status, FieldStatus::Kept(_)) {
+                let id = fields[i].id.clone();
+                fields[i].status = FieldStatus::Dropped(DropReason::Trimmed);
+                fields[i].level = None;
+                ledger.retain(|e| e.field != id);
+                trimmed.push(Trim {
+                    action: "drop",
+                    field: id,
+                    from: None,
+                    to: None,
+                });
+                payload_bytes = payload_size(&fields);
+            }
+        }
+    }
+    let mut findings = findings(&fields, &ledger);
+    findings.extend(request_findings(&request, catalog, profile));
+    if payload_bytes > request.budget_max_bytes as usize {
+        findings.push(Finding {
+            code: "MIN-003",
+            field: String::new(),
+            reason: Some("payload"),
+        });
+    }
+    findings.sort_by(|a, b| {
+        a.code
+            .cmp(b.code)
+            .then(a.field.as_bytes().cmp(b.field.as_bytes()))
+            .then(a.reason.cmp(&b.reason))
+    });
+    Draft {
+        request,
+        fields,
+        ledger,
+        findings,
+        payload_bytes,
+        trimmed,
+    }
+}
+
+/// RFC 8785 size of the payload: `{ <field id>: <scrubbed value> }` over kept fields.
+fn payload_size(fields: &[DraftField]) -> usize {
     let payload = Value::Object(
         fields
             .iter()
@@ -437,14 +498,7 @@ pub fn prepare(
             })
             .collect(),
     );
-    let payload_bytes = json::to_canonical(&payload).map_or(0, |s| s.len());
-    Draft {
-        request,
-        fields,
-        ledger,
-        findings,
-        payload_bytes,
-    }
+    json::to_canonical(&payload).map_or(0, |s| s.len())
 }
 
 /// A structural copy of a scrubbed value, for measuring (scrubbed values aren't raw).
@@ -863,6 +917,7 @@ fn findings(fields: &[DraftField], ledger: &[LedgerEntry]) -> Vec<Finding> {
                 field: f.id.clone(),
                 reason: Some("size"),
             }),
+            FieldStatus::Dropped(DropReason::Trimmed) => {}
             FieldStatus::Dropped(r) => out.push(Finding {
                 code: "MIN-004",
                 field: f.id.clone(),
@@ -888,11 +943,6 @@ fn findings(fields: &[DraftField], ledger: &[LedgerEntry]) -> Vec<Finding> {
             FieldStatus::Absent => {}
         }
     }
-    out.sort_by(|a, b| {
-        a.code
-            .cmp(b.code)
-            .then(a.field.as_bytes().cmp(b.field.as_bytes()))
-    });
     out
 }
 
@@ -968,9 +1018,37 @@ impl Draft {
             .findings
             .iter()
             .map(|f| {
-                let mut m = vec![("code", s(f.code)), ("field", s(&f.field))];
+                let mut m = vec![("code", s(f.code))];
+                if !f.field.is_empty() {
+                    m.push(("field", s(&f.field)));
+                }
                 if let Some(r) = f.reason {
                     m.push(("reason", s(r)));
+                }
+                m.push((
+                    "blocking",
+                    Value::Bool(self.request.policy == Policy::Strict),
+                ));
+                obj(m)
+            })
+            .collect();
+        let trim_value = |v: &TrimValue| match v {
+            TrimValue::Level(l) => s(l),
+            TrimValue::Count(n) => i(*n as usize),
+        };
+        let trimmed = self
+            .trimmed
+            .iter()
+            .map(|t| {
+                let mut m = vec![("action", s(t.action))];
+                if !t.field.is_empty() {
+                    m.push(("field", s(&t.field)));
+                }
+                if let Some(v) = &t.from {
+                    m.push(("from", trim_value(v)));
+                }
+                if let Some(v) = &t.to {
+                    m.push(("to", trim_value(v)));
                 }
                 obj(m)
             })
@@ -990,6 +1068,7 @@ impl Draft {
             ("ledger", Value::Array(ledger)),
             ("summary", Value::Array(summary)),
             ("findings", Value::Array(findings)),
+            ("trimmed", Value::Array(trimmed)),
         ])
     }
 }

@@ -5,7 +5,7 @@
   "description": "What prepare() returns: the scrubbed payload, the redaction ledger and the findings (spec/draft.md). Holds no raw values.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "category", "policy", "budget", "fields", "ledger", "summary", "findings"],
+  "required": ["schema", "category", "policy", "budget", "fields", "ledger", "summary", "findings", "trimmed"],
   "properties": {
     "schema": { "const": "icereport.draft/1" },
     "category": {
@@ -40,7 +40,21 @@
         }
       }
     },
-    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "trimmed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action"],
+        "properties": {
+          "action": { "enum": ["coarsen", "lines", "budget", "drop"] },
+          "field": { "$ref": "#/$defs/fieldId" },
+          "from": { "type": ["string", "integer"] },
+          "to": { "type": ["string", "integer"] }
+        }
+      }
+    }
   },
   "$defs": {
     "fieldId": { "type": "string", "maxLength": 96, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
@@ -62,7 +76,7 @@
         { "if": { "properties": { "status": { "const": "absent" } } }, "then": { "not": { "anyOf": [{ "required": ["value"] }, { "required": ["reason"] }, { "required": ["level"] }] } } }
       ]
     },
-    "dropReason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported"] },
+    "dropReason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported", "trimmed"] },
     "type": {
       "enum": ["USERNAME", "EMAIL", "NAME", "DEVICE", "HOSTNAME", "ACCOUNT", "IDENTIFIER", "IP", "MAC", "ID", "PHONE", "CARD", "IBAN", "NATIONAL_ID", "LOCATION", "SECRET", "CREDENTIALS", "URL_QUERY"]
     },
@@ -85,11 +99,12 @@
     "finding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["code", "field"],
+      "required": ["code", "blocking"],
       "properties": {
         "code": { "type": "string", "pattern": "^MIN-00[1-8]$" },
         "field": { "$ref": "#/$defs/fieldId" },
-        "reason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported", "low-confidence"] }
+        "reason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported", "low-confidence", "granularity", "lines", "budget", "payload", "fingerprint", "s3", "missing", "vague"] },
+        "blocking": { "type": "boolean" }
       }
     }
   }

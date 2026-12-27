@@ -23,7 +23,7 @@ A baseline is advice, not a limit. A request may ask for anything in the catalog
 | MIN-003 | More lines than the baseline's `lines`, or a budget above the profile's `max_bytes`, or (after scrubbing) a payload over the request's budget |
 | MIN-005 | The S1 fields' fingerprint bits, at their requested levels, sum above `fingerprint_max_bits` |
 
-MIN-004 (residual risk), MIN-006 (consent class), MIN-007 (purpose) and MIN-008 (PII in the user's description) don't depend on the profile. The precise rules, the order findings are listed in, and their wire form are Phase 1 (`icereport.draft/1`); `prepare` vectors pin them.
+MIN-004 (residual risk), MIN-006 (consent class), MIN-007 (purpose) and MIN-008 (PII in the user's description) don't depend on the profile. The precise rules, their order and wire form, and what `auto-trim` changes are in [draft.md](draft.md#findings); `prepare` vectors pin them.
 
 ## The eight profiles (1.0.0)
 

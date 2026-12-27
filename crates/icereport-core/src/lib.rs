@@ -9,6 +9,7 @@
 //!   reproduces every `validate` conformance vector byte for byte.
 //! - [`normalize`], [`detect`], [`scrub`]: scrubber stages 1 to 6 and the allowlist.
 //! - [`generalize`]: moving S1 values down their granularity ladders.
+//! - [`minimize`]: findings measured against the category profile, and `auto-trim`.
 //! - [`prepare`]: `prepare()` and the `icereport.draft/1` draft.
 
 #![forbid(unsafe_code)]
@@ -17,6 +18,7 @@ pub mod catalog;
 pub mod detect;
 pub mod generalize;
 pub mod json;
+pub mod minimize;
 pub mod normalize;
 pub mod prepare;
 pub mod request;

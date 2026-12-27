@@ -1,0 +1,81 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-policy-strict",
+  "kind": "prepare",
+  "description": "Under strict, every finding blocks submit(): here a baseline field asked for finer than the baseline (MIN-002).",
+  "spec": [
+    "draft.md#policies"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        },
+        {
+          "id": "os.version",
+          "purpose": "platform differences",
+          "params": {
+            "granularity": "full"
+          }
+        }
+      ],
+      "policy": "strict"
+    },
+    "values": {
+      "app.version": "2.0.1",
+      "os.version": "6.12.4"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "strict",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 45
+        },
+        "fields": [
+          {
+            "id": "app.version",
+            "class": "S0",
+            "status": "kept",
+            "value": "2.0.1"
+          },
+          {
+            "id": "os.version",
+            "class": "S1",
+            "status": "kept",
+            "value": "6.12.4",
+            "level": "full"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-002",
+            "field": "os.version",
+            "reason": "granularity",
+            "blocking": true
+          }
+        ],
+        "trimmed": []
+      }
+    }
+  }
+}

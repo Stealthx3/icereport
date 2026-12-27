@@ -249,12 +249,48 @@ impl Entry {
     }
 }
 
-/// A loaded catalog.
+/// One field of a category baseline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BaselineField {
+    /// The field id.
+    pub id: String,
+    /// The coarsest level usually enough, for a laddered field.
+    pub granularity: Option<String>,
+    /// The usual line count, for a log field.
+    pub lines: Option<u32>,
+}
+
+/// A category profile (`icereport.profiles/1`, spec/profiles.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    /// The category's wire name.
+    pub category: String,
+    /// Only private destinations may receive it.
+    pub private_only: bool,
+    /// The budget the category usually needs.
+    pub max_bytes: u32,
+    /// The MIN-005 threshold.
+    pub fingerprint_max_bits: u32,
+    /// The fields usually needed.
+    pub baseline: Vec<BaselineField>,
+}
+
+impl Profile {
+    /// The baseline entry for `id`.
+    #[must_use]
+    pub fn baseline_field(&self, id: &str) -> Option<&BaselineField> {
+        self.baseline.iter().find(|b| b.id == id)
+    }
+}
+
+/// A loaded catalog, with the category profiles measured against it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalog {
     version: String,
     /// Entries sorted by id, for lookup.
     entries: Vec<Entry>,
+    profiles_version: String,
+    profiles: Vec<Profile>,
 }
 
 /// Why a catalog document can't be used. Names the member, never a value.
@@ -275,7 +311,70 @@ impl Catalog {
     /// # Errors
     /// Only if the embedded catalog is broken, which `tests/` rules out for every build.
     pub fn standard() -> Result<Self, CatalogError> {
-        Self::from_json(icereport_spec::CATALOG)
+        Self::from_json(icereport_spec::CATALOG)?.with_profiles(icereport_spec::PROFILES)
+    }
+
+    /// Adds the category profiles (`icereport.profiles/1`); every baseline field must be in the
+    /// catalog.
+    ///
+    /// # Errors
+    /// [`CatalogError`] when the document isn't usable profiles for this catalog.
+    pub fn with_profiles(mut self, text: &str) -> Result<Self, CatalogError> {
+        let doc = json::parse(text).map_err(|_| CatalogError("profiles: not JSON"))?;
+        if doc.get("schema").and_then(Value::as_str) != Some(icereport_spec::PROFILES_SCHEMA_ID) {
+            return Err(CatalogError("profiles: schema"));
+        }
+        self.profiles_version = string(&doc, "version")?;
+        let list = doc
+            .get("profiles")
+            .and_then(Value::as_array)
+            .ok_or(CatalogError("profiles"))?;
+        let mut profiles = Vec::with_capacity(list.len());
+        for p in list {
+            let baseline = p
+                .get("baseline")
+                .and_then(Value::as_array)
+                .ok_or(CatalogError("baseline"))?
+                .iter()
+                .map(|b| {
+                    let id = string(b, "id")?;
+                    if self.get(&id).is_none() {
+                        return Err(CatalogError("baseline field not in the catalog"));
+                    }
+                    Ok(BaselineField {
+                        id,
+                        granularity: b
+                            .get("granularity")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned),
+                        lines: uint(b.get("lines"), "lines")?,
+                    })
+                })
+                .collect::<Result<Vec<_>, CatalogError>>()?;
+            profiles.push(Profile {
+                category: string(p, "category")?,
+                private_only: string(p, "visibility")? == "private_only",
+                max_bytes: uint(p.get("max_bytes"), "max_bytes")?
+                    .ok_or(CatalogError("max_bytes"))?,
+                fingerprint_max_bits: uint(p.get("fingerprint_max_bits"), "fingerprint_max_bits")?
+                    .ok_or(CatalogError("fingerprint_max_bits"))?,
+                baseline,
+            });
+        }
+        self.profiles = profiles;
+        Ok(self)
+    }
+
+    /// The profiles' version (`1.0.0`), empty when none are loaded.
+    #[must_use]
+    pub fn profiles_version(&self) -> &str {
+        &self.profiles_version
+    }
+
+    /// The profile of a category, by wire name.
+    #[must_use]
+    pub fn profile(&self, category: &str) -> Option<&Profile> {
+        self.profiles.iter().find(|p| p.category == category)
     }
 
     /// Loads a catalog document.
@@ -301,7 +400,12 @@ impl Catalog {
         if entries.windows(2).any(|w| w[0].id == w[1].id) {
             return Err(CatalogError("duplicate field id"));
         }
-        Ok(Self { version, entries })
+        Ok(Self {
+            version,
+            entries,
+            profiles_version: String::new(),
+            profiles: Vec::new(),
+        })
     }
 
     /// The catalog's version (`1.0.0`).
@@ -448,5 +552,13 @@ mod tests {
         let log = c.get("log.tail").expect("log.tail");
         assert_eq!((log.default_lines, log.max_lines), (Some(200), Some(5000)));
         assert!(c.get("os.mac_address").is_none());
+        assert_eq!(c.profiles_version(), "1.0.0");
+        let crash = c.profile("crash").expect("crash profile");
+        assert_eq!(crash.fingerprint_max_bits, 12);
+        assert_eq!(
+            crash.baseline_field("log.tail").and_then(|b| b.lines),
+            Some(200)
+        );
+        assert!(c.profile("security").expect("security").private_only);
     }
 }

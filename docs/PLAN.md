@@ -47,7 +47,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [ ] **1.2** Pull-only collectors and host-supplied values
 - [x] **1.3** Scrubber stages: normalize, parse, known values, paths, patterns, secrets; the allowlist pass (26 Dec; frame-aware stack-trace parsing and more national-id and phone formats grow with the corpus in 1.6)
 - [x] **1.4** Replacement modes and the redaction ledger (26 Dec: pseudonymize, redact, the ledger, and generalization down every granularity ladder, catalog.md#generalization)
-- [ ] **1.5** Minimization findings MIN-001 to MIN-008; `warn`, `strict` and `auto-trim`
+- [x] **1.5** Minimization findings MIN-001 to MIN-008; `warn`, `strict` and `auto-trim` (26 Dec, draft.md#findings and #policies; MIN-006 warns on every S3 field until Phase 2's token)
 - [ ] **1.6** Synthetic corpus, canary harness, property tests, evasion suite
 - [ ] **1.7** cargo-fuzz targets with the canary oracle; nightly fuzzing
 - [ ] **1.8** Gate: recall targets met on the corpus; zero canary leaks; nightly fuzzing running

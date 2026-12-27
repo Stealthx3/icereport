@@ -54,7 +54,8 @@
         ],
         "ledger": [],
         "summary": [],
-        "findings": []
+        "findings": [],
+        "trimmed": []
       }
     }
   },

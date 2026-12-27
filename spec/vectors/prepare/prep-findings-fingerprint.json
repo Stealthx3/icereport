@@ -1,0 +1,104 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-findings-fingerprint",
+  "kind": "prepare",
+  "description": "Exact hardware models together could fingerprint a device: their bits sum above the crash profile's threshold (MIN-005), and none is in the baseline (MIN-001).",
+  "spec": [
+    "draft.md#findings",
+    "profiles.md#how-findings-use-the-profile"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "hw.gpu",
+          "purpose": "graphics path",
+          "params": {
+            "granularity": "model"
+          }
+        },
+        {
+          "id": "hw.cpu",
+          "purpose": "instruction set bugs",
+          "params": {
+            "granularity": "model"
+          }
+        },
+        {
+          "id": "device.model",
+          "purpose": "device-specific bugs",
+          "params": {
+            "granularity": "model"
+          }
+        }
+      ]
+    },
+    "values": {}
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 2
+        },
+        "fields": [
+          {
+            "id": "hw.gpu",
+            "class": "S1",
+            "status": "absent"
+          },
+          {
+            "id": "hw.cpu",
+            "class": "S1",
+            "status": "absent"
+          },
+          {
+            "id": "device.model",
+            "class": "S1",
+            "status": "absent"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-001",
+            "field": "device.model",
+            "blocking": false
+          },
+          {
+            "code": "MIN-001",
+            "field": "hw.cpu",
+            "blocking": false
+          },
+          {
+            "code": "MIN-001",
+            "field": "hw.gpu",
+            "blocking": false
+          },
+          {
+            "code": "MIN-005",
+            "reason": "fingerprint",
+            "blocking": false
+          }
+        ],
+        "trimmed": []
+      }
+    }
+  }
+}

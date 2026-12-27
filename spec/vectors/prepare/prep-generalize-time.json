@@ -75,7 +75,19 @@
         ],
         "ledger": [],
         "summary": [],
-        "findings": []
+        "findings": [
+          {
+            "code": "MIN-001",
+            "field": "app.uptime",
+            "blocking": false
+          },
+          {
+            "code": "MIN-001",
+            "field": "locale.timezone",
+            "blocking": false
+          }
+        ],
+        "trimmed": []
       }
     }
   }

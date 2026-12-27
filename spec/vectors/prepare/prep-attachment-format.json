@@ -56,11 +56,18 @@
         "summary": [],
         "findings": [
           {
+            "code": "MIN-001",
+            "field": "attach.inputcaps",
+            "blocking": false
+          },
+          {
             "code": "MIN-004",
             "field": "attach.inputcaps",
-            "reason": "format"
+            "reason": "format",
+            "blocking": false
           }
-        ]
+        ],
+        "trimmed": []
       }
     }
   }

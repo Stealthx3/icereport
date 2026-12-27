@@ -97,7 +97,14 @@
             "count": 1
           }
         ],
-        "findings": []
+        "findings": [
+          {
+            "code": "MIN-001",
+            "field": "app.state",
+            "blocking": false
+          }
+        ],
+        "trimmed": []
       }
     }
   },

@@ -74,21 +74,41 @@
         "summary": [],
         "findings": [
           {
+            "code": "MIN-001",
+            "field": "locale.timezone",
+            "blocking": false
+          },
+          {
+            "code": "MIN-001",
+            "field": "time.occurred",
+            "blocking": false
+          },
+          {
             "code": "MIN-004",
             "field": "display.resolution",
-            "reason": "type"
+            "reason": "type",
+            "blocking": false
           },
           {
             "code": "MIN-004",
             "field": "locale.timezone",
-            "reason": "type"
+            "reason": "type",
+            "blocking": false
           },
           {
             "code": "MIN-004",
             "field": "time.occurred",
-            "reason": "type"
+            "reason": "type",
+            "blocking": false
+          },
+          {
+            "code": "MIN-007",
+            "field": "display.resolution",
+            "reason": "vague",
+            "blocking": false
           }
-        ]
+        ],
+        "trimmed": []
       }
     }
   }
