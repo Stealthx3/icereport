@@ -20,6 +20,10 @@ tiny_http = "0.12"
 ureq = "3"
 ring = "0.17"
 
+[dev-dependencies]
+# The end-to-end example (examples/e2e.rs) goes through consent and submit().
+icereport-consent = { path = "../crates/icereport-consent" }
+
 [profile.release]
 lto = true
 codegen-units = 1

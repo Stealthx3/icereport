@@ -69,7 +69,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [x] **3.3** Transport modes: relay, direct token, prefilled URL
 - [x] **3.4** Private security route; dedupe
 - [x] **3.5** Self-host relay template (`icereport-relay`)
-- [ ] **3.6** Gate: end-to-end report filed on a test repo through all three transport modes
+- [ ] **3.6** Gate: end-to-end report filed on a test repo through all three transport modes (harness ready: `docs/E2E.md`; needs the owner's test repository, App and token)
 
 ### Phase 4 — Bindings and packaging
 

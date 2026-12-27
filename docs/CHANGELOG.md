@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - GitHub connector: sans-I/O `icereport.http/1` requests for relay, token and prefilled-URL modes, safe issue rendering, the private security route, and 16 `render` vectors.
 - GitHub receipts (`icereport.receipt/1`), token-mode dedupe by fingerprint, and withdrawal requests.
 - Self-host relay: sans-I/O relay logic (`icereport-relay`) and a server in `relay/` with a Dockerfile; re-scrubs, rate-limits, dedupes and posts with a GitHub App installation token.
+- End-to-end harness for the Phase 3 gate (`e2e.yml`, `relay/examples/e2e.rs`, docs/E2E.md).
 
 ### Changed
 - Pseudonym HMAC now uses RustCrypto `sha2`/`hmac`; the core's own SHA-256 module is removed (output unchanged).

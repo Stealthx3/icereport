@@ -117,7 +117,10 @@ impl GitHub {
         }
         let relay_url = s("relay_url");
         let relay_ok = relay_url.is_some_and(|u| {
-            u.starts_with("https://")
+            // https, or a loopback address for development and the end-to-end test.
+            (u.starts_with("https://")
+                || u.starts_with("http://127.0.0.1:")
+                || u.starts_with("http://localhost:"))
                 && u.len() > 8
                 && u.len() <= 2000
                 && !u.contains(['#', ' ', '\\'])
