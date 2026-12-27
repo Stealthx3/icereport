@@ -1,0 +1,90 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-regress-greek-final-sigma",
+  "kind": "prepare",
+  "description": "Regression: a Greek name in capitals must match its known lower-case form, final sigma included.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        }
+      ]
+    },
+    "values": {
+      "error.message": "by ΝΊΚΟΣ ΠΑΠΑΔΟΠΟΎΛΟΥ"
+    },
+    "known_values": [
+      {
+        "kind": "display_name",
+        "value": "Νίκος Παπαδοπούλου"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 31
+        },
+        "fields": [
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "kept",
+            "value": "by <NAME#1>"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 3,
+            "length": 8,
+            "type": "NAME",
+            "detector": "known.display_name",
+            "mode": "pseudonymize",
+            "confidence": 100
+          }
+        ],
+        "summary": [
+          {
+            "type": "NAME",
+            "count": 1
+          }
+        ],
+        "findings": [],
+        "trimmed": []
+      }
+    }
+  },
+  "canaries": [
+    "ΝΊΚΟΣ ΠΑΠΑΔΟΠΟΎΛΟΥ",
+    "Παπαδοπούλου"
+  ],
+  "tags": [
+    "canary",
+    "locale-el",
+    "regression"
+  ]
+}

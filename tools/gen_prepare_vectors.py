@@ -402,6 +402,41 @@ VECTORS = [
         ok(draft("crash", [("error.message", "kept", "payload <EMAIL#1> end", [("", "value", "EMAIL", "decode.base64")])])),
         canaries=["rowan@example.org", "cm93YW5AZXhhbXBsZS5vcmc"], tags=["canary", "evasion", "regression"]),
 
+    # Found by the 1.6 corpus and property tests.
+    vec("prep-regress-unspaced-name", "Regression: a known name inside text written without spaces (Chinese) must match without word boundaries.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "用户王伟登录失败"},
+         "known_values": [{"kind": "display_name", "value": "王伟"}]},
+        ok(draft("crash", [("error.message", "kept", "用户<NAME#1>登录失败", [("", "value", "NAME", "known.display_name")])])),
+        canaries=["用户王伟登录失败"], tags=["canary", "locale-zh", "regression"]),
+
+    vec("prep-regress-greek-final-sigma", "Regression: a Greek name in capitals must match its known lower-case form, final sigma included.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "by ΝΊΚΟΣ ΠΑΠΑΔΟΠΟΎΛΟΥ"},
+         "known_values": [{"kind": "display_name", "value": "Νίκος Παπαδοπούλου"}]},
+        ok(draft("crash", [("error.message", "kept", "by <NAME#1>", [("", "value", "NAME", "known.display_name")])])),
+        canaries=["ΝΊΚΟΣ ΠΑΠΑΔΟΠΟΎΛΟΥ", "Παπαδοπούλου"], tags=["canary", "locale-el", "regression"]),
+
+    vec("prep-regress-multiword-surname", "Regression: a two-word surname written first, with a comma, must match.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "lookup de Vries, Daan failed"},
+         "known_values": [{"kind": "display_name", "value": "Daan de Vries"}]},
+        ok(draft("crash", [("error.message", "kept", "lookup <NAME#1> failed", [("", "value", "NAME", "known.display_name")])])),
+        canaries=["de Vries, Daan", "de Vries"], tags=["canary", "locale-nl", "regression"]),
+
+    vec("prep-regress-entropy-secret", "Regression: an unprefixed 40-character random token at 4.43 bits per character must be redacted (low confidence: MIN-004).",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "retry for mLmxRyVSnm2makQXmHjCqrCEyLRQQppM4O9oCymw"}},
+        ok(draft("crash", [("error.message", "kept", "retry for <SECRET>", [("", "value", "SECRET", "secret.entropy")])],
+                 [MIN("MIN-004", "error.message", "low-confidence")])),
+        canaries=["mLmxRyVSnm2makQXmHjCqrCEyLRQQppM4O9oCymw"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-before-number", "Regression: a card number followed by another number must still be found.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "#23 5503890455915491 0x0760d3eb0b6d in paint"}},
+        ok(draft("crash", [("error.message", "kept", "#23 <CARD> 0x0760d3eb0b6d in paint", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["5503890455915491"], tags=["canary", "regression"]),
+
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
         {"request": req("performance", F("hw.gpu", "GPU path"), F("hw.cpu", "CPU path", granularity="model"),
