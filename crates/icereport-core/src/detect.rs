@@ -227,13 +227,14 @@ impl KnownKind {
 pub struct KnownMatcher {
     kind: KnownKind,
     words: Vec<Vec<char>>,
+    reversed: Option<Vec<Vec<char>>>,
     canonical: String,
 }
 
 impl Drop for KnownMatcher {
     fn drop(&mut self) {
         use zeroize::Zeroize;
-        for w in &mut self.words {
+        for w in self.words.iter_mut().chain(self.reversed.iter_mut().flatten()) {
             for c in w.iter_mut() {
                 *c = '\0';
             }
@@ -244,6 +245,33 @@ impl Drop for KnownMatcher {
 
 fn lower(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
+}
+
+/// Lower case, then Cyrillic and Greek letters that look like Latin ones folded to them, so a
+/// homoglyph can't hide a known value (NFKC already folds full-width and compatibility forms).
+#[must_use]
+pub fn fold(c: char) -> char {
+    match lower(c) {
+        'а' | 'α' => 'a',
+        'ԁ' => 'd',
+        'е' | 'ε' => 'e',
+        'һ' => 'h',
+        'і' | 'ι' | 'ı' => 'i',
+        'ј' => 'j',
+        'к' | 'κ' => 'k',
+        'ӏ' => 'l',
+        'о' | 'ο' => 'o',
+        'р' | 'ρ' => 'p',
+        'ԛ' => 'q',
+        'ѕ' => 's',
+        'с' => 'c',
+        'υ' => 'u',
+        'ν' => 'v',
+        'ԝ' => 'w',
+        'х' | 'χ' => 'x',
+        'у' => 'y',
+        other => other,
+    }
 }
 
 fn is_sep(c: char) -> bool {
@@ -258,17 +286,24 @@ impl KnownMatcher {
             return None;
         }
         let words: Vec<Vec<char>> = if kind == KnownKind::Email {
-            vec![normalized.chars().map(lower).collect()]
+            vec![normalized.chars().map(fold).collect()]
         } else {
             split_words(normalized)
         };
         if words.is_empty() {
             return None;
         }
+        // A name may also be written surname first: the last word, then the others.
+        let reversed = (kind == KnownKind::DisplayName && words.len() >= 2).then(|| {
+            let mut r = vec![words[words.len() - 1].clone()];
+            r.extend(words[..words.len() - 1].iter().cloned());
+            r
+        });
         let canonical = canonical(kind.pii(), normalized);
         Some(Self {
             kind,
             words,
+            reversed,
             canonical,
         })
     }
@@ -291,7 +326,7 @@ fn split_words(s: &str) -> Vec<Vec<char>> {
             words.push(core::mem::take(&mut cur));
         }
         prev_lower = c.is_lowercase() || c.is_ascii_digit();
-        cur.push(lower(c));
+        cur.push(fold(c));
     }
     if !cur.is_empty() {
         words.push(cur);
@@ -327,14 +362,17 @@ pub fn known_values(text: &str, matchers: &[KnownMatcher]) -> Vec<Hit> {
     let cs = chars_of(text);
     let n = cs.len();
     for m in matchers {
-        let first = m.words[0][0];
         for p in 0..n {
-            if lower(cs[p].1) != first || (p > 0 && alnum_char(cs[p - 1].1)) {
+            if p > 0 && alnum_char(cs[p - 1].1) {
                 continue;
             }
-            if let Some(end) = match_words(&cs, p, &m.words)
-                && (end == n || !alnum_char(cs[end].1))
-            {
+            let c = fold(cs[p].1);
+            let end = [Some(&m.words), m.reversed.as_ref()]
+                .into_iter()
+                .flatten()
+                .filter(|w| w[0][0] == c)
+                .find_map(|w| match_words(&cs, p, w).filter(|&e| e == n || !alnum_char(cs[e].1)));
+            if let Some(end) = end {
                 let end_byte = if end == n { text.len() } else { cs[end].0 };
                 let mut h = Hit::new(
                     cs[p].0,
@@ -352,16 +390,24 @@ pub fn known_values(text: &str, matchers: &[KnownMatcher]) -> Vec<Hit> {
     hits
 }
 
-/// Matches `words` from char index `p`, with at most one separator between words; returns the
-/// char index after the match.
+/// Matches `words` from char index `p`, with at most one separator between words (`.`, `_`,
+/// `-`, any whitespace, or `,` and an optional space); returns the char index after the match.
 fn match_words(cs: &[(usize, char)], p: usize, words: &[Vec<char>]) -> Option<usize> {
     let mut i = p;
     for (k, w) in words.iter().enumerate() {
-        if k > 0 && i < cs.len() && is_sep(cs[i].1) {
-            i += 1;
+        if k > 0 && i < cs.len() {
+            let c = cs[i].1;
+            if c == ',' {
+                i += 1;
+                if i < cs.len() && cs[i].1 == ' ' {
+                    i += 1;
+                }
+            } else if is_sep(c) || c.is_whitespace() {
+                i += 1;
+            }
         }
         for &wc in w {
-            if i >= cs.len() || lower(cs[i].1) != wc {
+            if i >= cs.len() || fold(cs[i].1) != wc {
                 return None;
             }
             i += 1;
@@ -1208,6 +1254,307 @@ fn urls(text: &str, hits: &mut Vec<Hit>) {
     }
 }
 
+/// Base64 (standard or URL-safe) runs of 16 or more characters that decode to printable UTF-8 of
+/// at least 8 characters: `(start, end, decoded)`. Stage 5 scans the decoded text.
+#[must_use]
+pub fn base64_runs(text: &str) -> Vec<(usize, usize, String)> {
+    let b = text.as_bytes();
+    let is_b64 = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'-' | b'_');
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if !is_b64(b[i]) || (i > 0 && (is_b64(b[i - 1]) || b[i - 1] == b'=')) {
+            i += 1;
+            continue;
+        }
+        let s = i;
+        while i < b.len() && is_b64(b[i]) {
+            i += 1;
+        }
+        let body = i;
+        while i < b.len() && b[i] == b'=' && i - body < 2 {
+            i += 1;
+        }
+        if body - s >= 16
+            && (i == b.len() || !(b[i].is_ascii_alphanumeric() || b[i] == b'='))
+            && let Some(d) = decode_b64(&b[s..body])
+            && d.chars().count() >= 8
+            && d.chars().all(|c| !c.is_control() || matches!(c, '\t' | '\n' | '\r'))
+        {
+            out.push((s, i, d));
+        }
+    }
+    out
+}
+
+fn decode_b64(chars: &[u8]) -> Option<String> {
+    if chars.len() % 4 == 1 {
+        return None;
+    }
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => u32::from(c - b'A'),
+            b'a'..=b'z' => u32::from(c - b'a') + 26,
+            b'0'..=b'9' => u32::from(c - b'0') + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => return None,
+        })
+    };
+    let mut out = Vec::with_capacity(chars.len() * 3 / 4);
+    for chunk in chars.chunks(4) {
+        let mut n = 0u32;
+        for (k, &c) in chunk.iter().enumerate() {
+            n |= val(c)? << (18 - 6 * k);
+        }
+        let bytes = n.to_be_bytes();
+        out.extend_from_slice(&bytes[1..chunk.len()]);
+    }
+    String::from_utf8(out).ok()
+}
+
+fn ascii_digits(b: &[u8]) -> bool {
+    b.iter().all(u8::is_ascii_digit)
+}
+
+fn word_boundary(b: &[u8], s: usize, e: usize) -> bool {
+    (s == 0 || !b[s - 1].is_ascii_alphanumeric()) && (e == b.len() || !b[e].is_ascii_alphanumeric())
+}
+
+/// Spanish DNI (8 digits and a check letter) and NIE (X/Y/Z, 7 digits, check letter).
+fn es_dni(text: &str, hits: &mut Vec<Hit>) {
+    const LETTERS: &[u8; 23] = b"TRWAGMYFPDXBNJZSQVHLCKE";
+    let b = text.as_bytes();
+    for s in 0..b.len().saturating_sub(8) {
+        let e = s + 9;
+        if !word_boundary(b, s, e) || !b[8 + s].is_ascii_uppercase() {
+            continue;
+        }
+        let num = if ascii_digits(&b[s..s + 8]) {
+            text[s..s + 8].parse::<u32>().ok()
+        } else if matches!(b[s], b'X' | b'Y' | b'Z') && ascii_digits(&b[s + 1..s + 8]) {
+            let lead = u32::from(b[s] - b'X');
+            text[s + 1..s + 8].parse::<u32>().ok().map(|n| lead * 10_000_000 + n)
+        } else {
+            None
+        };
+        if num.is_some_and(|n| LETTERS[(n % 23) as usize] == b[s + 8]) {
+            hits.push(Hit::new(s, e, PiiType::NationalId, "pattern.es_dni", Stage::Pattern, 90));
+        }
+    }
+}
+
+/// UK National Insurance numbers: two letters, six digits, A–D, optionally spaced in pairs.
+fn uk_nino(text: &str, hits: &mut Vec<Hit>) {
+    let b = text.as_bytes();
+    for s in 0..b.len() {
+        if !(b[s].is_ascii_uppercase() && b.get(s + 1).is_some_and(u8::is_ascii_uppercase)) {
+            continue;
+        }
+        // Collect: 2 letters, then 3 digit pairs, then a letter, with optional single spaces.
+        let mut j = s + 2;
+        let mut digits = Vec::new();
+        for _ in 0..3 {
+            if b.get(j) == Some(&b' ') {
+                j += 1;
+            }
+            if j + 2 <= b.len() && ascii_digits(&b[j..j + 2]) {
+                digits.extend_from_slice(&b[j..j + 2]);
+                j += 2;
+            }
+        }
+        if b.get(j) == Some(&b' ') {
+            j += 1;
+        }
+        if digits.len() != 6 || !b.get(j).is_some_and(|c| (b'A'..=b'D').contains(c)) {
+            continue;
+        }
+        let e = j + 1;
+        let (p0, p1) = (b[s], b[s + 1]);
+        let prefix = [p0, p1];
+        let bad = b"DFIQUV".contains(&p0)
+            || b"DFIOQUV".contains(&p1)
+            || [b"BG", b"GB", b"NK", b"KN", b"TN", b"NT", b"ZZ"].iter().any(|x| **x == prefix);
+        if !bad && word_boundary(b, s, e) {
+            hits.push(Hit::new(s, e, PiiType::NationalId, "pattern.uk_nino", Stage::Pattern, 80));
+        }
+    }
+}
+
+/// Swedish personnummer: `YYMMDD-XXXX`, `YYMMDD+XXXX` or `YYYYMMDD-XXXX`, Luhn over ten digits.
+fn se_personnummer(text: &str, hits: &mut Vec<Hit>) {
+    let b = text.as_bytes();
+    for s in 0..b.len() {
+        for long in [false, true] {
+            let date = if long { 8 } else { 6 };
+            let e = s + date + 5;
+            if e > b.len() || !word_boundary(b, s, e) {
+                continue;
+            }
+            if !ascii_digits(&b[s..s + date]) || !matches!(b[s + date], b'-' | b'+') || !ascii_digits(&b[s + date + 1..e]) {
+                continue;
+            }
+            let d = &b[s + date - 6..s + date];
+            let month = u32::from(d[2] - b'0') * 10 + u32::from(d[3] - b'0');
+            let day = u32::from(d[4] - b'0') * 10 + u32::from(d[5] - b'0');
+            let ten: Vec<u8> = d.iter().chain(&b[s + date + 1..e]).map(|c| c - b'0').collect();
+            if (1..=12).contains(&month) && ((1..=31).contains(&day) || (61..=91).contains(&day)) && luhn(&ten) {
+                hits.push(Hit::new(s, e, PiiType::NationalId, "pattern.se_personnummer", Stage::Pattern, 90));
+            }
+        }
+    }
+}
+
+const VERHOEFF_D: [[u8; 10]; 10] = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+    [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
+    [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
+    [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+    [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+];
+const VERHOEFF_P: [[u8; 10]; 8] = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+    [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+    [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
+    [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
+    [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+];
+
+fn verhoeff(digits: &[u8]) -> bool {
+    let mut c = 0u8;
+    for (i, d) in digits.iter().rev().enumerate() {
+        c = VERHOEFF_D[usize::from(c)][usize::from(VERHOEFF_P[i % 8][usize::from(*d)])];
+    }
+    c == 0
+}
+
+/// Indian Aadhaar numbers written `dddd dddd dddd` (spaces or dashes), first digit 2–9, Verhoeff.
+fn in_aadhaar(text: &str, hits: &mut Vec<Hit>) {
+    let b = text.as_bytes();
+    for s in 0..b.len().saturating_sub(13) {
+        let e = s + 14;
+        let sep = b[s + 4];
+        if !matches!(sep, b' ' | b'-') || b[s + 9] != sep || !word_boundary(b, s, e) {
+            continue;
+        }
+        let groups = [&b[s..s + 4], &b[s + 5..s + 9], &b[s + 10..e]];
+        if !groups.iter().all(|g| ascii_digits(g)) || !(b'2'..=b'9').contains(&b[s]) {
+            continue;
+        }
+        let digits: Vec<u8> = groups.iter().flat_map(|g| g.iter().map(|c| c - b'0')).collect();
+        if verhoeff(&digits) {
+            hits.push(Hit::new(s, e, PiiType::NationalId, "pattern.in_aadhaar", Stage::Pattern, 90));
+        }
+    }
+}
+
+/// French NIR (sécurité sociale): 13 digits and a 2-digit key, `97 − (n mod 97)`, optionally
+/// spaced `1 84 12 76 451 089 46`; Corsica's 2A/2B departments count as 19/18.
+fn fr_nir(text: &str, hits: &mut Vec<Hit>) {
+    let b = text.as_bytes();
+    // Group sizes of the spaced form; the unspaced form is the same without spaces.
+    const GROUPS: [usize; 7] = [1, 2, 2, 2, 3, 3, 2];
+    for s in 0..b.len() {
+        if !matches!(b.get(s), Some(b'1' | b'2' | b'3' | b'4' | b'7' | b'8')) || (s > 0 && b[s - 1].is_ascii_alphanumeric()) {
+            continue;
+        }
+        for spaced in [false, true] {
+            let mut j = s;
+            let mut chars: Vec<u8> = Vec::with_capacity(15);
+            let mut ok = true;
+            for (k, g) in GROUPS.iter().enumerate() {
+                if spaced && k > 0 {
+                    if b.get(j) != Some(&b' ') {
+                        ok = false;
+                        break;
+                    }
+                    j += 1;
+                }
+                if j + g > b.len() {
+                    ok = false;
+                    break;
+                }
+                let part = &b[j..j + g];
+                let corsica = k == 3 && (part == b"2A" || part == b"2B");
+                if !(ascii_digits(part) || corsica) {
+                    ok = false;
+                    break;
+                }
+                chars.extend_from_slice(part);
+                j += g;
+            }
+            if !ok || (j < b.len() && b[j].is_ascii_alphanumeric()) {
+                continue;
+            }
+            let mut n: u64 = 0;
+            for &c in &chars[..13] {
+                let v = match c {
+                    b'A' => 1, // 2A → 19: the 2 before it is already in n
+                    b'B' => 0, // 2B → 18
+                    _ => u64::from(c - b'0'),
+                };
+                n = n * 10 + v;
+            }
+            if chars[5..7] == *b"2A" || chars[5..7] == *b"2B" {
+                // The department went in as 21 or 20; it counts as 19 or 18 (10^6 place).
+                n -= 2_000_000;
+            }
+            let key = u64::from(chars[13] - b'0') * 10 + u64::from(chars[14] - b'0');
+            if key == 97 - n % 97 {
+                hits.push(Hit::new(s, j, PiiType::NationalId, "pattern.fr_nir", Stage::Pattern, 90));
+                break;
+            }
+        }
+    }
+}
+
+/// Phone numbers after a keyword (`tel`, `phone`, `mobile`, `cell`, `fax`, `call`, `telefon`,
+/// `telefono`): 7–15 digits with spaces, dashes, dots or parentheses, in national form.
+fn keyword_phones(text: &str, hits: &mut Vec<Hit>) {
+    const WORDS: [&str; 8] = ["telefono", "telefon", "mobile", "phone", "cell", "call", "fax", "tel"];
+    let b = text.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let Some(w) = WORDS.iter().find(|w| starts_with_ci(&b[i..], w.as_bytes())) else {
+            i += 1;
+            continue;
+        };
+        if i > 0 && b[i - 1].is_ascii_alphanumeric() {
+            i += 1;
+            continue;
+        }
+        let mut j = i + w.len();
+        // Optional "s", "e", punctuation and spaces after the word ("Tel.:", "phones", "Telefon:").
+        while j < b.len() && j - i - w.len() < 4 && matches!(b[j], b'.' | b':' | b'#' | b' ' | b's' | b'e' | b'=') {
+            j += 1;
+        }
+        let start = j;
+        let mut digits = 0;
+        let mut end = j;
+        while j < b.len() && (b[j].is_ascii_digit() || matches!(b[j], b' ' | b'-' | b'.' | b'(' | b')' | b'+' | b'/')) {
+            if b[j].is_ascii_digit() {
+                digits += 1;
+                end = j + 1;
+            }
+            j += 1;
+        }
+        if (7..=15).contains(&digits) && b.get(start).is_some_and(|c| c.is_ascii_digit() || matches!(c, b'+' | b'(')) && (end == b.len() || !b[end].is_ascii_alphanumeric()) {
+            hits.push(Hit::new(start, end, PiiType::Phone, "pattern.phone", Stage::Pattern, 75));
+            i = end;
+        } else {
+            i += w.len();
+        }
+    }
+}
+
 /// Stage 5: every pattern detector.
 #[must_use]
 pub fn patterns(text: &str) -> Vec<Hit> {
@@ -1223,6 +1570,12 @@ pub fn patterns(text: &str) -> Vec<Hit> {
     ssns(text, &mut hits);
     gps(text, &mut hits);
     urls(text, &mut hits);
+    es_dni(text, &mut hits);
+    uk_nino(text, &mut hits);
+    se_personnummer(text, &mut hits);
+    in_aadhaar(text, &mut hits);
+    fr_nir(text, &mut hits);
+    keyword_phones(text, &mut hits);
     hits
 }
 
@@ -1681,7 +2034,7 @@ mod tests {
         );
         assert!(pat("000-12-3456 666-12-3456").is_empty());
         assert_eq!(
-            pat("call +1 202 555 0143."),
+            pat("dial +1 202 555 0143."),
             vec![("+1 202 555 0143".into(), "pattern.phone")]
         );
         assert_eq!(
@@ -1746,6 +2099,38 @@ mod tests {
             sec("Zq8xV2mK9pL4wR7tY1uB6nC3eF5gH0jA")[0].1,
             "secret.entropy"
         );
+    }
+
+    #[test]
+    fn national_ids_and_keyword_phones() {
+        assert_eq!(pat("dni 12345678Z"), vec![("12345678Z".into(), "pattern.es_dni")]);
+        assert_eq!(pat("nie X1234567L"), vec![("X1234567L".into(), "pattern.es_dni")]);
+        assert!(pat("12345678A").is_empty());
+        assert_eq!(pat("NI AB 12 34 56 C"), vec![("AB 12 34 56 C".into(), "pattern.uk_nino")]);
+        assert!(pat("QQ123456C").is_empty());
+        assert_eq!(pat("pnr 811228-9874"), vec![("811228-9874".into(), "pattern.se_personnummer")]);
+        assert!(pat("811228-9875").is_empty());
+        assert_eq!(pat("uid 2345 6789 0124"), vec![("2345 6789 0124".into(), "pattern.in_aadhaar")]);
+        assert!(pat("2345 6789 0125").is_empty());
+        assert_eq!(pat("nir 1 84 12 76 451 089 46"), vec![("1 84 12 76 451 089 46".into(), "pattern.fr_nir")]);
+        assert_eq!(pat("1841276451089 46 x"), Vec::<(String, &str)>::new());
+        assert_eq!(pat("Tel.: 030 1234567"), vec![("030 1234567".into(), "pattern.phone")]);
+        assert!(pat("call 3 times").is_empty());
+    }
+
+    #[test]
+    fn base64_runs_decode_printable_text_only() {
+        let runs = base64_runs("x cm93YW5AZXhhbXBsZS5vcmc= getUserProfileById y");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].2, "rowan@example.org");
+    }
+
+    #[test]
+    fn homoglyphs_fold() {
+        assert_eq!(fold('а'), 'a');
+        assert_eq!(fold('Ο'), 'o');
+        let m = [KnownMatcher::new(KnownKind::Username, "marlowe").expect("matcher")];
+        assert_eq!(known_values("by mаrlоwe", &m).len(), 1);
     }
 
     #[test]

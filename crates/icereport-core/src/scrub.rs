@@ -69,6 +69,7 @@ impl<'a> Scrubber<'a> {
         all.extend(detect::paths(normalized));
         all.extend(detect::patterns(normalized));
         all.extend(detect::secrets(normalized));
+        all.extend(self.base64_hits(normalized));
         if !self.allowlist.is_empty() {
             let spans: Vec<(usize, usize)> = self
                 .allowlist
@@ -101,6 +102,37 @@ impl<'a> Scrubber<'a> {
             }
         }
         taken
+    }
+
+    /// Base64 tokens whose decoded text holds a hit: the whole token becomes one hit of the first
+    /// inner hit's type (detector `decode.base64`, confidence 90). One level deep.
+    fn base64_hits(&self, normalized: &str) -> Vec<Hit> {
+        let mut out = Vec::new();
+        for (s, e, mut decoded) in detect::base64_runs(normalized) {
+            let mut inner_text = normalize(&decoded);
+            decoded.zeroize();
+            let mut inner = detect::known_values(&inner_text, self.known);
+            inner.extend(detect::paths(&inner_text));
+            inner.extend(detect::patterns(&inner_text));
+            inner.extend(detect::secrets(&inner_text).into_iter().filter(|h| h.detector != "secret.entropy"));
+            if let Some(first) = inner.iter().min_by_key(|h| (h.start, core::cmp::Reverse(h.end))) {
+                let canonical = first
+                    .canonical
+                    .clone()
+                    .unwrap_or_else(|| detect::canonical(first.kind, &inner_text[first.start..first.end]));
+                out.push(Hit {
+                    start: s,
+                    end: e,
+                    kind: first.kind,
+                    detector: "decode.base64",
+                    stage: first.stage,
+                    confidence: 90,
+                    canonical: Some(canonical),
+                });
+            }
+            inner_text.zeroize();
+        }
+        out
     }
 
     /// Whether a value passed through validation would hit any detector (validated fields are
