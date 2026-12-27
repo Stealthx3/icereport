@@ -28,7 +28,7 @@ Rule packs are versioned data files, one per consent strategy or jurisdiction: w
 
 The host configures a pack set and passes the user's region (`DE`, `US-CA`, or `unknown`). Resolution:
 
-1. **Match.** A pack applies when its `regions` hold `*`, the region's country (`US` for `US-CA`) or the region itself. An **unknown region matches every pack in the set**, so it gets at least the strictest pack's rules (threat T33); an in-country connector requirement is the one rule left out, because it needs a known country.
+1. **Match.** A pack applies when its `regions` hold the region itself or its country (`US` for `US-CA`). A `*` pack is the **fallback**: it applies only when no such pack does, so a host that opts into jurisdiction packs (Strategy B) gets their rules where they exist and the fallback (Strategy A by default) everywhere else. A **restricted mode** (strategy G: COPPA, children mode, health mode) is the exception: it applies wherever its regions match, `*` included, and never displaces the fallback; its other members are neutral (allowed, every basis, `notice_only`, no preview requirement, the longest lifetimes) so they never loosen a jurisdiction pack. An **unknown region matches every pack in the set**, so it gets at least the strictest pack's rules (threat T33); an in-country connector requirement is the one rule left out, because it needs a known country.
 2. **Extend.** For each match, `extends` names a base pack by id, which must be in the set exactly once; every member the pack doesn't have comes from the nearest pack up its chain that does (whole members, never merged). A missing, ambiguous or cyclic base fails resolution.
 3. **Combine.** The matches combine member by member, taking the **stricter** value:
 
@@ -46,13 +46,19 @@ The host configures a pack set and passes the user's region (`DE`, `US-CA`, or `
 | `retention` | the shortest default and the shortest maximum |
 | `cross_border`, `restrictions.connectors` | flagged, in-country or self-hosted-only if any match says so |
 
-The result names the matched packs (`id@version`, sorted) and the region; a consent token records both, and the gate refuses a token minted under a different resolution ([consent.md](consent.md#gate)). No matching pack fails resolution. The `consent` vectors pin resolution.
+The result names the matched packs (`id@version`, sorted) and the region; a consent token records both, and the gate refuses a token minted under a different resolution ([consent.md](consent.md#gate)). No matching pack, or only restricted modes, fails resolution (`CONSENT_PACKS`). A region that only restricted modes cover (no jurisdiction pack and no fallback) is refused, never served the modes' neutral values. The `consent` vectors pin resolution.
 
 ## The packs
 
-| Pack | Status | Phase |
-| --- | --- | --- |
-| [`strategy-a`](../rule-packs/strategy-a-0.1.0.json) 0.1.0: the strictest common flow, default, regions `*` | draft skeleton | Phase 0 (format check); content in Phase 2 |
-| `gdpr`, `us-states`, `coppa`, `dpdp`, `pipl`, children and health modes | — | Phase 2 |
+| Pack | Strategy | Regions | What it does |
+| --- | --- | --- | --- |
+| [`strategy-a`](../rule-packs/strategy-a-0.1.0.json) 0.1.0 | A | `*` (fallback, default) | Per-report consent for every class, granular, preview required, tokens ≤ 1 h, separate consent for cross-border and public destinations, children under 16 restricted with parental consent |
+| [`gdpr`](../rule-packs/gdpr-0.1.0.json) 0.1.0 | B | EU, EEA, GB | Standing consent (≤ 365 days) for S0 and S1, legitimate interest for S0; per-report for S2 and S3; children under 16; GPC blocks standing consent |
+| [`us-states`](../rule-packs/us-states-0.1.0.json) 0.1.0 | B | 19 states with comprehensive laws | S0 notice-only, S1 standing, S2 and S3 per-report; separate consent for sensitive data and public destinations; GPC and GPP opt-outs force per-report consent; no sale or share in the notice |
+| [`coppa`](../rule-packs/coppa-0.1.0.json) 0.1.0 | G | US | Children under 13: restricted mode with parental consent |
+| [`dpdp`](../rule-packs/dpdp-0.1.0.json) 0.1.0 | B | IN | Consent only; standing for S0 and S1; anyone under 18 is a child, with parental consent |
+| [`pipl`](../rule-packs/pipl-0.1.0.json) 0.1.0 | B | CN | Per-report consent for every class, no standing consent; separate consent for cross-border sending, sensitive data and public destinations; children under 14 |
+| [`children-mode`](../rule-packs/children-mode-0.1.0.json) 0.1.0 | G | `*` | For apps whose users are children: S3 off, S2 per-report, no standing consent, everyone under 18 restricted with parental consent |
+| [`health-mode`](../rule-packs/health-mode-0.1.0.json) 0.1.0 | G | `*` | Self-hosted destinations only (the PHI detectors it also calls for are a scrubber feature, not a rule) |
 
-Strategy A 0.1.0: every class per-report consent, granular by class, preview required, tokens live at most an hour, separate consent for cross-border sending and public destinations, children under 16 in restricted mode with parental consent, GPC and an OS diagnostics opt-out force per-report consent, a managed-policy opt-out blocks reports, `security` private only.
+Every pack is `draft`: these encode the development plan's regime matrix as icereport reads it, not legal advice, and each host still needs its own review. Each has golden tests (`pack-*` consent vectors).

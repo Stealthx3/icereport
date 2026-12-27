@@ -1,0 +1,78 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "children-mode",
+  "version": "0.1.0",
+  "title": "Children mode (restricted): for apps whose users are children",
+  "strategy": "G",
+  "regions": [
+    "*"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "per_report"
+    },
+    "S3": {
+      "allowed": false,
+      "bases": [],
+      "consent": "none"
+    }
+  },
+  "consent": {
+    "granular_by_class": true,
+    "preview_required": true,
+    "max_token_ttl_seconds": 31536000,
+    "withdrawal": "as_easy_as_grant"
+  },
+  "age": {
+    "child_under": 18,
+    "child_mode": "restricted",
+    "parental_consent": true
+  },
+  "notice": {
+    "required_elements": [
+      "fields"
+    ]
+  },
+  "retention": {
+    "default_days": 3650
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "Strategy G restricted modes: COPPA, UK Age Appropriate Design Code, DPDP child rules",
+      "checked": "2026-12-27"
+    }
+  ]
+}

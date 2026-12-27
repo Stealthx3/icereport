@@ -1,0 +1,127 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "us-states",
+  "version": "0.1.0",
+  "title": "US state comprehensive privacy laws (CCPA/CPRA and others)",
+  "strategy": "B",
+  "regions": [
+    "US-CA",
+    "US-CO",
+    "US-CT",
+    "US-DE",
+    "US-IA",
+    "US-IN",
+    "US-KY",
+    "US-MD",
+    "US-MN",
+    "US-MT",
+    "US-NE",
+    "US-NH",
+    "US-NJ",
+    "US-OR",
+    "US-RI",
+    "US-TN",
+    "US-TX",
+    "US-UT",
+    "US-VA"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest"
+      ],
+      "consent": "notice_only"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest"
+      ],
+      "consent": "standing"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    },
+    "S3": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    }
+  },
+  "consent": {
+    "granular_by_class": true,
+    "preview_required": true,
+    "max_token_ttl_seconds": 3600,
+    "standing_max_days": 365,
+    "withdrawal": "as_easy_as_grant",
+    "separate_consent_for": [
+      "sensitive_data",
+      "public_destination"
+    ]
+  },
+  "signals": [
+    {
+      "signal": "gpc",
+      "effect": "require_per_report"
+    },
+    {
+      "signal": "gpp_opt_out",
+      "effect": "require_per_report"
+    },
+    {
+      "signal": "os_diagnostics_off",
+      "effect": "require_per_report"
+    },
+    {
+      "signal": "managed_policy_off",
+      "effect": "block_all"
+    }
+  ],
+  "notice": {
+    "required_elements": [
+      "fields",
+      "purposes",
+      "destination",
+      "public_visibility",
+      "recipients",
+      "retention",
+      "controller_contact",
+      "rights",
+      "withdrawal",
+      "no_sale_or_share"
+    ]
+  },
+  "retention": {
+    "default_days": 365
+  },
+  "cross_border": {
+    "flag": false
+  },
+  "restrictions": {
+    "private_only_categories": [
+      "security"
+    ],
+    "connectors": "any"
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "CCPA/CPRA (Cal. Civ. Code 1798.100 ff.) and the comprehensive state privacy laws of the listed states; GPC as an opt-out preference signal",
+      "checked": "2026-12-27"
+    }
+  ]
+}

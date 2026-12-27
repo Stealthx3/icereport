@@ -1,0 +1,84 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "coppa",
+  "version": "0.1.0",
+  "title": "COPPA: children under 13 in the US (restricted mode)",
+  "strategy": "G",
+  "regions": [
+    "US"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S3": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    }
+  },
+  "consent": {
+    "granular_by_class": false,
+    "preview_required": false,
+    "max_token_ttl_seconds": 31536000,
+    "standing_max_days": 400,
+    "withdrawal": "as_easy_as_grant"
+  },
+  "age": {
+    "child_under": 13,
+    "child_mode": "restricted",
+    "parental_consent": true
+  },
+  "notice": {
+    "required_elements": [
+      "fields"
+    ]
+  },
+  "retention": {
+    "default_days": 3650
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "COPPA, 15 U.S.C. 6501-6506, and the FTC COPPA Rule (16 CFR Part 312)",
+      "checked": "2026-12-27"
+    }
+  ]
+}

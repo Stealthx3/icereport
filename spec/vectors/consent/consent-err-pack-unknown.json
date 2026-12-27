@@ -10,7 +10,8 @@
   "requires": {
     "catalog": "1.0.0",
     "rule_packs": [
-      "strategy-a@0.1.0"
+      "strategy-a@0.1.0",
+      "strategy-z@9.9.9"
     ]
   },
   "fixed": {

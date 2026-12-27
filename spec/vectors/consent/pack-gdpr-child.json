@@ -1,0 +1,139 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "pack-gdpr-child",
+  "kind": "consent",
+  "description": "Under 16 in the GDPR pack: a parent must consent.",
+  "spec": [
+    "rule-packs.md#resolution",
+    "consent.md#gate"
+  ],
+  "requires": {
+    "catalog": "1.0.0",
+    "rule_packs": [
+      "gdpr@0.1.0"
+    ]
+  },
+  "fixed": {
+    "now": "2026-12-27T10:05:00.000Z",
+    "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 32768,
+        "payload_bytes": 85
+      },
+      "fields": [
+        {
+          "id": "time.occurred",
+          "class": "S1",
+          "status": "kept",
+          "value": "2026-12-26T09Z",
+          "level": "hour"
+        },
+        {
+          "id": "locale.timezone",
+          "class": "S1",
+          "status": "kept",
+          "value": "UTC-08:00",
+          "level": "offset"
+        },
+        {
+          "id": "app.uptime",
+          "class": "S0",
+          "status": "kept",
+          "value": "1h-1d",
+          "level": "bucket"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [
+        {
+          "code": "MIN-001",
+          "field": "app.uptime",
+          "blocking": false
+        },
+        {
+          "code": "MIN-001",
+          "field": "locale.timezone",
+          "blocking": false
+        }
+      ],
+      "trimmed": []
+    },
+    "token": {
+      "schema": "icereport.token/1",
+      "kid": "suite-1",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "issued_at": "2026-12-27T10:00:00.000Z",
+      "expires_at": "2026-12-27T10:10:00.000Z",
+      "scope": "report",
+      "draft": "sha256:a44ca7bfb83e7dabc1758757224d8da4a815941a7f1351c0fa86f206ec8dd309",
+      "category": "crash",
+      "classes": [
+        "S0",
+        "S1"
+      ],
+      "basis": "consent",
+      "capture": {
+        "method": "user_action",
+        "preview": true
+      },
+      "notice": "sha256:cbcfd3e21044944e8540cf624b657887e0a637c75acfd197740cbd7c4d3cdd61",
+      "profile": {
+        "packs": [
+          "gdpr@0.1.0"
+        ],
+        "region": "DE"
+      },
+      "separate": [],
+      "subject": {
+        "child": true,
+        "parental_consent": false
+      },
+      "sig": "hmac-sha256:cLoc5Tbkd0DvtuyTwFd_Ykycn--_02kjYEpgYyHJTNM"
+    },
+    "ledger": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T10:00:00.000Z",
+        "event": "grant",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "crash",
+        "classes": [
+          "S0",
+          "S1"
+        ],
+        "expires_at": "2026-12-27T10:10:00.000Z",
+        "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "sha256:e749e93d2bdd832c7cb89f06c9af063e3bfafb1dfd4a8f704b74083f74c17672"
+      }
+    ],
+    "rule_packs": [
+      "gdpr@0.1.0"
+    ],
+    "region": "DE",
+    "connector_caps": {
+      "private": true,
+      "self_hosted": false,
+      "country": "DE"
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "CONSENT_CHILD",
+        "path": "/token/subject"
+      }
+    ]
+  },
+  "tags": [
+    "pack-gdpr"
+  ]
+}

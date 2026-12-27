@@ -1,0 +1,137 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "pack-pipl-standing",
+  "kind": "consent",
+  "description": "PIPL allows no standing consent.",
+  "spec": [
+    "rule-packs.md#resolution",
+    "consent.md#gate"
+  ],
+  "requires": {
+    "catalog": "1.0.0",
+    "rule_packs": [
+      "pipl@0.1.0"
+    ]
+  },
+  "fixed": {
+    "now": "2026-12-27T10:05:00.000Z",
+    "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "auto-trim",
+      "budget": {
+        "max_bytes": 32768,
+        "payload_bytes": 57
+      },
+      "fields": [
+        {
+          "id": "os.version",
+          "class": "S1",
+          "status": "kept",
+          "value": "6",
+          "level": "major"
+        },
+        {
+          "id": "log.tail",
+          "class": "S2",
+          "status": "kept",
+          "value": "start\nload config\ncrash"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": [
+        {
+          "action": "coarsen",
+          "field": "os.version",
+          "from": "full",
+          "to": "major"
+        },
+        {
+          "action": "lines",
+          "field": "log.tail",
+          "from": 500,
+          "to": 200
+        },
+        {
+          "action": "budget",
+          "from": 65536,
+          "to": 32768
+        }
+      ]
+    },
+    "token": {
+      "schema": "icereport.token/1",
+      "kid": "suite-1",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "issued_at": "2026-12-27T10:00:00.000Z",
+      "expires_at": "2027-01-26T10:00:00.000Z",
+      "scope": "standing",
+      "category": "crash",
+      "classes": [
+        "S1",
+        "S2"
+      ],
+      "basis": "consent",
+      "capture": {
+        "method": "user_action",
+        "preview": true
+      },
+      "notice": "sha256:cbcfd3e21044944e8540cf624b657887e0a637c75acfd197740cbd7c4d3cdd61",
+      "profile": {
+        "packs": [
+          "pipl@0.1.0"
+        ],
+        "region": "CN"
+      },
+      "separate": [],
+      "subject": {
+        "child": false,
+        "parental_consent": false
+      },
+      "sig": "hmac-sha256:oeBU0viupih4T4SWxXhV74xXsCbNCaXkpTlA_AGGUyo"
+    },
+    "ledger": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T10:00:00.000Z",
+        "event": "grant",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "standing",
+        "category": "crash",
+        "classes": [
+          "S1",
+          "S2"
+        ],
+        "expires_at": "2027-01-26T10:00:00.000Z",
+        "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "sha256:f7a6b2de232d8146297dff595626d1341a6ca1c6171b5a9c9bc10689e8de01db"
+      }
+    ],
+    "rule_packs": [
+      "pipl@0.1.0"
+    ],
+    "region": "CN",
+    "connector_caps": {
+      "private": true,
+      "self_hosted": false,
+      "country": "CN"
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "CONSENT_SCOPE",
+        "path": "/token/scope"
+      }
+    ]
+  },
+  "tags": [
+    "pack-pipl"
+  ]
+}

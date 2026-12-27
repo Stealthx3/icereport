@@ -319,6 +319,104 @@ vec("consent-err-many", "Every failing rule is reported, sorted by path then cod
      ("CONSENT_REPLAYED", "/token/nonce")])
 
 
+# ---- golden tests per rule pack (rule-packs.md) -------------------------------------------------
+
+def pbase(configured, applied, region, d, caps, **tok):
+    """A vector for a pack set: `configured` is what the host passes, `applied` what resolves."""
+    tok.setdefault("profile", {"packs": sorted(applied), "region": region})
+    t = token(d, **tok)
+    return {"draft": d, "token": t, "ledger": chain([grant(t)]), "rule_packs": configured, "region": region,
+            "connector_caps": caps}
+
+
+TIME = draft("prep-generalize-time")      # crash: S1, S1, S0
+LOG = draft("prep-policy-auto-trim")      # crash: S1, S2 (log)
+S0ONLY = draft("prep-validated-dropped")  # crash: S0
+STANDING = {"scope": "standing", "expires_at": "2027-01-26T10:00:00.000Z"}
+G, USS, A = ["gdpr@0.1.0"], "us-states@0.1.0", "strategy-a@0.1.0"
+PRIV = lambda country: {"private": True, "self_hosted": False, "country": country}
+PS = ["rule-packs.md#resolution", "consent.md#gate"]
+
+vec("pack-gdpr-standing", "GDPR allows standing consent for S0 and S1, up to 365 days.",
+    pbase(G, G, "DE", TIME, PRIV("DE"), **STANDING), spec=PS, tags=["pack-gdpr"])
+vec("pack-gdpr-standing-s2", "GDPR needs per-report consent for S2, so a standing token covering a log is refused.",
+    pbase(G, G, "DE", LOG, PRIV("DE"), **STANDING), [("CONSENT_SCOPE", "/token/scope")], spec=PS, tags=["pack-gdpr"])
+i = pbase(G, G, "DE", TIME, PRIV("DE"), **STANDING)
+i["signals"] = ["gpc"]
+vec("pack-gdpr-gpc", "The GDPR pack maps GPC to no standing consent.", i, [("CONSENT_SIGNAL", "/signals/0")],
+    spec=PS, tags=["pack-gdpr", "signal-gpc"])
+vec("pack-gdpr-child", "Under 16 in the GDPR pack: a parent must consent.",
+    pbase(G, G, "DE", TIME, PRIV("DE"), subject={"child": True, "parental_consent": False}),
+    [("CONSENT_CHILD", "/token/subject")], spec=PS, tags=["pack-gdpr"])
+vec("pack-gdpr-legitimate-interest", "GDPR allows legitimate interest for S0 (not about the user).",
+    pbase(G, G, "DE", S0ONLY, PRIV("DE"), basis="legitimate_interest"), spec=PS, tags=["pack-gdpr"])
+
+vec("pack-us-states-standing", "California: S0 needs a notice only and S1 allows standing consent; the state pack "
+    "replaces the Strategy A fallback.",
+    pbase([A, USS], [USS], "US-CA", TIME, PRIV("US"), **STANDING), spec=PS, tags=["pack-us-states"])
+i = pbase([A, USS], [USS], "US-CA", TIME, PRIV("US"), **STANDING)
+i["signals"] = ["gpc"]
+vec("pack-us-states-gpc", "GPC in a US state forces per-report consent, so a standing token is refused.", i,
+    [("CONSENT_SIGNAL", "/signals/0")], spec=PS, tags=["pack-us-states", "signal-gpc"])
+vec("pack-us-states-fallback", "A state without a comprehensive law falls back to Strategy A, which allows no "
+    "standing consent.", pbase([A, USS], [A], "US-NY", TIME, PRIV("US"), **STANDING),
+    [("CONSENT_SCOPE", "/token/scope")], spec=PS, tags=["pack-us-states"])
+
+C = "coppa@0.1.0"
+vec("pack-coppa-child", "COPPA (a restricted mode for the US) applies with the Strategy A fallback: a child needs "
+    "parental consent.", pbase([A, C], [A, C], "US-NY", TIME, PRIV("US"), subject={"child": True, "parental_consent": False}),
+    [("CONSENT_CHILD", "/token/subject")], spec=PS, tags=["pack-coppa"])
+vec("pack-coppa-parental", "With parental consent and no free text, a child's report is accepted.",
+    pbase([A, C], [A, C], "US-NY", TIME, PRIV("US"), subject={"child": True, "parental_consent": True},
+          capture={"method": "parental", "preview": True}), spec=PS, tags=["pack-coppa"])
+
+D = ["dpdp@0.1.0"]
+vec("pack-dpdp-child", "DPDP: anyone under 18 is a child and needs a parent's consent.",
+    pbase(D, D, "IN", TIME, PRIV("IN"), subject={"child": True, "parental_consent": False}),
+    [("CONSENT_CHILD", "/token/subject")], spec=PS, tags=["pack-dpdp"])
+vec("pack-dpdp-standing", "DPDP allows standing consent for S0 and S1.",
+    pbase(D, D, "IN", TIME, PRIV("IN"), **STANDING), spec=PS, tags=["pack-dpdp"])
+
+P = ["pipl@0.1.0"]
+vec("pack-pipl-in-country", "PIPL: a private destination in China needs no cross-border consent.",
+    pbase(P, P, "CN", LOG, PRIV("CN")), spec=PS, tags=["pack-pipl"])
+vec("pack-pipl-abroad", "PIPL: sending abroad needs separate consent.",
+    pbase(P, P, "CN", LOG, PRIV("US")), [("CONSENT_SEPARATE", "/token/separate")], spec=PS, tags=["pack-pipl"])
+vec("pack-pipl-standing", "PIPL allows no standing consent.",
+    pbase(P, P, "CN", LOG, PRIV("CN"), **STANDING), [("CONSENT_SCOPE", "/token/scope")], spec=PS, tags=["pack-pipl"])
+
+K = "children-mode@0.1.0"
+vec("pack-children-mode", "Children mode: a child's S2 log (free text) is off even with parental consent.",
+    pbase([A, K], [A, K], "DE", LOG, PRIV("DE"), subject={"child": True, "parental_consent": True},
+          capture={"method": "parental", "preview": True}),
+    [("CONSENT_CLASS_BLOCKED", "/draft/fields/1")], spec=PS, tags=["pack-children-mode"])
+vec("pack-children-mode-adult", "Children mode leaves an adult's S2 log alone.",
+    pbase([A, K], [A, K], "DE", LOG, PRIV("DE")), spec=PS, tags=["pack-children-mode"])
+
+H = "health-mode@0.1.0"
+vec("pack-health-mode", "Health mode: only a self-hosted destination.",
+    pbase([A, H], [A, H], "DE", LOG, PRIV("DE")), [("CONSENT_CONNECTOR", "/connector_caps")], spec=PS,
+    tags=["pack-health-mode"])
+vec("pack-health-mode-self-hosted", "Health mode with a self-hosted destination: accepted.",
+    pbase([A, H], [A, H], "DE", LOG, {"private": True, "self_hosted": True, "country": "DE"}), spec=PS,
+    tags=["pack-health-mode"])
+
+i = pbase(G + [USS, A], G + [USS, A], "unknown", TIME, PRIV("DE"), **STANDING)
+del i["region"]
+vec("pack-unknown-region", "An unknown region takes every pack in the set: Strategy A's no-standing rule and the "
+    "cross-border consent both apply.", i,
+    [("CONSENT_SCOPE", "/token/scope"), ("CONSENT_SEPARATE", "/token/separate")], spec=PS, tags=["region-unknown"])
+
+vec("pack-mode-alone-by-name", "COPPA matches US-NY by name, but neither pack the host configured covers New York: a "
+    "restricted mode never resolves on its own.",
+    pbase([USS, C], [C], "US-NY", TIME, PRIV("US")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,
+    tags=["pack-coppa", "region-uncovered"])
+vec("pack-mode-alone-wildcard", "Health mode applies everywhere, but no non-mode pack covers Japan: refused, never "
+    "served the mode's neutral values.",
+    pbase(G + [H], [H], "JP", TIME, PRIV("JP")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,
+    tags=["pack-health-mode", "region-uncovered"])
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.json"):
@@ -335,7 +433,7 @@ def main():
             "kind": "consent",
             "description": description,
             "spec": spec or ["consent.md#gate"],
-            "requires": {"catalog": "1.0.0", "rule_packs": PACKS},
+            "requires": {"catalog": "1.0.0", "rule_packs": inp["rule_packs"]},
             "fixed": {"now": NOW, "receipt_id": RECEIPT},
             "input": copy.deepcopy(inp),
             "expect": expect,

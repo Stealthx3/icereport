@@ -42,7 +42,7 @@ The core has no clock, random source or storage: the host passes `now`, a fresh 
 | `draft` | `report` scope only: `sha256:` and the lower-case hex SHA-256 of the draft's RFC 8785 form, so the token covers exactly the preview the user saw. Absent for `standing` |
 | `category` | The request category the user consented to |
 | `classes` | The sensitivity classes granted, sorted, unique, at least one |
-| `basis` | The lawful basis: `consent`, `legitimate_interest`, `contract`, `legal_obligation`, `vital_interests` or `public_task` |
+| `basis` | The lawful basis: `consent`, `legitimate_interest`, `contract` or `legal_obligation` (the rule-pack bases) |
 | `capture` | `method`: `user_action`, `standing_setting` or `parental`; `preview`: whether the user saw the scrubbed preview |
 | `notice` | `sha256:` and the hex SHA-256 of the notice text the user was shown |
 | `profile` | The resolved rule packs (`id@version`, sorted) and the region (`DE`, `US-CA` or `unknown`) the host consented under |
