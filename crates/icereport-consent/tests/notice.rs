@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Notice golden tests (spec/notice.md): one notice per rule pack, compared byte for byte in
+//! RFC 8785 form with `tests/golden/notice-<case>.json`. After a reviewed change to the notice
+//! text, regenerate with `UPDATE_GOLDEN=1 cargo test -p icereport-consent --test notice` and
+//! review the diff.
+
+use icereport_consent::notice::{self, NoticeInfo, Strings};
+use icereport_consent::{ConnectorCaps, PackSet};
+use icereport_core::json::{self, Value};
+use icereport_core::{Catalog, Request};
+use std::path::Path;
+
+fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
+fn request(catalog: &Catalog) -> Request {
+    let doc =
+        std::fs::read(root().join("spec/examples/requests/icebreaker-controller-ui.json")).unwrap();
+    Request::parse(&doc, catalog).expect("example request")
+}
+
+fn info(private: bool, self_hosted: bool, country: &str) -> NoticeInfo {
+    NoticeInfo {
+        app: "Example App".into(),
+        destination: "the Example App issue tracker".into(),
+        caps: ConnectorCaps {
+            private,
+            self_hosted,
+            country: Some(country.into()),
+        },
+        controller: "Example Org".into(),
+        contact: "privacy@example.com".into(),
+        recipients: None,
+        retention_days: None,
+        basis: "consent".into(),
+    }
+}
+
+/// (golden name, configured packs, region, private, self-hosted, destination country)
+type Case = (
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    bool,
+    bool,
+    &'static str,
+);
+
+const CASES: &[Case] = &[
+    (
+        "strategy-a-public",
+        &["strategy-a@0.1.0"],
+        "DE",
+        false,
+        false,
+        "US",
+    ),
+    ("gdpr", &["gdpr@0.1.0"], "DE", true, false, "DE"),
+    (
+        "us-states",
+        &["strategy-a@0.1.0", "us-states@0.1.0"],
+        "US-CA",
+        false,
+        false,
+        "US",
+    ),
+    (
+        "coppa",
+        &["strategy-a@0.1.0", "coppa@0.1.0"],
+        "US-NY",
+        true,
+        false,
+        "US",
+    ),
+    ("dpdp", &["dpdp@0.1.0"], "IN", true, false, "IN"),
+    ("pipl", &["pipl@0.1.0"], "CN", true, false, "SG"),
+    (
+        "children-mode",
+        &["strategy-a@0.1.0", "children-mode@0.1.0"],
+        "DE",
+        true,
+        false,
+        "DE",
+    ),
+    (
+        "health-mode",
+        &["strategy-a@0.1.0", "health-mode@0.1.0"],
+        "DE",
+        true,
+        true,
+        "DE",
+    ),
+    (
+        "unknown-region",
+        &["strategy-a@0.1.0", "gdpr@0.1.0", "us-states@0.1.0"],
+        "unknown",
+        true,
+        false,
+        "DE",
+    ),
+];
+
+#[test]
+fn golden_notices() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let strings = Strings::english();
+    let update = std::env::var_os("UPDATE_GOLDEN").is_some();
+    let mut failures = Vec::new();
+    for (name, packs, region, private, self_hosted, country) in CASES {
+        let resolved = PackSet::select(packs).unwrap().resolve(region).unwrap();
+        let n = notice::generate(
+            &req,
+            &catalog,
+            &resolved,
+            &info(*private, *self_hosted, country),
+            &strings,
+        )
+        .expect("notice");
+        let got = Value::Object(vec![
+            ("digest".into(), Value::string(&n.digest)),
+            ("notice".into(), n.json),
+        ]);
+        let path = root().join(format!(
+            "crates/icereport-consent/tests/golden/notice-{name}.json"
+        ));
+        if update {
+            std::fs::write(&path, pretty(&got)).unwrap();
+            continue;
+        }
+        let want = json::parse(&std::fs::read_to_string(&path).unwrap_or_default());
+        let same = want
+            .is_ok_and(|w| json::to_canonical(&w).unwrap() == json::to_canonical(&got).unwrap());
+        if !same {
+            failures.push(format!("{name}:\n{}", pretty(&got)));
+        }
+        // Every required element is in the notice (the generator refuses otherwise).
+        for e in &resolved.rules.notice {
+            assert!(
+                json::to_canonical(&got)
+                    .unwrap()
+                    .contains(&format!("\"element\":\"{e}\"")),
+                "{name}: missing {e}"
+            );
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn refuses_a_notice_that_lacks_an_element() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let resolved = PackSet::select(&["gdpr@0.1.0"])
+        .unwrap()
+        .resolve("DE")
+        .unwrap();
+    let mut i = info(true, false, "DE");
+    i.contact = " ".into();
+    i.retention_days = Some(1000);
+    let errs = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap_err();
+    let got: Vec<(&str, &str)> = errs.iter().map(|e| (e.code, e.path.as_str())).collect();
+    assert_eq!(
+        got,
+        [
+            ("NOTICE_ELEMENT", "/controller_contact"),
+            ("NOTICE_RETENTION", "/retention_days")
+        ]
+    );
+}
+
+#[test]
+fn translations_must_be_complete_and_keep_placeholders() {
+    let en = std::fs::read_to_string(root().join("spec/strings/en.json")).unwrap();
+    let de = en
+        .replace("\"locale\": \"en\"", "\"locale\": \"de\"")
+        .replace(
+            "It is kept for up to {days} days.",
+            "Wird höchstens Tage lang aufbewahrt.",
+        )
+        .replace("  \"withdrawal\": ", "  \"x-withdrawal\": ");
+    let errs = Strings::from_json(&de).unwrap_err();
+    let paths: Vec<&str> = errs.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(paths, ["/strings/retention", "/strings/withdrawal"]);
+}
+
+/// Two-space JSON for golden files (comparison is canonical, so formatting doesn't matter).
+fn pretty(v: &Value) -> String {
+    fn go(v: &Value, ind: usize, out: &mut String) {
+        let pad = "  ".repeat(ind + 1);
+        match v {
+            Value::Array(a) if !a.is_empty() => {
+                out.push_str("[\n");
+                for (i, x) in a.iter().enumerate() {
+                    out.push_str(&pad);
+                    go(x, ind + 1, out);
+                    out.push_str(if i + 1 < a.len() { ",\n" } else { "\n" });
+                }
+                out.push_str(&"  ".repeat(ind));
+                out.push(']');
+            }
+            Value::Object(m) if !m.is_empty() => {
+                out.push_str("{\n");
+                for (i, (k, x)) in m.iter().enumerate() {
+                    out.push_str(&pad);
+                    out.push_str(&json::to_canonical(&Value::string(k)).unwrap());
+                    out.push_str(": ");
+                    go(x, ind + 1, out);
+                    out.push_str(if i + 1 < m.len() { ",\n" } else { "\n" });
+                }
+                out.push_str(&"  ".repeat(ind));
+                out.push('}');
+            }
+            other => out.push_str(&json::to_canonical(other).unwrap()),
+        }
+    }
+    let mut s = String::new();
+    go(v, 0, &mut s);
+    s.push('\n');
+    s
+}
