@@ -11,7 +11,7 @@ The catalog lists every standard field id with its sensitivity class, value type
 | **S2** | Free or machine text that may hold PII | logs, stack traces, error messages, app state, the user's description, library reports | Every scrubber stage, fail closed |
 | **S3** | High-risk content | screenshots, file excerpts, network configuration, precise location, clipboard | Every stage (or metadata stripping for binaries); sent only under an S3 consent token, always with a preview |
 
-A consent token names the classes it covers; a field above the token's classes is dropped at `submit()` and raises MIN-006 earlier, at `prepare()`.
+A consent token names the classes it covers; `submit()` refuses a draft with a kept field above the token's classes (`CONSENT_CLASS`, [consent.md](consent.md#gate)), and MIN-006 warns about S3 fields earlier, at `prepare()`.
 
 ## Entry members
 

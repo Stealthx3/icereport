@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Core: generalization down every granularity ladder; findings MIN-001 to MIN-008 and the `warn`, `strict` and `auto-trim` policies.
 - Scrubber corpus (25 locales), evasion suite, injection property, 13 regression vectors; national ids for six countries, base64 decoding, homoglyph folding.
 - Fuzzing: four cargo-fuzz targets with the canary oracle, nightly in CI.
+- Consent: `icereport.token/1` tokens, the `icereport.ledger/1` consent ledger, rule-pack resolution, and the `submit()` gate with 34 `consent` vectors.
 
 ### Changed
 - Pseudonym HMAC now uses RustCrypto `sha2`/`hmac`; the core's own SHA-256 module is removed (output unchanged).

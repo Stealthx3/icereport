@@ -57,6 +57,9 @@ PRO = validator("profiles-1.schema.json")
 PACK = validator("rulepack-1.schema.json")
 VEC = validator("vector-1.schema.json")
 DRAFT = validator("draft-1.schema.json")
+TOKEN = validator("token-1.schema.json")
+LEDGER = validator("ledger-1.schema.json")
+DECISION = validator("consent-1.schema.json")
 
 # Catalog
 catalog = check(CAT, SPEC / "catalog/fields.json") or {"fields": []}
@@ -154,6 +157,20 @@ for path in sorted((SPEC / "vectors").glob("**/*.json")):
             check(REQ, path, doc["input"]["request"])
         if doc["expect"]["outcome"] == "ok":
             check(DRAFT, path, doc["expect"]["output"]["draft"])
+    if doc["kind"] == "consent":
+        # Inputs a vector deliberately breaks are exempt from their schema.
+        codes = {x["code"] for x in doc["expect"].get("errors", [])}
+        inp = doc["input"]
+        if "token" in inp and "CONSENT_TOKEN_SHAPE" not in codes:
+            check(TOKEN, path, inp["token"])
+        if "CONSENT_DRAFT_SHAPE" not in codes:
+            check(DRAFT, path, inp["draft"])
+        if not codes & {"LEDGER_SHAPE"}:
+            check(LEDGER, path, {"schema": "icereport.ledger/1", "entries": inp.get("ledger", [])})
+        if doc["expect"]["outcome"] == "ok":
+            out = doc["expect"]["output"]["decision"]
+            check(DECISION, path, out)
+            check(LEDGER, path, {"schema": "icereport.ledger/1", "entries": [out["ledger_entry"]]})
     for c in doc.get("canaries", []):
         if c in json.dumps(doc.get("expect", {}), ensure_ascii=False):
             problems.append(f"{path.relative_to(ROOT)}: canary {c!r} appears in expect")

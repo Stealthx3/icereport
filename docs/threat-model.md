@@ -116,9 +116,9 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 
 | Id | Threat | Mitigation | Phase | Proof |
 | --- | --- | --- | --- | --- |
-| T30 | `submit()` without consent, or with consent forged or edited | `submit()` requires a token signed with a host-held key; signature checked over every member | P2 | `consent` vectors: missing, bad signature, edited member |
-| T31 | Replay of an old token for a new report | Per-report nonce bound into the token; expiry; ledger check on submit | P2 | `consent` vectors: replayed, expired |
-| T32 | A token for narrower classes is used for wider fields | Token names its classes; wider fields are dropped at submit and flagged earlier (MIN-006) | D, P2 | `consent` vectors: S2 token with an S3 field |
+| T30 | `submit()` without consent, or with consent forged or edited | `submit()` requires a token signed with a host-held key; signature checked over every member | P2 | `consent` vectors `consent-err-token-missing`, `consent-err-signature-*` |
+| T31 | Replay of an old token for a new report | Per-report nonce bound into the token; expiry; ledger check on submit | P2 | `consent` vectors `consent-err-replayed`, `consent-err-expired`, `consent-err-withdrawn` |
+| T32 | A token for narrower classes is used for wider fields | Token names its classes; `submit()` refuses a draft with a wider kept field (`CONSENT_CLASS`), flagged earlier for S3 (MIN-006); report tokens bind the draft digest | D, P2 | `consent` vectors `consent-err-narrow-class`, `consent-err-draft-mismatch` |
 | T33 | Wrong or missing region yields looser rules | The host supplies the region; unknown resolves to the strictest pack; packs combine by taking the stricter value | D, P2 | Golden tests per pack; unknown-region vectors |
 | T34 | Dark patterns: consent bundled, withdrawal harder than grant | Granular by class; `withdrawal: as_easy_as_grant` in every pack; notice must list withdrawal | D, P2 | Notice golden tests; host guide |
 | T35 | Children's data under adult rules | Children mode from rule packs (S2 free text and S3 off, parental-consent hook, no standing consent) | D, P2 | Golden tests |

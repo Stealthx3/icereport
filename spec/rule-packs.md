@@ -24,9 +24,29 @@ Rule packs are versioned data files, one per consent strategy or jurisdiction: w
 | `restrictions` | `private_only_categories`; `connectors: self_hosted_only` (health mode) |
 | `sources` | Where each rule comes from, with the date it was checked |
 
-## Resolution (Phase 2)
+## Resolution {#resolution}
 
-The host configures a pack set and passes the user's region. Resolution picks every pack whose `regions` match (subdivision before country before `*`), applies `extends`, and combines the matches by taking the **stricter** value of each member (a class not allowed anywhere stays not allowed; the shortest TTL wins; required notice elements are the union). An **unknown region resolves to the strictest pack in the set**, which by default is Strategy A. The exact combination rules and their golden tests are Phase 2's; `consent` vectors pin them.
+The host configures a pack set and passes the user's region (`DE`, `US-CA`, or `unknown`). Resolution:
+
+1. **Match.** A pack applies when its `regions` hold `*`, the region's country (`US` for `US-CA`) or the region itself. An **unknown region matches every pack in the set**, so it gets at least the strictest pack's rules (threat T33); an in-country connector requirement is the one rule left out, because it needs a known country.
+2. **Extend.** For each match, `extends` names a base pack by id, which must be in the set exactly once; every member the pack doesn't have comes from the nearest pack up its chain that does (whole members, never merged). A missing, ambiguous or cyclic base fails resolution.
+3. **Combine.** The matches combine member by member, taking the **stricter** value:
+
+| Member | Stricter value |
+| --- | --- |
+| `classes.*.allowed` | allowed only if every match allows it and some basis is left |
+| `classes.*.bases` | intersection |
+| `classes.*.consent` | the strictest: `per_report` > `standing` > `notice_only` > `none` |
+| `consent.granular_by_class`, `preview_required` | true if any match says true |
+| `consent.max_token_ttl_seconds` | the shortest |
+| `consent.standing_max_days` | the shortest; absent (no standing consent) if any match lacks it |
+| `consent.separate_consent_for`, `notice.required_elements`, `restrictions.private_only_categories` | union |
+| `age` | the highest `child_under`; parental consent if any match requires it |
+| `signals` | per signal, the strongest effect: `block_all` > `require_per_report` > `block_standing` |
+| `retention` | the shortest default and the shortest maximum |
+| `cross_border`, `restrictions.connectors` | flagged, in-country or self-hosted-only if any match says so |
+
+The result names the matched packs (`id@version`, sorted) and the region; a consent token records both, and the gate refuses a token minted under a different resolution ([consent.md](consent.md#gate)). No matching pack fails resolution. The `consent` vectors pin resolution.
 
 ## The packs
 

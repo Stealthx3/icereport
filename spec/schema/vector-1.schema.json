@@ -190,7 +190,23 @@
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
         },
         "region": { "type": "string", "pattern": "^([A-Z]{2}(-[A-Z0-9]{1,3})?|unknown)$" },
-        "connector_caps": { "type": "object" }
+        "connector_caps": { "type": "object" },
+        "keys": {
+          "description": "Optional, added in Phase 2 under the freeze's rule for optional inputs: token verification keys by kid, lower-case hex, at least 32 bytes. Absent: the suite key (consent.md).",
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^([0-9a-f]{2}){32,}$" }
+        },
+        "signals": {
+          "description": "Optional, added in Phase 2: the privacy signals the host read.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["gpc", "os_diagnostics_off", "managed_policy_off", "gpp_opt_out"] }
+        },
+        "notice": {
+          "description": "Optional, added in Phase 2: the digest of the notice the host showed.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
       }
     }
   }

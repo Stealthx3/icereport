@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/consent-1.schema.json",
+  "title": "icereport.consent/1",
+  "description": "The consent gate's decision when every check passes. See spec/consent.md#decision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "receipt_id", "nonce", "scope", "category", "classes", "fields", "profile", "ledger_entry"],
+  "properties": {
+    "schema": { "const": "icereport.consent/1" },
+    "receipt_id": { "type": "string", "pattern": "^[0-9a-z]{26}$" },
+    "nonce": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "scope": { "enum": ["report", "standing"] },
+    "category": { "type": "string" },
+    "classes": { "type": "array", "minItems": 1, "items": { "enum": ["S0", "S1", "S2", "S3"] } },
+    "fields": { "type": "array", "items": { "type": "string" } },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packs", "region"],
+      "properties": {
+        "packs": { "type": "array", "items": { "type": "string" } },
+        "region": { "type": "string" }
+      }
+    },
+    "ledger_entry": { "description": "The use entry the host appends: an entry of spec/schema/ledger-1.schema.json.", "type": "object" }
+  }
+}

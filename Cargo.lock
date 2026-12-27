@@ -133,7 +133,11 @@ dependencies = [
 name = "icereport-consent"
 version = "0.0.0"
 dependencies = [
+ "hmac",
+ "icereport-core",
  "icereport-spec",
+ "sha2",
+ "zeroize",
 ]
 
 [[package]]

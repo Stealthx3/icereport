@@ -1,0 +1,123 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "consent-err-blocking-finding",
+  "kind": "consent",
+  "description": "Under the strict policy a blocking finding stops submit() until the host resolves it.",
+  "spec": [
+    "consent.md#gate"
+  ],
+  "requires": {
+    "catalog": "1.0.0",
+    "rule_packs": [
+      "strategy-a@0.1.0"
+    ]
+  },
+  "fixed": {
+    "now": "2026-12-27T10:05:00.000Z",
+    "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "strict",
+      "budget": {
+        "max_bytes": 32768,
+        "payload_bytes": 45
+      },
+      "fields": [
+        {
+          "id": "app.version",
+          "class": "S0",
+          "status": "kept",
+          "value": "2.0.1"
+        },
+        {
+          "id": "os.version",
+          "class": "S1",
+          "status": "kept",
+          "value": "6.12.4",
+          "level": "full"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [
+        {
+          "code": "MIN-002",
+          "field": "os.version",
+          "reason": "granularity",
+          "blocking": true
+        }
+      ],
+      "trimmed": []
+    },
+    "token": {
+      "schema": "icereport.token/1",
+      "kid": "suite-1",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "issued_at": "2026-12-27T10:00:00.000Z",
+      "expires_at": "2026-12-27T10:10:00.000Z",
+      "scope": "report",
+      "draft": "sha256:72a97117153d64dc35cd6085c0fbb9f1c4dc7900c1799c1dca7bbbde8a0c5d77",
+      "category": "crash",
+      "classes": [
+        "S0",
+        "S1"
+      ],
+      "basis": "consent",
+      "capture": {
+        "method": "user_action",
+        "preview": true
+      },
+      "notice": "sha256:cbcfd3e21044944e8540cf624b657887e0a637c75acfd197740cbd7c4d3cdd61",
+      "profile": {
+        "packs": [
+          "strategy-a@0.1.0"
+        ],
+        "region": "DE"
+      },
+      "separate": [],
+      "subject": {
+        "child": false,
+        "parental_consent": false
+      },
+      "sig": "hmac-sha256:fb-s88zFhzBgRihjzBg_aarMkiDuNtDlQTzKdC8LpsU"
+    },
+    "ledger": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T10:00:00.000Z",
+        "event": "grant",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "crash",
+        "classes": [
+          "S0",
+          "S1"
+        ],
+        "expires_at": "2026-12-27T10:10:00.000Z",
+        "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "sha256:e749e93d2bdd832c7cb89f06c9af063e3bfafb1dfd4a8f704b74083f74c17672"
+      }
+    ],
+    "rule_packs": [
+      "strategy-a@0.1.0"
+    ],
+    "region": "DE",
+    "connector_caps": {
+      "private": true,
+      "self_hosted": false,
+      "country": "DE"
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "CONSENT_FINDING",
+        "path": "/draft/findings/0"
+      }
+    ]
+  }
+}
