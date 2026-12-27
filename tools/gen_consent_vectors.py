@@ -407,6 +407,23 @@ vec("pack-unknown-region", "An unknown region takes every pack in the set: Strat
     "cross-border consent both apply.", i,
     [("CONSENT_SCOPE", "/token/scope"), ("CONSENT_SEPARATE", "/token/separate")], spec=PS, tags=["region-unknown"])
 
+i = pbase(G, G, "DE", TIME, PRIV("DE"), **STANDING)
+i["signals"] = ["os_diagnostics_off"]
+vec("signal-os-diagnostics-off", "The OS diagnostics switch is off: the GDPR pack then needs per-report consent, so a "
+    "standing token is refused.", i, [("CONSENT_SIGNAL", "/signals/0")], spec=["signals.md", "consent.md#gate"],
+    tags=["signal-os-diagnostics-off"])
+i = pbase(G, G, "DE", TIME, PRIV("DE"))
+i["signals"] = ["os_diagnostics_off"]
+vec("signal-os-diagnostics-off-report", "With the OS diagnostics switch off, a per-report token is still accepted.",
+    i, spec=["signals.md", "consent.md#gate"], tags=["signal-os-diagnostics-off"])
+i = pbase([A, USS], [USS], "US-CA", TIME, PRIV("US"), **STANDING)
+i["signals"] = ["gpp_opt_out"]
+vec("signal-gpp-opt-out", "A GPP opt-out in a US state forces per-report consent.", i,
+    [("CONSENT_SIGNAL", "/signals/0")], spec=["signals.md", "consent.md#gate"], tags=["signal-gpp-opt-out"])
+i = pbase(G, G, "DE", TIME, PRIV("DE"))
+i["signals"] = ["managed_policy_off"]
+vec("signal-managed-policy-off", "A managed policy that turns reporting off blocks even a per-report token.", i,
+    [("CONSENT_SIGNAL", "/signals/0")], spec=["signals.md", "consent.md#gate"], tags=["signal-managed-policy-off"])
 vec("pack-mode-alone-by-name", "COPPA matches US-NY by name, but neither pack the host configured covers New York: a "
     "restricted mode never resolves on its own.",
     pbase([USS, C], [C], "US-NY", TIME, PRIV("US")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,

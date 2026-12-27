@@ -11,6 +11,7 @@ pub mod gate;
 pub mod ledger;
 pub mod notice;
 pub mod pack;
+pub mod signals;
 pub mod token;
 mod util;
 
