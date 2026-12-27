@@ -407,6 +407,15 @@ vec("pack-unknown-region", "An unknown region takes every pack in the set: Strat
     "cross-border consent both apply.", i,
     [("CONSENT_SCOPE", "/token/scope"), ("CONSENT_SEPARATE", "/token/separate")], spec=PS, tags=["region-unknown"])
 
+vec("pack-mode-alone-by-name", "COPPA matches US-NY by name, but neither pack the host configured covers New York: a "
+    "restricted mode never resolves on its own.",
+    pbase([USS, C], [C], "US-NY", TIME, PRIV("US")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,
+    tags=["pack-coppa", "region-uncovered"])
+vec("pack-mode-alone-wildcard", "Health mode applies everywhere, but no non-mode pack covers Japan: refused, never "
+    "served the mode's neutral values.",
+    pbase(G + [H], [H], "JP", TIME, PRIV("JP")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,
+    tags=["pack-health-mode", "region-uncovered"])
+
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
