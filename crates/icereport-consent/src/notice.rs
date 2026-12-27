@@ -165,10 +165,11 @@ impl Strings {
         while let Some(open) = rest.find('{') {
             out.push_str(&rest[..open]);
             let after = &rest[open + 1..];
-            match after
-                .find('}')
-                .and_then(|close| args.iter().find(|(n, _)| *n == &after[..close]).map(|(_, v)| (close, v)))
-            {
+            match after.find('}').and_then(|close| {
+                args.iter()
+                    .find(|(n, _)| *n == &after[..close])
+                    .map(|(_, v)| (close, v))
+            }) {
                 Some((close, value)) => {
                     out.push_str(value);
                     rest = &after[close + 1..];

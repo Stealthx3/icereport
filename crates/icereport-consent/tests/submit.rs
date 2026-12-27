@@ -138,7 +138,8 @@ fn submit_gate() {
 
     // Accepted once ...
     let before = ledger.entries().len();
-    let (out, decision) = submit(&d, Some(&token), &mut ledger, &ctx(now), &conn).expect("accepted");
+    let (out, decision) =
+        submit(&d, Some(&token), &mut ledger, &ctx(now), &conn).expect("accepted");
     assert_eq!(conn.calls.get(), 1);
     assert_eq!(out, ["os.version", "log.tail"]);
     // submit() recorded the use itself, before rendering.
