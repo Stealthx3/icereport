@@ -6,7 +6,7 @@
 **59% complete** · 25 of 42 tasks · Phase 2 — Consent toolkit · [Full progress page →](docs/progress/index.html)
 <!-- progress:end -->
 
-**Progress page:** [docs/PROGRESS.md](docs/PROGRESS.md) · **Current phase:** 2 (Consent toolkit)
+**Progress page:** [docs/PROGRESS.md](docs/PROGRESS.md) · **Current phase:** 2 (Consent toolkit), at the gate
 
 icereport is a lightweight, portable bug-report library that apps bundle. The host app asks for specific diagnostics. icereport collects only those, scrubs identifying information, warns the app about anything it probably doesn't need, and submits the report after the app has obtained the user's consent. By default, reports go to GitHub Issues.
 
@@ -65,7 +65,7 @@ docs/                    plan, decision log, threat model, progress page, guides
 
 ## Status
 
-Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model and the workspace exist, and the conformance-vector format is frozen. Phase 1 (core and scrubber) passed its gate on 2026-12-27: the scrubber meets every recall target on the corpus with zero canary leaks, and fuzzing runs nightly. Phase 2 (the consent toolkit) is under way. The next release is a consumer-ready 0.x for the IceSuite 2.0 apps; v1.0 follows an external review. See the [progress page](docs/PROGRESS.md) and the [decision log](docs/DECISIONS.md).
+Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model and the workspace exist, and the conformance-vector format is frozen. Phase 1 (core and scrubber) passed its gate on 2026-12-27: the scrubber meets every recall target on the corpus with zero canary leaks, and fuzzing runs nightly. Phase 2 (the consent toolkit) is built and waiting at its gate: consent tokens, the consent ledger, rule packs for Strategy A, GDPR, US states, COPPA, DPDP, PIPL and the children and health modes, notices and signal readers, with `submit()` refusing missing, narrow, expired and replayed tokens. The next release is a consumer-ready 0.x for the IceSuite 2.0 apps; v1.0 follows an external review. See the [progress page](docs/PROGRESS.md) and the [decision log](docs/DECISIONS.md).
 
 ## Documentation
 
