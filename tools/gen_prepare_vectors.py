@@ -449,6 +449,12 @@ VECTORS = [
         ok(draft("crash", [("error.message", "kept", "sha256 <CARD> 74c7", [("", "value", "CARD", "pattern.card")])])),
         canaries=["4539 0000 0003 0009"], tags=["canary", "regression"]),
 
+    vec("prep-regress-card-after-short-number", "Regression: a short number before a spaced card (wl_surface@374) must not start the match, which left the card's last group in the output.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "wl_surface@374 4556 0000 0008 0002 committed"}},
+        ok(draft("crash", [("error.message", "kept", "wl_surface@374 <CARD> committed", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["4556 0000 0008 0002"], tags=["canary", "regression"]),
+
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
         {"request": req("performance", F("hw.gpu", "GPU path"), F("hw.cpu", "CPU path", granularity="model"),
