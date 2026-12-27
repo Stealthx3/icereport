@@ -437,6 +437,12 @@ VECTORS = [
         ok(draft("crash", [("error.message", "kept", "#23 <CARD> 0x0760d3eb0b6d in paint", [("", "value", "CARD", "pattern.card")])])),
         canaries=["5503890455915491"], tags=["canary", "regression"]),
 
+    vec("prep-regress-card-after-number", "Regression: a card number right after another number (one digit run) must still be found.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "frame 27 3523 0199 5133 6322 0x1e8b"}},
+        ok(draft("crash", [("error.message", "kept", "frame 27 <CARD> 0x1e8b", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["3523 0199 5133 6322"], tags=["canary", "regression"]),
+
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
         {"request": req("performance", F("hw.gpu", "GPU path"), F("hw.cpu", "CPU path", granularity="model"),
