@@ -4,7 +4,7 @@ One shared set of input/output vectors proves that every binding and port behave
 
 Schema: [schema/vector-1.schema.json](schema/vector-1.schema.json). Vectors: [vectors/](vectors/).
 
-**This format is frozen at the Phase 0 gate.** After the gate, the envelope, the kinds, their inputs, the fixed values and the comparison rules change only with a new major version (`icereport.vector/2`). Adding vectors, adding a kind's output schema, and adding *optional* input members are not changes to the format.
+**This format is frozen** (Phase 0 gate, accepted 2026-12-26). After the gate, the envelope, the kinds, their inputs, the fixed values and the comparison rules change only with a new major version (`icereport.vector/2`). Adding vectors, adding a kind's output schema, and adding *optional* input members are not changes to the format.
 
 ## Layout
 

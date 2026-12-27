@@ -35,11 +35,11 @@ Goal: the spec is the contract. Write it, model the threats, freeze the conforma
 - [x] **0.8** Rust workspace with the README's crate layout, licences (MIT OR Apache-2.0), toolchain pin, `deny.toml`; the core crates have no network, UI, filesystem or async runtime, checked by a test
 - [x] **0.9** CI config: fmt, clippy `-D warnings`, tests, cargo-deny, cargo-audit, schema and vector validation, PII scan
 - [x] **0.10** Dev lab guest (VM Lab Standard v1.4, disks in `VMDisks`) with the Rust toolchain, cargo-fuzz, cbindgen and wasm tooling; the quality bar runs in it
-- [ ] **0.11** Gate: spec and threat model ready for the owner's review; vector format frozen; quality bar clean in the guest
+- [x] **0.11** Gate: spec and threat model ready for the owner's review; vector format frozen; quality bar clean in the guest
 
 Exit tests: `scripts/gate.sh` passes in the guest; every example request and vector validates against its schema; `icesuite pii scan` clean.
 
-Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. Waiting for the owner's review of the spec and the threat model, and the freeze of the vector format.
+Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner on 26 Dec**; `icereport.vector/1` is frozen.
 
 ### Phase 1 — Core and scrubber
 
@@ -101,7 +101,9 @@ To land near the forecast, every estimate has to shrink by a factor of about six
 | 4 Bindings and packaging | 5 wk | ~1 wk | Only the C ABI, WASM and the two consumers' bindings fit. The other seven languages and the full platform matrix (Windows, macOS, iOS, Android, FreeBSD) don't. Cost: the "every binding" gate covers fewer bindings |
 | 5 Hardening and v1.0 | 3 wk | — | An **external review** takes calendar time and a reviewer; it can't fit. SBOM, provenance and signing fit. Cost: no v1.0 by the plan's own gate before the review |
 
-**What this means.** A release the 2.0 apps can use (Phases 0–3, plus the C ABI and the two consumers' bindings from Phase 4) is plausible near the forecast. **v1.0 as the plan defines it is not**, mainly because of the external review, the seven other bindings and the platform matrix. The owner's options: (a) a consumer-ready 0.x for the 2.0 apps, with v1.0 after the review; (b) move the review and the other bindings after 1.0 (a scope change, the owner's to make); (c) keep v1.0 as defined and accept a later date. Recommended: (a). Logged in the sitting queue when Phase 0 reaches its gate.
+**What this means.** A release the 2.0 apps can use (Phases 0–3, plus the C ABI and the two consumers' bindings from Phase 4) is plausible near the forecast. **v1.0 as the plan defines it is not**, mainly because of the external review, the seven other bindings and the platform matrix. The owner's options: (a) a consumer-ready 0.x for the 2.0 apps, with v1.0 after the review; (b) move the review and the other bindings after 1.0 (a scope change, the owner's to make); (c) keep v1.0 as defined and accept a later date. Recommended: (a).
+
+**Decided 26 Dec: (a).** The next release target is a consumer-ready **0.x** for the 2.0 apps: Phases 0–3, plus the C ABI and the IceBreaker and IceFin Player bindings from Phase 4. IceBreaker 2.0 waits for it. **v1.0** follows the external review, with the other bindings and the full platform matrix.
 
 ## 4. Lab
 
@@ -109,15 +111,11 @@ Development and testing run inside a libvirt/KVM guest per the VM Lab Standard v
 
 ## 5. What needs the owner
 
-- Creating `Stealthx3/icereport` on GitHub (public, empty): sitting queue row 74
 - Every phase gate
 - Outside counsel for the rule packs (before Phase 5)
-- The schedule flags in §3
-- Freezing the conformance-vector format (Phase 0 gate)
 
 ## Open items
 
-- **Vector format freeze** (Phase 0 gate): `icereport.vector/1` freezes when the owner accepts the gate.
 - **Host-specific baselines** (Phase 1): may a host add its own profile baselines in `icereport.toml`? Recommended no: a host-written baseline silences the warning meant for the host. IceFin's playback reports then carry MIN-001 for `media.playback` under `crash`, justified by the purpose.
 - **InputCaps headroom** (InputCaps' next minor release): icereport accepts `inputcaps-report-v1` unchanged; hosts should pass InputCaps a cap about 5% under the field's `max_bytes`, because scrubber placeholders can lengthen values. A note for InputCaps' consumer guide, through the coordinating session.
 - **Phase 1 dependencies for the core**: a linear-time regex engine, Unicode normalization, HMAC/SHA-256 and zeroize are expected; each goes into `scripts/core-deps.allow` as a logged decision.
