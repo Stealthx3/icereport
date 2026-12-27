@@ -1,0 +1,82 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-generalize-time",
+  "kind": "prepare",
+  "description": "A UTC timestamp is cut to the hour by default; a UTC offset is kept at the offset level; uptime falls into its bucket.",
+  "spec": [
+    "catalog.md#generalization"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "time.occurred",
+          "purpose": "match server logs"
+        },
+        {
+          "id": "locale.timezone",
+          "purpose": "local-time bugs"
+        },
+        {
+          "id": "app.uptime",
+          "purpose": "long-run bugs"
+        }
+      ]
+    },
+    "values": {
+      "time.occurred": "2026-12-26T09:41:07.123Z",
+      "locale.timezone": "UTC-08:00",
+      "app.uptime": 4000
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 85
+        },
+        "fields": [
+          {
+            "id": "time.occurred",
+            "class": "S1",
+            "status": "kept",
+            "value": "2026-12-26T09Z",
+            "level": "hour"
+          },
+          {
+            "id": "locale.timezone",
+            "class": "S1",
+            "status": "kept",
+            "value": "UTC-08:00",
+            "level": "offset"
+          },
+          {
+            "id": "app.uptime",
+            "class": "S0",
+            "status": "kept",
+            "value": "1h-1d",
+            "level": "bucket"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": []
+      }
+    }
+  }
+}

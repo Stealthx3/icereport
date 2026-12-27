@@ -46,7 +46,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [x] **1.1** `prepare()` and `Draft`; request validation against the catalog (26 Dec: 28 `validate` and 16 `prepare` vectors pass; draft format `icereport.draft/1` in spec/draft.md)
 - [ ] **1.2** Pull-only collectors and host-supplied values
 - [x] **1.3** Scrubber stages: normalize, parse, known values, paths, patterns, secrets; the allowlist pass (26 Dec; frame-aware stack-trace parsing and more national-id and phone formats grow with the corpus in 1.6)
-- [ ] **1.4** Replacement modes and the redaction ledger (pseudonymize, redact and the ledger done 26 Dec; generalize, for S1 ladders, is next: until then such fields drop as `unsupported`)
+- [x] **1.4** Replacement modes and the redaction ledger (26 Dec: pseudonymize, redact, the ledger, and generalization down every granularity ladder, catalog.md#generalization)
 - [ ] **1.5** Minimization findings MIN-001 to MIN-008; `warn`, `strict` and `auto-trim`
 - [ ] **1.6** Synthetic corpus, canary harness, property tests, evasion suite
 - [ ] **1.7** cargo-fuzz targets with the canary oracle; nightly fuzzing
@@ -59,7 +59,8 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [ ] **2.3** Notice generator with localizable strings
 - [ ] **2.4** Rule packs: Strategy A, GDPR, US states, COPPA, DPDP, PIPL; children and health modes
 - [ ] **2.5** Signal readers (GPC, OS diagnostics toggles, managed policy)
-- [ ] **2.6** Gate: golden tests for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens
+- [ ] **2.6** Replace the core's own SHA-256/HMAC (`icereport-core::sha256`, pseudonyms) with the reviewed crypto crate chosen for 2.1, so the project has one implementation; every `prepare` vector stays byte-identical (coordinator's condition, 26 Dec)
+- [ ] **2.7** Gate: golden tests for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens
 
 ### Phase 3 — GitHub connector and relay
 

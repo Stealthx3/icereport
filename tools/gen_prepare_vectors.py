@@ -78,12 +78,15 @@ def resolve(value, path, part):
 
 
 def draft(category, fields, findings=(), policy="warn", budget=32768):
-    """fields: list of (id, status, value_or_reason, marks)."""
+    """fields: list of (id, status, value_or_reason, marks[, level]); a kept laddered field's level
+    is the catalog default unless given."""
     out_fields, ledger, payload = [], [], {}
-    for fid, status, x, marks in fields:
+    for fid, status, x, marks, *lvl in fields:
         f = {"id": fid, "class": CATALOG[fid]["class"], "status": status}
         if status == "kept":
             f["value"] = x
+            if "granularity" in CATALOG[fid]:
+                f["level"] = lvl[0] if lvl else CATALOG[fid]["granularity"]["default"]
             payload[fid] = x
             ledger += ledger_for(fid, x, marks or [])
         elif status == "dropped":
@@ -241,12 +244,38 @@ VECTORS = [
                  [MIN("MIN-004", "attach.inputcaps", "format")])),
         spec=["draft.md#output", "catalog.md#attachments-from-icesuite-libraries"]),
 
-    vec("prep-granularity-pending", "An S1 value asked for at a coarser level than the finest is dropped until generalization lands; at the finest level it is validated and kept.",
-        {"request": req("performance", F("hw.gpu", "GPU path"), F("hw.cpu", "CPU path", granularity="model")),
-         "values": {"hw.gpu": "ExampleGPU-X100", "hw.cpu": "ExampleCPU-9000"}},
-        ok(draft("performance", [("hw.gpu", "dropped", "unsupported", None), ("hw.cpu", "kept", "ExampleCPU-9000", None)],
-                 [MIN("MIN-004", "hw.gpu", "unsupported")])),
-        spec=["draft.md#output"]),
+    # prep-granularity-pending is retired (generalization landed); its id is not reused.
+    vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
+        {"request": req("performance", F("hw.gpu", "GPU path"), F("hw.cpu", "CPU path", granularity="model"),
+                        F("hw.ram", "memory pressure"), F("hw.cpu_cores", "threading"),
+                        F("display.resolution", "render size"), F("display.refresh", "frame pacing"),
+                        F("os.version", "platform"), F("hw.gpu_driver", "driver bugs")),
+         "values": {"hw.gpu": "ExampleCo-Vista-X100", "hw.cpu": "ExampleCo-Zen-9000", "hw.ram": 16384,
+                    "hw.cpu_cores": 8, "display.resolution": "2560x1440", "display.refresh": 144,
+                    "os.version": "6.12.4-arch1", "hw.gpu_driver": "exdrv-550.54.14"}},
+        ok(draft("performance", [("hw.gpu", "kept", "ExampleCo-Vista", None), ("hw.cpu", "kept", "ExampleCo-Zen-9000", None, "model"),
+                                 ("hw.ram", "kept", "16-32GiB", None), ("hw.cpu_cores", "kept", "5-8", None),
+                                 ("display.resolution", "kept", "qhd", None), ("display.refresh", "kept", ">120", None),
+                                 ("os.version", "kept", "6", None), ("hw.gpu_driver", "kept", "exdrv-550", None)])),
+        spec=["catalog.md#generalization", "draft.md#output"]),
+
+    vec("prep-generalize-time", "A UTC timestamp is cut to the hour by default; a UTC offset is kept at the offset level; uptime falls into its bucket.",
+        {"request": req("crash", F("time.occurred", "match server logs"), F("locale.timezone", "local-time bugs"),
+                        F("app.uptime", "long-run bugs")),
+         "values": {"time.occurred": "2026-12-26T09:41:07.123Z", "locale.timezone": "UTC-08:00", "app.uptime": 4000}},
+        ok(draft("crash", [("time.occurred", "kept", "2026-12-26T09Z", None), ("locale.timezone", "kept", "UTC-08:00", None),
+                           ("app.uptime", "kept", "1h-1d", None)])),
+        spec=["catalog.md#generalization"]),
+
+    vec("prep-generalize-unreadable", "A value the generalization rule can't read is dropped, never sent at a finer level: a zone name at the offset level, a non-UTC timestamp, a resolution that isn't WIDTHxHEIGHT.",
+        {"request": req("ui", F("locale.timezone", "local-time bugs"), F("time.occurred", "match server logs"),
+                        F("display.resolution", "layout")),
+         "values": {"locale.timezone": "Etc/Example", "time.occurred": "2026-12-26T09:41:07+01:00", "display.resolution": "widescreen"}},
+        ok(draft("ui", [("locale.timezone", "dropped", "type", None), ("time.occurred", "dropped", "type", None),
+                        ("display.resolution", "dropped", "type", None)],
+                 [MIN("MIN-004", "display.resolution", "type"), MIN("MIN-004", "locale.timezone", "type"),
+                  MIN("MIN-004", "time.occurred", "type")])),
+        spec=["catalog.md#generalization"]),
 
     vec("prep-value-unrequested", "A value for a field the request doesn't list is ignored and never read (P2): it appears nowhere in the draft.",
         {"request": req("crash", F("app.version", "match the build")),

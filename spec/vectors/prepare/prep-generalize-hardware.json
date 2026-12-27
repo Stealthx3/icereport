@@ -1,0 +1,146 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-generalize-hardware",
+  "kind": "prepare",
+  "description": "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
+  "spec": [
+    "catalog.md#generalization",
+    "draft.md#output"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "performance",
+      "fields": [
+        {
+          "id": "hw.gpu",
+          "purpose": "GPU path"
+        },
+        {
+          "id": "hw.cpu",
+          "purpose": "CPU path",
+          "params": {
+            "granularity": "model"
+          }
+        },
+        {
+          "id": "hw.ram",
+          "purpose": "memory pressure"
+        },
+        {
+          "id": "hw.cpu_cores",
+          "purpose": "threading"
+        },
+        {
+          "id": "display.resolution",
+          "purpose": "render size"
+        },
+        {
+          "id": "display.refresh",
+          "purpose": "frame pacing"
+        },
+        {
+          "id": "os.version",
+          "purpose": "platform"
+        },
+        {
+          "id": "hw.gpu_driver",
+          "purpose": "driver bugs"
+        }
+      ]
+    },
+    "values": {
+      "hw.gpu": "ExampleCo-Vista-X100",
+      "hw.cpu": "ExampleCo-Zen-9000",
+      "hw.ram": 16384,
+      "hw.cpu_cores": 8,
+      "display.resolution": "2560x1440",
+      "display.refresh": 144,
+      "os.version": "6.12.4-arch1",
+      "hw.gpu_driver": "exdrv-550.54.14"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "performance",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 196
+        },
+        "fields": [
+          {
+            "id": "hw.gpu",
+            "class": "S1",
+            "status": "kept",
+            "value": "ExampleCo-Vista",
+            "level": "family"
+          },
+          {
+            "id": "hw.cpu",
+            "class": "S1",
+            "status": "kept",
+            "value": "ExampleCo-Zen-9000",
+            "level": "model"
+          },
+          {
+            "id": "hw.ram",
+            "class": "S1",
+            "status": "kept",
+            "value": "16-32GiB",
+            "level": "band"
+          },
+          {
+            "id": "hw.cpu_cores",
+            "class": "S1",
+            "status": "kept",
+            "value": "5-8",
+            "level": "band"
+          },
+          {
+            "id": "display.resolution",
+            "class": "S1",
+            "status": "kept",
+            "value": "qhd",
+            "level": "class"
+          },
+          {
+            "id": "display.refresh",
+            "class": "S1",
+            "status": "kept",
+            "value": ">120",
+            "level": "band"
+          },
+          {
+            "id": "os.version",
+            "class": "S1",
+            "status": "kept",
+            "value": "6",
+            "level": "major"
+          },
+          {
+            "id": "hw.gpu_driver",
+            "class": "S1",
+            "status": "kept",
+            "value": "exdrv-550",
+            "level": "major"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": []
+      }
+    }
+  }
+}

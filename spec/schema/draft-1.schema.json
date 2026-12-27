@@ -53,12 +53,13 @@
         "class": { "enum": ["S0", "S1", "S2", "S3"] },
         "status": { "enum": ["kept", "dropped", "absent"] },
         "value": {},
-        "reason": { "$ref": "#/$defs/dropReason" }
+        "reason": { "$ref": "#/$defs/dropReason" },
+        "level": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" }
       },
       "allOf": [
         { "if": { "properties": { "status": { "const": "kept" } } }, "then": { "required": ["value"], "not": { "required": ["reason"] } } },
-        { "if": { "properties": { "status": { "const": "dropped" } } }, "then": { "required": ["reason"], "not": { "required": ["value"] } } },
-        { "if": { "properties": { "status": { "const": "absent" } } }, "then": { "not": { "anyOf": [{ "required": ["value"] }, { "required": ["reason"] }] } } }
+        { "if": { "properties": { "status": { "const": "dropped" } } }, "then": { "required": ["reason"], "not": { "anyOf": [{ "required": ["value"] }, { "required": ["level"] }] } } },
+        { "if": { "properties": { "status": { "const": "absent" } } }, "then": { "not": { "anyOf": [{ "required": ["value"] }, { "required": ["reason"] }, { "required": ["level"] }] } } }
       ]
     },
     "dropReason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported"] },

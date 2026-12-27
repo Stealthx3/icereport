@@ -8,12 +8,14 @@
 //! - [`request`]: `icereport.request/1` validation (both passes) and its normalized form, which
 //!   reproduces every `validate` conformance vector byte for byte.
 //! - [`normalize`], [`detect`], [`scrub`]: scrubber stages 1 to 6 and the allowlist.
+//! - [`generalize`]: moving S1 values down their granularity ladders.
 //! - [`prepare`]: `prepare()` and the `icereport.draft/1` draft.
 
 #![forbid(unsafe_code)]
 
 pub mod catalog;
 pub mod detect;
+pub mod generalize;
 pub mod json;
 pub mod normalize;
 pub mod prepare;
