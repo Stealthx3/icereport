@@ -1,0 +1,104 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "pipl",
+  "version": "0.1.0",
+  "title": "China PIPL",
+  "strategy": "B",
+  "regions": [
+    "CN"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    },
+    "S3": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    }
+  },
+  "consent": {
+    "granular_by_class": true,
+    "preview_required": true,
+    "max_token_ttl_seconds": 3600,
+    "withdrawal": "as_easy_as_grant",
+    "separate_consent_for": [
+      "cross_border",
+      "sensitive_data",
+      "public_destination"
+    ]
+  },
+  "age": {
+    "child_under": 14,
+    "child_mode": "restricted",
+    "parental_consent": true
+  },
+  "signals": [
+    {
+      "signal": "os_diagnostics_off",
+      "effect": "require_per_report"
+    },
+    {
+      "signal": "managed_policy_off",
+      "effect": "block_all"
+    }
+  ],
+  "notice": {
+    "required_elements": [
+      "fields",
+      "purposes",
+      "destination",
+      "public_visibility",
+      "recipients",
+      "retention",
+      "controller_contact",
+      "rights",
+      "withdrawal",
+      "cross_border"
+    ]
+  },
+  "retention": {
+    "default_days": 180
+  },
+  "cross_border": {
+    "flag": true
+  },
+  "restrictions": {
+    "private_only_categories": [
+      "security"
+    ],
+    "connectors": "any"
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "Personal Information Protection Law of the PRC, Arts. 13, 14, 29, 31, 39",
+      "checked": "2026-12-27"
+    }
+  ]
+}

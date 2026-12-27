@@ -1,0 +1,83 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "health-mode",
+  "version": "0.1.0",
+  "title": "Health mode (restricted): self-hosted destinations only",
+  "strategy": "G",
+  "regions": [
+    "*"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    },
+    "S3": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest",
+        "contract",
+        "legal_obligation"
+      ],
+      "consent": "notice_only"
+    }
+  },
+  "consent": {
+    "granular_by_class": false,
+    "preview_required": false,
+    "max_token_ttl_seconds": 31536000,
+    "standing_max_days": 400,
+    "withdrawal": "as_easy_as_grant"
+  },
+  "notice": {
+    "required_elements": [
+      "fields"
+    ]
+  },
+  "retention": {
+    "default_days": 3650
+  },
+  "restrictions": {
+    "private_only_categories": [],
+    "connectors": "self_hosted_only"
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "Strategy G restricted modes: HIPAA-covered and other health apps",
+      "checked": "2026-12-27"
+    }
+  ]
+}

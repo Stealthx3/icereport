@@ -1,0 +1,142 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "gdpr",
+  "version": "0.1.0",
+  "title": "GDPR, UK GDPR and ePrivacy Art. 5(3)",
+  "strategy": "B",
+  "regions": [
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HU",
+    "IE",
+    "IT",
+    "LV",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "PT",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE",
+    "IS",
+    "LI",
+    "NO",
+    "GB"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent",
+        "legitimate_interest"
+      ],
+      "consent": "standing"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "standing"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    },
+    "S3": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    }
+  },
+  "consent": {
+    "granular_by_class": true,
+    "preview_required": true,
+    "max_token_ttl_seconds": 3600,
+    "standing_max_days": 365,
+    "withdrawal": "as_easy_as_grant",
+    "separate_consent_for": [
+      "cross_border",
+      "public_destination"
+    ]
+  },
+  "age": {
+    "child_under": 16,
+    "child_mode": "restricted",
+    "parental_consent": true
+  },
+  "signals": [
+    {
+      "signal": "gpc",
+      "effect": "block_standing"
+    },
+    {
+      "signal": "os_diagnostics_off",
+      "effect": "require_per_report"
+    },
+    {
+      "signal": "managed_policy_off",
+      "effect": "block_all"
+    }
+  ],
+  "notice": {
+    "required_elements": [
+      "fields",
+      "purposes",
+      "destination",
+      "public_visibility",
+      "recipients",
+      "retention",
+      "controller_contact",
+      "lawful_basis",
+      "rights",
+      "withdrawal",
+      "cross_border",
+      "automated_decisions"
+    ]
+  },
+  "retention": {
+    "default_days": 365,
+    "max_days": 730
+  },
+  "cross_border": {
+    "flag": true
+  },
+  "restrictions": {
+    "private_only_categories": [
+      "security"
+    ],
+    "connectors": "any"
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "GDPR Arts. 6, 7, 8, 13 and 44-49; UK GDPR; ePrivacy Directive Art. 5(3)",
+      "checked": "2026-12-27"
+    }
+  ]
+}

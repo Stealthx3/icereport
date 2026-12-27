@@ -1,0 +1,102 @@
+{
+  "schema": "icereport.rulepack/1",
+  "id": "dpdp",
+  "version": "0.1.0",
+  "title": "India DPDP Act 2023 and DPDP Rules 2025",
+  "strategy": "B",
+  "regions": [
+    "IN"
+  ],
+  "status": "draft",
+  "effective_from": "2026-12-27",
+  "classes": {
+    "S0": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "standing"
+    },
+    "S1": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "standing"
+    },
+    "S2": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    },
+    "S3": {
+      "allowed": true,
+      "bases": [
+        "consent"
+      ],
+      "consent": "per_report"
+    }
+  },
+  "consent": {
+    "granular_by_class": true,
+    "preview_required": true,
+    "max_token_ttl_seconds": 3600,
+    "standing_max_days": 365,
+    "withdrawal": "as_easy_as_grant",
+    "separate_consent_for": [
+      "public_destination"
+    ]
+  },
+  "age": {
+    "child_under": 18,
+    "child_mode": "restricted",
+    "parental_consent": true
+  },
+  "signals": [
+    {
+      "signal": "os_diagnostics_off",
+      "effect": "require_per_report"
+    },
+    {
+      "signal": "managed_policy_off",
+      "effect": "block_all"
+    }
+  ],
+  "notice": {
+    "required_elements": [
+      "fields",
+      "purposes",
+      "destination",
+      "public_visibility",
+      "recipients",
+      "retention",
+      "controller_contact",
+      "rights",
+      "withdrawal"
+    ]
+  },
+  "retention": {
+    "default_days": 365
+  },
+  "cross_border": {
+    "flag": true
+  },
+  "restrictions": {
+    "private_only_categories": [
+      "security"
+    ],
+    "connectors": "any"
+  },
+  "sources": [
+    {
+      "title": "icereport development plan: Consent and regulatory toolchain (regime coverage)",
+      "checked": "2026-12-27"
+    },
+    {
+      "title": "Digital Personal Data Protection Act 2023, ss. 5, 6, 9; DPDP Rules 2025 (consent notices, children)",
+      "checked": "2026-12-27"
+    }
+  ]
+}

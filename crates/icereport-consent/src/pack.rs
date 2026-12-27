@@ -7,17 +7,46 @@ use icereport_core::json::{self, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The packs this build ships, as `(id@version, document)`.
-const SHIPPED: &[(&str, &str)] = &[(
-    "strategy-a@0.1.0",
-    include_str!("../../../rule-packs/strategy-a-0.1.0.json"),
-)];
+const SHIPPED: &[(&str, &str)] = &[
+    (
+        "children-mode@0.1.0",
+        include_str!("../../../rule-packs/children-mode-0.1.0.json"),
+    ),
+    (
+        "coppa@0.1.0",
+        include_str!("../../../rule-packs/coppa-0.1.0.json"),
+    ),
+    (
+        "dpdp@0.1.0",
+        include_str!("../../../rule-packs/dpdp-0.1.0.json"),
+    ),
+    (
+        "gdpr@0.1.0",
+        include_str!("../../../rule-packs/gdpr-0.1.0.json"),
+    ),
+    (
+        "health-mode@0.1.0",
+        include_str!("../../../rule-packs/health-mode-0.1.0.json"),
+    ),
+    (
+        "pipl@0.1.0",
+        include_str!("../../../rule-packs/pipl-0.1.0.json"),
+    ),
+    (
+        "strategy-a@0.1.0",
+        include_str!("../../../rule-packs/strategy-a-0.1.0.json"),
+    ),
+    (
+        "us-states@0.1.0",
+        include_str!("../../../rule-packs/us-states-0.1.0.json"),
+    ),
+];
 
-/// What consent a class needs, ordered from loosest to strictest.
+/// What consent an allowed class needs, ordered from loosest to strictest. (A pack writes
+/// `none` for a class it doesn't allow; that class has `allowed: false`.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConsentLevel {
-    /// No consent step.
-    None,
-    /// A notice, no consent step.
+    /// A notice and an opt-out, no consent step (legitimate interest only).
     NoticeOnly,
     /// Standing consent is enough.
     Standing,
@@ -250,6 +279,8 @@ impl core::error::Error for PackError {}
 struct Pack {
     id: String,
     version: String,
+    /// Strategy G (a restricted mode) always applies where its regions match.
+    mode: bool,
     regions: Vec<String>,
     extends: Option<String>,
     classes: Option<[ClassRule; 4]>,
@@ -353,10 +384,11 @@ impl PackSet {
         Ok(Self { packs })
     }
 
-    /// Resolves the set for a region: every pack whose regions match (`*`, the country, or the
-    /// subdivision), each with its `extends` chain applied, combined by taking the stricter value
-    /// of every member. An unknown region combines every pack in the set, except that an
-    /// in-country connector requirement needs a known country.
+    /// Resolves the set for a region (spec/rule-packs.md#resolution). A pack applies when its
+    /// regions hold the region or its country; a `*` pack applies only when no such pack does
+    /// (it is the fallback), except a restricted mode (strategy G), which always applies. An
+    /// unknown region takes every pack in the set, without in-country connector requirements.
+    /// Each applying pack gets its `extends` chain, and they combine by the stricter value.
     ///
     /// # Errors
     /// A malformed region (`reason` = `region`), a missing, ambiguous or cyclic `extends` base, a
@@ -370,14 +402,14 @@ impl PackSet {
         }
         let unknown = region == "unknown";
         let country = region.get(..2).unwrap_or("");
+        let specific = |p: &Pack| p.regions.iter().any(|r| r == region || r == country);
+        let wildcard = |p: &Pack| p.regions.iter().any(|r| r == "*");
+        let has_specific = self.packs.iter().any(|p| !p.mode && specific(p));
         let mut names = Vec::new();
         let mut rules: Option<Rules> = None;
         for p in &self.packs {
-            let matches = unknown
-                || p.regions
-                    .iter()
-                    .any(|r| r == "*" || r == region || r == country);
-            if !matches {
+            let applies = unknown || specific(p) || (wildcard(p) && (p.mode || !has_specific));
+            if !applies {
                 continue;
             }
             let mut r = self.effective(p)?;
@@ -509,8 +541,6 @@ pub const BASES: &[&str] = &[
     "legitimate_interest",
     "contract",
     "legal_obligation",
-    "vital_interests",
-    "public_task",
 ];
 
 fn parse_pack(doc: &str) -> R<Pack> {
@@ -651,9 +681,15 @@ fn parse_pack(doc: &str) -> R<Pack> {
             })
         }
     };
+    let mode = match req(&v, "", "strategy")?.as_str() {
+        Some("G") => true,
+        Some("A" | "B" | "C" | "D" | "E" | "F") => false,
+        _ => return Err("/strategy".into()),
+    };
     Ok(Pack {
         id,
         version,
+        mode,
         regions,
         extends,
         classes,
@@ -675,15 +711,18 @@ fn parse_classes(v: &Value) -> R<[ClassRule; 4]> {
         members(c, &at, &["allowed", "bases", "consent"])?;
         let allowed = boolean(req(c, &at, "allowed")?, &format!("{at}/allowed"))?;
         let bases = text_set(req(c, &at, "bases")?, &format!("{at}/bases"), Some(BASES))?;
-        let consent = match req(c, &at, "consent")?.as_str() {
-            Some("per_report") => ConsentLevel::PerReport,
-            Some("standing") => ConsentLevel::Standing,
-            Some("notice_only") => ConsentLevel::NoticeOnly,
-            Some("none") => ConsentLevel::None,
+        let consent = match (allowed, req(c, &at, "consent")?.as_str()) {
+            (true, Some("per_report")) => ConsentLevel::PerReport,
+            (true, Some("standing")) => ConsentLevel::Standing,
+            (true, Some("notice_only")) => ConsentLevel::NoticeOnly,
+            (false, Some("none")) => ConsentLevel::PerReport, // not allowed: unused
             _ => return Err(format!("{at}/consent")),
         };
+        if allowed == bases.is_empty() {
+            return Err(format!("{at}/bases"));
+        }
         Ok(ClassRule {
-            allowed: allowed && !bases.is_empty(),
+            allowed,
             bases,
             consent,
         })
@@ -808,12 +847,86 @@ mod tests {
     #[test]
     fn shipped_packs_parse_and_resolve() {
         let set = PackSet::shipped();
-        let r = set.resolve("DE").unwrap();
+        let r = PackSet::select(&["strategy-a@0.1.0"])
+            .unwrap()
+            .resolve("DE")
+            .unwrap();
         assert_eq!(r.packs, ["strategy-a@0.1.0"]);
         assert_eq!(r.rules.consent.max_token_ttl_seconds, 3600);
         assert!(r.rules.consent.standing_max_days.is_none());
-        assert_eq!(set.resolve("unknown").unwrap().rules, r.rules);
+        // An unknown region takes every pack, so it is at least as strict as any of them.
+        let u = set.resolve("unknown").unwrap();
+        assert_eq!(u.packs.len(), 8);
+        assert!(u.rules.consent.standing_max_days.is_none());
+        assert!(u.rules.restrictions.self_hosted_only);
+        assert_eq!(u.rules.age.unwrap().child_under, 18);
         assert_eq!(set.resolve("de").unwrap_err().reason, "region");
+    }
+
+    #[test]
+    fn wildcard_is_the_fallback_and_modes_always_apply() {
+        let set = PackSet::select(&[
+            "strategy-a@0.1.0",
+            "us-states@0.1.0",
+            "coppa@0.1.0",
+            "children-mode@0.1.0",
+        ])
+        .unwrap();
+        // A state with a comprehensive law: its pack, COPPA (US, a mode) and children mode (*, a mode).
+        assert_eq!(
+            set.resolve("US-CA").unwrap().packs,
+            ["children-mode@0.1.0", "coppa@0.1.0", "us-states@0.1.0"]
+        );
+        // A state without one: Strategy A is the fallback.
+        assert_eq!(
+            set.resolve("US-NY").unwrap().packs,
+            ["children-mode@0.1.0", "coppa@0.1.0", "strategy-a@0.1.0"]
+        );
+        // Elsewhere: the fallback and the * mode.
+        assert_eq!(
+            set.resolve("FR").unwrap().packs,
+            ["children-mode@0.1.0", "strategy-a@0.1.0"]
+        );
+        // US-states relaxes S0 to notice-only where it applies; Strategy A doesn't.
+        let ca = set.resolve("US-CA").unwrap().rules;
+        assert_eq!(ca.class(Class::S0).consent, ConsentLevel::NoticeOnly);
+        assert!(!ca.class(Class::S3).allowed, "children mode turns S3 off");
+    }
+
+    #[test]
+    fn stricter_takes_each_member_independently() {
+        let set = PackSet::select(&["gdpr@0.1.0", "pipl@0.1.0"]).unwrap();
+        let u = set.resolve("unknown").unwrap().rules;
+        assert_eq!(u.class(Class::S0).consent, ConsentLevel::PerReport);
+        assert_eq!(u.class(Class::S0).bases.len(), 1);
+        assert_eq!(u.retention.default_days, 180);
+        assert_eq!(u.retention.max_days, Some(730));
+        assert_eq!(u.age.unwrap().child_under, 16);
+        assert_eq!(u.consent.separate_consent_for.len(), 3);
+        assert!(u.consent.standing_max_days.is_none());
+    }
+
+    #[test]
+    fn extends_takes_whole_members_and_refuses_cycles() {
+        let a = include_str!("../../../rule-packs/strategy-a-0.1.0.json");
+        let child = a
+            .replace(
+                "\"id\": \"strategy-a\"",
+                "\"id\": \"child\", \"extends\": \"strategy-a\"",
+            )
+            .replace("\"regions\": [\"*\"]", "\"regions\": [\"SE\"]")
+            .replace(
+                "\"retention\": { \"default_days\": 365 }",
+                "\"retention\": { \"default_days\": 30 }",
+            );
+        let set = PackSet::from_documents(&[a, child.as_str()]).unwrap();
+        assert_eq!(set.resolve("SE").unwrap().rules.retention.default_days, 30);
+        let cyc = a.replace(
+            "\"id\": \"strategy-a\"",
+            "\"id\": \"strategy-a\", \"extends\": \"strategy-a\"",
+        );
+        let set = PackSet::from_documents(&[cyc]).unwrap();
+        assert!(set.resolve("DE").unwrap_err().reason.contains("cycle"));
     }
 
     #[test]

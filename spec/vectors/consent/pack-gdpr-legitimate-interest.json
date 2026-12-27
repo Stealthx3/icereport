@@ -1,0 +1,170 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "pack-gdpr-legitimate-interest",
+  "kind": "consent",
+  "description": "GDPR allows legitimate interest for S0 (not about the user).",
+  "spec": [
+    "rule-packs.md#resolution",
+    "consent.md#gate"
+  ],
+  "requires": {
+    "catalog": "1.0.0",
+    "rule_packs": [
+      "gdpr@0.1.0"
+    ]
+  },
+  "fixed": {
+    "now": "2026-12-27T10:05:00.000Z",
+    "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 32768,
+        "payload_bytes": 23
+      },
+      "fields": [
+        {
+          "id": "app.version",
+          "class": "S0",
+          "status": "kept",
+          "value": "2.0.1"
+        },
+        {
+          "id": "app.component",
+          "class": "S0",
+          "status": "dropped",
+          "reason": "detector"
+        },
+        {
+          "id": "app.build",
+          "class": "S0",
+          "status": "dropped",
+          "reason": "type"
+        },
+        {
+          "id": "os.family",
+          "class": "S1",
+          "status": "absent"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [
+        {
+          "code": "MIN-001",
+          "field": "app.component",
+          "blocking": false
+        },
+        {
+          "code": "MIN-004",
+          "field": "app.build",
+          "reason": "type",
+          "blocking": false
+        },
+        {
+          "code": "MIN-004",
+          "field": "app.component",
+          "reason": "detector",
+          "blocking": false
+        }
+      ],
+      "trimmed": []
+    },
+    "token": {
+      "schema": "icereport.token/1",
+      "kid": "suite-1",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "issued_at": "2026-12-27T10:00:00.000Z",
+      "expires_at": "2026-12-27T10:10:00.000Z",
+      "scope": "report",
+      "draft": "sha256:1a83e856232d0c090000487e549cc1ca3f1c5dc30dde1e13f94c9772a988d7db",
+      "category": "crash",
+      "classes": [
+        "S0"
+      ],
+      "basis": "legitimate_interest",
+      "capture": {
+        "method": "user_action",
+        "preview": true
+      },
+      "notice": "sha256:cbcfd3e21044944e8540cf624b657887e0a637c75acfd197740cbd7c4d3cdd61",
+      "profile": {
+        "packs": [
+          "gdpr@0.1.0"
+        ],
+        "region": "DE"
+      },
+      "separate": [],
+      "subject": {
+        "child": false,
+        "parental_consent": false
+      },
+      "sig": "hmac-sha256:tLZWlUPaejt7wClx_xowCfed70N95lwbDk0ifqbipvA"
+    },
+    "ledger": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T10:00:00.000Z",
+        "event": "grant",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "crash",
+        "classes": [
+          "S0"
+        ],
+        "expires_at": "2026-12-27T10:10:00.000Z",
+        "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "sha256:557c67955c992e0caf22027f4b1709e1d6913d079341b8f370baa25320fc74fe"
+      }
+    ],
+    "rule_packs": [
+      "gdpr@0.1.0"
+    ],
+    "region": "DE",
+    "connector_caps": {
+      "private": true,
+      "self_hosted": false,
+      "country": "DE"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "decision": {
+        "schema": "icereport.consent/1",
+        "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "crash",
+        "classes": [
+          "S0"
+        ],
+        "fields": [
+          "app.version"
+        ],
+        "profile": {
+          "packs": [
+            "gdpr@0.1.0"
+          ],
+          "region": "DE"
+        },
+        "ledger_entry": {
+          "seq": 2,
+          "at": "2026-12-27T10:05:00.000Z",
+          "nonce": "00112233445566778899aabbccddeeff",
+          "event": "use",
+          "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
+          "prev": "sha256:557c67955c992e0caf22027f4b1709e1d6913d079341b8f370baa25320fc74fe",
+          "hash": "sha256:4195cca5eb37fb2a7048adf4ade7159b61b6e825dc5166357585ae8de6e96561"
+        }
+      }
+    }
+  },
+  "tags": [
+    "pack-gdpr"
+  ]
+}

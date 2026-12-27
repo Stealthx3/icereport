@@ -1,0 +1,170 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "pack-coppa-parental",
+  "kind": "consent",
+  "description": "With parental consent and no free text, a child's report is accepted.",
+  "spec": [
+    "rule-packs.md#resolution",
+    "consent.md#gate"
+  ],
+  "requires": {
+    "catalog": "1.0.0",
+    "rule_packs": [
+      "strategy-a@0.1.0",
+      "coppa@0.1.0"
+    ]
+  },
+  "fixed": {
+    "now": "2026-12-27T10:05:00.000Z",
+    "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 32768,
+        "payload_bytes": 85
+      },
+      "fields": [
+        {
+          "id": "time.occurred",
+          "class": "S1",
+          "status": "kept",
+          "value": "2026-12-26T09Z",
+          "level": "hour"
+        },
+        {
+          "id": "locale.timezone",
+          "class": "S1",
+          "status": "kept",
+          "value": "UTC-08:00",
+          "level": "offset"
+        },
+        {
+          "id": "app.uptime",
+          "class": "S0",
+          "status": "kept",
+          "value": "1h-1d",
+          "level": "bucket"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [
+        {
+          "code": "MIN-001",
+          "field": "app.uptime",
+          "blocking": false
+        },
+        {
+          "code": "MIN-001",
+          "field": "locale.timezone",
+          "blocking": false
+        }
+      ],
+      "trimmed": []
+    },
+    "token": {
+      "schema": "icereport.token/1",
+      "kid": "suite-1",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "issued_at": "2026-12-27T10:00:00.000Z",
+      "expires_at": "2026-12-27T10:10:00.000Z",
+      "scope": "report",
+      "draft": "sha256:a44ca7bfb83e7dabc1758757224d8da4a815941a7f1351c0fa86f206ec8dd309",
+      "category": "crash",
+      "classes": [
+        "S0",
+        "S1"
+      ],
+      "basis": "consent",
+      "capture": {
+        "method": "parental",
+        "preview": true
+      },
+      "notice": "sha256:cbcfd3e21044944e8540cf624b657887e0a637c75acfd197740cbd7c4d3cdd61",
+      "profile": {
+        "packs": [
+          "coppa@0.1.0",
+          "strategy-a@0.1.0"
+        ],
+        "region": "US-NY"
+      },
+      "separate": [],
+      "subject": {
+        "child": true,
+        "parental_consent": true
+      },
+      "sig": "hmac-sha256:OUjJmIqddVfW4tYbk3YbL7_2idTamRstLHCjynG9uAU"
+    },
+    "ledger": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T10:00:00.000Z",
+        "event": "grant",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "crash",
+        "classes": [
+          "S0",
+          "S1"
+        ],
+        "expires_at": "2026-12-27T10:10:00.000Z",
+        "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "sha256:e749e93d2bdd832c7cb89f06c9af063e3bfafb1dfd4a8f704b74083f74c17672"
+      }
+    ],
+    "rule_packs": [
+      "strategy-a@0.1.0",
+      "coppa@0.1.0"
+    ],
+    "region": "US-NY",
+    "connector_caps": {
+      "private": true,
+      "self_hosted": false,
+      "country": "US"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "decision": {
+        "schema": "icereport.consent/1",
+        "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "crash",
+        "classes": [
+          "S0",
+          "S1"
+        ],
+        "fields": [
+          "time.occurred",
+          "locale.timezone",
+          "app.uptime"
+        ],
+        "profile": {
+          "packs": [
+            "coppa@0.1.0",
+            "strategy-a@0.1.0"
+          ],
+          "region": "US-NY"
+        },
+        "ledger_entry": {
+          "seq": 2,
+          "at": "2026-12-27T10:05:00.000Z",
+          "nonce": "00112233445566778899aabbccddeeff",
+          "event": "use",
+          "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
+          "prev": "sha256:e749e93d2bdd832c7cb89f06c9af063e3bfafb1dfd4a8f704b74083f74c17672",
+          "hash": "sha256:fb7da162e6493d32bdd22487554ef0b6ceb8fb0ae439fcede037a40d89bcb7ec"
+        }
+      }
+    }
+  },
+  "tags": [
+    "pack-coppa"
+  ]
+}
