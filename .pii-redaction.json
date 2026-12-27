@@ -5,7 +5,8 @@
     "email": "6005279+Stealthx3@users.noreply.github.com"
   },
   "allow": [
-    "Stealthx3"
+    "Stealthx3",
+    "canary.user.7f3a@example.invalid"
   ],
   "skip": []
 }
