@@ -7,15 +7,24 @@
 //! - [`catalog`]: the field catalog as typed entries.
 //! - [`request`]: `icereport.request/1` validation (both passes) and its normalized form, which
 //!   reproduces every `validate` conformance vector byte for byte.
+//! - [`normalize`], [`detect`], [`scrub`]: scrubber stages 1 to 6 and the allowlist.
+//! - [`prepare`]: `prepare()` and the `icereport.draft/1` draft.
 
 #![forbid(unsafe_code)]
 
 pub mod catalog;
+pub mod detect;
 pub mod json;
+pub mod normalize;
+pub mod prepare;
 pub mod request;
+pub mod scrub;
+pub mod sha256;
 
 pub use catalog::Catalog;
+pub use prepare::{Draft, prepare, prepare_input};
 pub use request::{Request, RequestError};
+pub use scrub::ReportKey;
 
 /// The wire schema id this crate implements.
 pub const REQUEST_SCHEMA_ID: &str = icereport_spec::REQUEST_SCHEMA_ID;

@@ -548,6 +548,54 @@ fn write_canonical(v: &Value, out: &mut String) -> Result<(), CanonicalError> {
     Ok(())
 }
 
+/// The RFC 8785 form of a number (ECMAScript `Number.prototype.toString`), or `None` for a
+/// non-finite one. Drafts carry non-integer numbers as strings in this form (spec/draft.md).
+#[must_use]
+pub fn es_number(x: f64) -> Option<String> {
+    if !x.is_finite() {
+        return None;
+    }
+    if x == 0.0 {
+        return Some("0".to_owned());
+    }
+    // `{:e}` gives the shortest digits that round-trip, as ECMAScript requires.
+    let sci = format!("{:e}", x.abs());
+    let (mant, exp) = sci.split_once('e')?;
+    let exp: i32 = exp.parse().ok()?;
+    let digits: String = mant.chars().filter(|c| *c != '.').collect();
+    let k = i32::try_from(digits.len()).ok()?;
+    let n = exp + 1;
+    let mut s = String::new();
+    if x < 0.0 {
+        s.push('-');
+    }
+    let u = |v: i32| usize::try_from(v).unwrap_or(0);
+    if k <= n && n <= 21 {
+        s.push_str(&digits);
+        s.push_str(&"0".repeat(u(n - k)));
+    } else if 0 < n && n <= 21 {
+        s.push_str(&digits[..u(n)]);
+        s.push('.');
+        s.push_str(&digits[u(n)..]);
+    } else if -6 < n && n <= 0 {
+        s.push_str("0.");
+        s.push_str(&"0".repeat(u(-n)));
+        s.push_str(&digits);
+    } else {
+        s.push_str(&digits[..1]);
+        if k > 1 {
+            s.push('.');
+            s.push_str(&digits[1..]);
+        }
+        s.push('e');
+        if n >= 1 {
+            s.push('+');
+        }
+        s.push_str(&(n - 1).to_string());
+    }
+    Some(s)
+}
+
 /// Compares two strings by their UTF-16 code units, as RFC 8785 §3.2.3 sorts keys.
 #[must_use]
 pub fn utf16_cmp(a: &str, b: &str) -> Ordering {
@@ -650,6 +698,23 @@ mod tests {
             parse_bytes(b"\"\xff\"").expect_err("not utf-8").kind,
             ParseErrorKind::NotUtf8
         );
+    }
+
+    #[test]
+    fn ecmascript_number_form() {
+        let f = |x: f64| es_number(x).expect("finite");
+        assert_eq!(f(1.5), "1.5");
+        assert_eq!(f(-0.0), "0");
+        assert_eq!(f(100.0), "100");
+        assert_eq!(f(1e21), "1e+21");
+        assert_eq!(f(1e20), "100000000000000000000");
+        assert_eq!(f(0.000_001), "0.000001");
+        assert_eq!(f(1e-7), "1e-7");
+        assert_eq!(f(123.456), "123.456");
+        assert_eq!(f(-2.5e-10), "-2.5e-10");
+        assert_eq!(f(9_007_199_254_740_993.0), "9007199254740992");
+        assert_eq!(f(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(es_number(f64::INFINITY), None);
     }
 
     #[test]

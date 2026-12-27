@@ -1,0 +1,67 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-log-line-cap",
+  "kind": "prepare",
+  "description": "A log keeps only its last `lines` lines, before scrubbing.",
+  "spec": [
+    "draft.md#scrubber",
+    "request.md#normalized-form"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "log.tail",
+          "purpose": "events before the fault",
+          "params": {
+            "lines": 2
+          }
+        }
+      ]
+    },
+    "values": {
+      "log.tail": "line one from 192.0.2.10\nline two\nline three\nline four"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 36
+        },
+        "fields": [
+          {
+            "id": "log.tail",
+            "class": "S2",
+            "status": "kept",
+            "value": "line three\nline four"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "192.0.2.10"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

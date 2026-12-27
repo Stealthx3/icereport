@@ -1,0 +1,86 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-known-other",
+  "kind": "prepare",
+  "description": "A known value of kind `other` is matched like the others, as IDENTIFIER.",
+  "spec": [
+    "draft.md#input"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        }
+      ]
+    },
+    "values": {
+      "error.message": "license KX-4471-QZ rejected"
+    },
+    "known_values": [
+      {
+        "kind": "other",
+        "value": "KX-4471-QZ"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 51
+        },
+        "fields": [
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "kept",
+            "value": "license <IDENTIFIER#1> rejected"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 8,
+            "length": 14,
+            "type": "IDENTIFIER",
+            "detector": "known.other",
+            "mode": "pseudonymize",
+            "confidence": 100
+          }
+        ],
+        "summary": [
+          {
+            "type": "IDENTIFIER",
+            "count": 1
+          }
+        ],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "KX-4471-QZ"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

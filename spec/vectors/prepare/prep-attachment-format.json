@@ -1,0 +1,67 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-attachment-format",
+  "kind": "prepare",
+  "description": "An attachment in a format the field doesn't accept is dropped.",
+  "spec": [
+    "draft.md#output",
+    "catalog.md#attachments-from-icesuite-libraries"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "ui",
+      "fields": [
+        {
+          "id": "attach.inputcaps",
+          "purpose": "controller state"
+        }
+      ]
+    },
+    "values": {
+      "attach.inputcaps": {
+        "format": "inputcaps-report-v9",
+        "devices": []
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "ui",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 2
+        },
+        "fields": [
+          {
+            "id": "attach.inputcaps",
+            "class": "S2",
+            "status": "dropped",
+            "reason": "format"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-004",
+            "field": "attach.inputcaps",
+            "reason": "format"
+          }
+        ]
+      }
+    }
+  }
+}

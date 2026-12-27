@@ -1,0 +1,83 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-allowlist",
+  "kind": "prepare",
+  "description": "An allowlisted address survives; another address in the same text doesn't.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "network",
+      "fields": [
+        {
+          "id": "network.error",
+          "purpose": "the failure"
+        }
+      ]
+    },
+    "values": {
+      "network.error": "timeout to 198.51.100.7 via 192.0.2.33"
+    },
+    "allowlist": [
+      "198.51.100.7"
+    ]
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "network",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 54
+        },
+        "fields": [
+          {
+            "id": "network.error",
+            "class": "S2",
+            "status": "kept",
+            "value": "timeout to 198.51.100.7 via <IP#1>"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "network.error",
+            "path": "",
+            "part": "value",
+            "offset": 28,
+            "length": 6,
+            "type": "IP",
+            "detector": "pattern.ipv4",
+            "mode": "pseudonymize",
+            "confidence": 90
+          }
+        ],
+        "summary": [
+          {
+            "type": "IP",
+            "count": 1
+          }
+        ],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "192.0.2.33"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

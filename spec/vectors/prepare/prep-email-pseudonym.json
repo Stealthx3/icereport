@@ -1,0 +1,85 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-email-pseudonym",
+  "kind": "prepare",
+  "description": "An email address in the user's description becomes <EMAIL#1>; MIN-008 flags it.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "user.description",
+          "purpose": "what the user saw"
+        }
+      ]
+    },
+    "values": {
+      "user.description": "Mail to dana.lee@example.com failed twice"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 53
+        },
+        "fields": [
+          {
+            "id": "user.description",
+            "class": "S2",
+            "status": "kept",
+            "value": "Mail to <EMAIL#1> failed twice"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "user.description",
+            "path": "",
+            "part": "value",
+            "offset": 8,
+            "length": 9,
+            "type": "EMAIL",
+            "detector": "pattern.email",
+            "mode": "pseudonymize",
+            "confidence": 95
+          }
+        ],
+        "summary": [
+          {
+            "type": "EMAIL",
+            "count": 1
+          }
+        ],
+        "findings": [
+          {
+            "code": "MIN-008",
+            "field": "user.description"
+          }
+        ]
+      }
+    }
+  },
+  "canaries": [
+    "dana.lee@example.com"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

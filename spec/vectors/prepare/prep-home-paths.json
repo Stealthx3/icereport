@@ -1,0 +1,91 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-home-paths",
+  "kind": "prepare",
+  "description": "User segments of Linux and Windows home paths become one USERNAME pseudonym.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.stacktrace",
+          "purpose": "locate the fault"
+        }
+      ]
+    },
+    "values": {
+      "error.stacktrace": "at load (/home/codespace/src/app.rs:42)\nat open (C:\\Users\\codespace\\AppData\\Local\\app.dll)"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 125
+        },
+        "fields": [
+          {
+            "id": "error.stacktrace",
+            "class": "S2",
+            "status": "kept",
+            "value": "at load (/home/<USERNAME#1>/src/app.rs:42)\nat open (C:\\Users\\<USERNAME#1>\\AppData\\Local\\app.dll)"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.stacktrace",
+            "path": "",
+            "part": "value",
+            "offset": 15,
+            "length": 12,
+            "type": "USERNAME",
+            "detector": "path.home",
+            "mode": "pseudonymize",
+            "confidence": 90
+          },
+          {
+            "field": "error.stacktrace",
+            "path": "",
+            "part": "value",
+            "offset": 61,
+            "length": 12,
+            "type": "USERNAME",
+            "detector": "path.home",
+            "mode": "pseudonymize",
+            "confidence": 90
+          }
+        ],
+        "summary": [
+          {
+            "type": "USERNAME",
+            "count": 2
+          }
+        ],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "codespace"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

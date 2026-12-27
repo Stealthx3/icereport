@@ -1,0 +1,112 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-device-ids",
+  "kind": "prepare",
+  "description": "IPv6, MAC and UUID values in a log become pseudonyms; the loopback address stays.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "network",
+      "fields": [
+        {
+          "id": "log.excerpt",
+          "purpose": "the failing exchange"
+        }
+      ]
+    },
+    "values": {
+      "log.excerpt": "peer 2001:db8::4:1 mac 00:00:5e:00:53:af\nsession 3f2c8a10-7d4e-4b1a-9c3e-2a6b8d0f1e55 on 127.0.0.1"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "network",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 70
+        },
+        "fields": [
+          {
+            "id": "log.excerpt",
+            "class": "S2",
+            "status": "kept",
+            "value": "peer <IP#1> mac <MAC#1>\nsession <ID#1> on 127.0.0.1"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "log.excerpt",
+            "path": "",
+            "part": "value",
+            "offset": 5,
+            "length": 6,
+            "type": "IP",
+            "detector": "pattern.ipv6",
+            "mode": "pseudonymize",
+            "confidence": 85
+          },
+          {
+            "field": "log.excerpt",
+            "path": "",
+            "part": "value",
+            "offset": 16,
+            "length": 7,
+            "type": "MAC",
+            "detector": "pattern.mac",
+            "mode": "pseudonymize",
+            "confidence": 90
+          },
+          {
+            "field": "log.excerpt",
+            "path": "",
+            "part": "value",
+            "offset": 32,
+            "length": 6,
+            "type": "ID",
+            "detector": "pattern.uuid",
+            "mode": "pseudonymize",
+            "confidence": 80
+          }
+        ],
+        "summary": [
+          {
+            "type": "ID",
+            "count": 1
+          },
+          {
+            "type": "IP",
+            "count": 1
+          },
+          {
+            "type": "MAC",
+            "count": 1
+          }
+        ],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "2001:db8::4:1",
+    "00:00:5e:00:53:af",
+    "3f2c8a10-7d4e-4b1a-9c3e-2a6b8d0f1e55"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

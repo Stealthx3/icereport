@@ -1,0 +1,39 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-request-error",
+  "kind": "prepare",
+  "description": "Request errors keep their codes, under /request.",
+  "spec": [
+    "draft.md#input-errors",
+    "request.md#validation"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "os.mac_address"
+        }
+      ]
+    },
+    "values": {}
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "REQ_UNKNOWN_FIELD",
+        "path": "/request/fields/0/id"
+      }
+    ]
+  }
+}

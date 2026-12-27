@@ -1,0 +1,77 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-granularity-pending",
+  "kind": "prepare",
+  "description": "An S1 value asked for at a coarser level than the finest is dropped until generalization lands; at the finest level it is validated and kept.",
+  "spec": [
+    "draft.md#output"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "performance",
+      "fields": [
+        {
+          "id": "hw.gpu",
+          "purpose": "GPU path"
+        },
+        {
+          "id": "hw.cpu",
+          "purpose": "CPU path",
+          "params": {
+            "granularity": "model"
+          }
+        }
+      ]
+    },
+    "values": {
+      "hw.gpu": "ExampleGPU-X100",
+      "hw.cpu": "ExampleCPU-9000"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "performance",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 28
+        },
+        "fields": [
+          {
+            "id": "hw.gpu",
+            "class": "S1",
+            "status": "dropped",
+            "reason": "unsupported"
+          },
+          {
+            "id": "hw.cpu",
+            "class": "S1",
+            "status": "kept",
+            "value": "ExampleCPU-9000"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-004",
+            "field": "hw.gpu",
+            "reason": "unsupported"
+          }
+        ]
+      }
+    }
+  }
+}

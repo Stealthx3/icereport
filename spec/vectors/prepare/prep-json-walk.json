@@ -1,0 +1,111 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-json-walk",
+  "kind": "prepare",
+  "description": "A JSON value is walked: a secret-keyed member is redacted whole, strings are scrubbed, a non-integer number becomes its RFC 8785 string.",
+  "spec": [
+    "draft.md#scrubber",
+    "draft.md#output"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.state",
+          "purpose": "what the app held"
+        }
+      ]
+    },
+    "values": {
+      "app.state": {
+        "session": {
+          "token": "a1b2c3d4",
+          "owner": "rowan@example.org"
+        },
+        "items": 3,
+        "ratio": 1.5
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 90
+        },
+        "fields": [
+          {
+            "id": "app.state",
+            "class": "S2",
+            "status": "kept",
+            "value": {
+              "session": {
+                "token": "<SECRET>",
+                "owner": "<EMAIL#1>"
+              },
+              "items": 3,
+              "ratio": "1.5"
+            }
+          }
+        ],
+        "ledger": [
+          {
+            "field": "app.state",
+            "path": "/session/owner",
+            "part": "value",
+            "offset": 0,
+            "length": 9,
+            "type": "EMAIL",
+            "detector": "pattern.email",
+            "mode": "pseudonymize",
+            "confidence": 95
+          },
+          {
+            "field": "app.state",
+            "path": "/session/token",
+            "part": "value",
+            "offset": 0,
+            "length": 8,
+            "type": "SECRET",
+            "detector": "json.secret_key",
+            "mode": "redact",
+            "confidence": 95
+          }
+        ],
+        "summary": [
+          {
+            "type": "EMAIL",
+            "count": 1
+          },
+          {
+            "type": "SECRET",
+            "count": 1
+          }
+        ],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "a1b2c3d4",
+    "rowan@example.org"
+  ],
+  "tags": [
+    "canary"
+  ]
+}
