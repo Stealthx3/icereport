@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The consent toolkit: consent tokens, the consent ledger, rule packs and the `submit()` gate
-//! (spec/consent.md, spec/rule-packs.md). No network, UI, filesystem or async runtime: the host
+//! The consent toolkit: consent tokens, the consent ledger, rule packs, notices and the `submit()`
+//! gate (spec/consent.md, spec/rule-packs.md, spec/notice.md). No network, UI, filesystem or async runtime: the host
 //! passes the time, the random nonce and receipt id, and stores the ledger.
 
 #![forbid(unsafe_code)]
 
 pub mod gate;
 pub mod ledger;
+pub mod notice;
 pub mod pack;
 pub mod token;
 mod util;
 
 pub use gate::{Connector, ConnectorCaps, Consented, Context, Decision, decide, submit};
 pub use ledger::{Ledger, LedgerError};
+pub use notice::{Notice, NoticeError, NoticeInfo, Strings};
 pub use pack::{PackSet, Resolved, Signal};
 pub use token::{Claims, Keys, Scope, TokenKey, mint};
 pub use util::{format_time, parse_time};

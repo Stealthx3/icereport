@@ -1,0 +1,125 @@
+{
+  "digest": "sha256:85e79807041e7e96e7c0078a03ab2890229494e8f5d4dbe4bf996f4b9538575d",
+  "notice": {
+    "schema": "icereport.notice/1",
+    "locale": "en",
+    "summary": "Example App will send a user-interface report to the Example App issue tracker. Check what it contains before you send it.",
+    "profile": {
+      "packs": [
+        "children-mode@0.1.0",
+        "strategy-a@0.1.0"
+      ],
+      "region": "DE"
+    },
+    "sections": [
+      {
+        "element": "fields",
+        "title": "What will be sent",
+        "text": [
+          "App version (about the app): match the build",
+          "Component (about the app): which screen the problem is on",
+          "OS family (about your device): platform-specific bug",
+          "Desktop session (about your device): input handling differs between desktops and Game Mode",
+          "InputCaps report (text that may mention you): which controllers are connected and how they are mapped",
+          "User's description (text that may mention you): what the user saw",
+          "Steps to reproduce (text that may mention you): how to reproduce it"
+        ],
+        "prominent": false
+      },
+      {
+        "element": "purposes",
+        "title": "Why it is needed",
+        "text": [
+          "match the build",
+          "which screen the problem is on",
+          "platform-specific bug",
+          "input handling differs between desktops and Game Mode",
+          "which controllers are connected and how they are mapped",
+          "what the user saw",
+          "how to reproduce it"
+        ],
+        "prominent": false
+      },
+      {
+        "element": "destination",
+        "title": "Where it goes",
+        "text": [
+          "the Example App issue tracker"
+        ],
+        "prominent": false
+      },
+      {
+        "element": "public_visibility",
+        "title": "Who can read it",
+        "text": [
+          "Only the people who maintain the Example App issue tracker can read this report."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "recipients",
+        "title": "Who receives it",
+        "text": [
+          "The people who maintain the Example App issue tracker."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "retention",
+        "title": "How long it is kept",
+        "text": [
+          "It is kept for up to 365 days."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "controller_contact",
+        "title": "Who is responsible",
+        "text": [
+          "Example Org. Contact: privacy@example.com."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "lawful_basis",
+        "title": "Why it may be used",
+        "text": [
+          "Only with your consent."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "rights",
+        "title": "Your rights",
+        "text": [
+          "You can ask Example Org to show you, correct or delete this report."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "withdrawal",
+        "title": "Changing your mind",
+        "text": [
+          "You can withdraw your consent at any time, as easily as you gave it. Reports already sent are not affected, but you can ask for them to be deleted."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "cross_border",
+        "title": "Where it is stored",
+        "text": [
+          "It stays in your country."
+        ],
+        "prominent": false
+      },
+      {
+        "element": "no_sale_or_share",
+        "title": "Selling and sharing",
+        "text": [
+          "This report is never sold or shared for advertising."
+        ],
+        "prominent": false
+      }
+    ]
+  }
+}

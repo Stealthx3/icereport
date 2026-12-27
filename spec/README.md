@@ -10,6 +10,7 @@ The spec is icereport's real contract. The Rust core is its reference implementa
 | [rule-packs.md](rule-packs.md), [schema/rulepack-1.schema.json](schema/rulepack-1.schema.json), [`../rule-packs/`](../rule-packs/) | Jurisdiction and strategy rule packs | `icereport.rulepack/1` |
 | [draft.md](draft.md), [schema/draft-1.schema.json](schema/draft-1.schema.json) | What `prepare()` returns: the scrubbed payload, redaction ledger and findings | `icereport.draft/1` |
 | [consent.md](consent.md), [schema/token-1.schema.json](schema/token-1.schema.json), [schema/ledger-1.schema.json](schema/ledger-1.schema.json), [schema/consent-1.schema.json](schema/consent-1.schema.json) | Consent tokens, the consent ledger, the `submit()` gate and its decision | `icereport.token/1`, `icereport.ledger/1`, `icereport.consent/1` |
+| [notice.md](notice.md), [strings/en.json](strings/en.json) | The plain-language notice and its localizable string tables | `icereport.notice/1`, `icereport.strings/1` |
 | [vectors.md](vectors.md), [schema/vector-1.schema.json](schema/vector-1.schema.json), [vectors/](vectors/) | Conformance vectors: layout, canonical encoding, comparison | `icereport.vector/1` (frozen at the Phase 0 gate) |
 
 The threat model is in [`../docs/threat-model.md`](../docs/threat-model.md).
