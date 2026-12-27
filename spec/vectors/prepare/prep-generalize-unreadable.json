@@ -1,0 +1,95 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-generalize-unreadable",
+  "kind": "prepare",
+  "description": "A value the generalization rule can't read is dropped, never sent at a finer level: a zone name at the offset level, a non-UTC timestamp, a resolution that isn't WIDTHxHEIGHT.",
+  "spec": [
+    "catalog.md#generalization"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "ui",
+      "fields": [
+        {
+          "id": "locale.timezone",
+          "purpose": "local-time bugs"
+        },
+        {
+          "id": "time.occurred",
+          "purpose": "match server logs"
+        },
+        {
+          "id": "display.resolution",
+          "purpose": "layout"
+        }
+      ]
+    },
+    "values": {
+      "locale.timezone": "Etc/Example",
+      "time.occurred": "2026-12-26T09:41:07+01:00",
+      "display.resolution": "widescreen"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "ui",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 2
+        },
+        "fields": [
+          {
+            "id": "locale.timezone",
+            "class": "S1",
+            "status": "dropped",
+            "reason": "type"
+          },
+          {
+            "id": "time.occurred",
+            "class": "S1",
+            "status": "dropped",
+            "reason": "type"
+          },
+          {
+            "id": "display.resolution",
+            "class": "S1",
+            "status": "dropped",
+            "reason": "type"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-004",
+            "field": "display.resolution",
+            "reason": "type"
+          },
+          {
+            "code": "MIN-004",
+            "field": "locale.timezone",
+            "reason": "type"
+          },
+          {
+            "code": "MIN-004",
+            "field": "time.occurred",
+            "reason": "type"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -56,9 +56,26 @@ Token patterns are deliberately narrow, so an S0 or S1 field can't smuggle free 
 
 ## Granularity
 
-S1 fields (and a few S0 ones) carry a ladder from coarse to fine. The request picks a level (`params.granularity`); the profile says the coarsest level usually enough. Asking for a finer level than the profile's raises MIN-002; `auto-trim` moves the value down to the profile's level. Generalization rules per level (the RAM bands, resolution classes, uptime buckets) are given in each level's `description` and implemented in Phase 1; `prepare` vectors pin them.
+S1 fields (and a few S0 ones) carry a ladder from coarse to fine. The request picks a level (`params.granularity`); the profile says the coarsest level usually enough. Asking for a finer level than the profile's raises MIN-002; `auto-trim` moves the value down to the profile's level. The rules for moving a value down are below.
 
 **Fingerprint bits** are rough, deliberately conservative estimates of how much each S1 value narrows down a device, in whole bits. They are summed across the requested S1 fields at their requested levels and compared with the profile's `fingerprint_max_bits` (MIN-005). The sum over-counts, because the fields are correlated (a GPU model says a lot about the driver); that errs toward warning. Each profile's own baseline clears its threshold, which `tools/check_spec.py` checks.
+
+### Generalization {#generalization}
+
+The host supplies a laddered value at its **finest** level; `prepare()` moves it down to the requested level and records the level in the draft (`level`). Coarser levels are strings, whatever the field's type. A value the rule can't read is dropped (`type`), never sent finer than requested. Detectors run on the value as supplied, before generalizing. Rules are idempotent where the coarser form is itself a valid input.
+
+| Field | Level | Rule |
+| --- | --- | --- |
+| `app.uptime` (seconds) | `bucket` | `<1m`, `1m-10m`, `10m-1h`, `1h-1d`, `>=1d` (each bound exclusive above) |
+| `os.version` | `major`, `minor` | The first one or two dot-separated alphanumeric runs: `6.12.4-arch1` → `6`, `6.12` |
+| `device.model`, `hw.cpu`, `hw.gpu` | `vendor`, `family` | The host writes models as words joined by `-` or `_`, vendor first (`ExampleCo-Vista-X100`). `vendor` is the first word; `family` runs up to the first word containing a digit, and is at least the vendor (`ExampleCo-Vista`) |
+| `hw.gpu_driver` | `name`, `major` | The name is what comes before the first `-`, `_` or `/` followed by a digit; `major` adds the version's first number: `exdrv-550.54.14` → `exdrv`, `exdrv-550`. No version: the whole value |
+| `hw.cpu_cores` | `band` | `1-2`, `3-4`, `5-8`, `9-16`, `>=17` (0 is `type`) |
+| `hw.ram` (MiB) | `band` | `<4GiB`, `4-8GiB`, `8-16GiB`, `16-32GiB`, `32-64GiB`, `>=64GiB` |
+| `display.refresh` (Hz) | `band` | `<60`, `60`, `61-120`, `>120` |
+| `display.resolution` | `class` | `WIDTHxHEIGHT` classed by the shorter side: under 720 `sd`, under 1080 `hd`, under 1440 `fhd`, under 2160 `qhd`, under 4320 `uhd`, else `other` |
+| `locale.timezone` | `offset` | The value must already be `UTC±HH:MM`: icereport carries no time-zone database, so the host converts a zone to its current offset |
+| `time.occurred` | `day`, `hour`, `minute` | A UTC timestamp `YYYY-MM-DDTHH:MM[:SS[.fff]]Z` cut to `YYYY-MM-DD`, `YYYY-MM-DDTHHZ` or `YYYY-MM-DDTHH:MMZ`. Other offsets are `type`: the host converts to UTC |
 
 ## Custom fields
 

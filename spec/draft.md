@@ -52,8 +52,9 @@ A value of the wrong type is **not** an input error: that field is dropped with 
 }
 ```
 
-- **`fields`**: one entry per requested field, in request order. `status` is `kept` (with `value`), `dropped` (with `reason`) or `absent` (no value given).
-- **`reason`** for a dropped field: `type` (doesn't match its type, or a number with no exact form), `detector` (a validated S0/S1 value hit a detector, catalog.md), `size` (over the field's `max_bytes` after the line cap and after scrubbing), `depth` (JSON nested deeper than 32), `format` (an attachment format the field doesn't accept), `unsupported` (this build can't scrub the field with confidence yet: binaries, and S1 values asked for at a coarser level than the finest, until generalization lands in Phase 1).
+- **`fields`**: one entry per requested field, in request order. `status` is `kept` (with `value`, and `level` for a laddered field), `dropped` (with `reason`) or `absent` (no value given).
+- **`reason`** for a dropped field: `type` (doesn't match its type, or a number with no exact form), `detector` (a validated S0/S1 value hit a detector, catalog.md), `size` (over the field's `max_bytes` after the line cap and after scrubbing), `depth` (JSON nested deeper than 32), `format` (an attachment format the field doesn't accept), `unsupported` (this build can't scrub the field with confidence yet: binaries, until metadata stripping lands).
+- **`level`**: on a kept field with a granularity ladder, the level its value is at; values at a coarser level than the finest were generalized ([catalog.md](catalog.md#generalization)).
 - **`ledger`**: every replacement, never the original. `path` is a JSON Pointer to the string inside the field's scrubbed value (`""` for a string value), `part` is `value` or `key` (a JSON object key), `offset` and `length` are the placeholder's position in that scrubbed string in **UTF-8 bytes**. Ordered by field (request order), then path (bytewise), then `key` before `value`, then offset.
 - **`summary`**: replacements counted by type, sorted by type.
 - **`findings`**: sorted by code, then field. Phase 1 adds the remaining codes ([profiles.md](profiles.md)); this version raises:

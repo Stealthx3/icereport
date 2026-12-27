@@ -6,6 +6,7 @@
 
 use crate::catalog::{Catalog, Class, ScrubMode, ValueType};
 use crate::detect::{self, KnownKind, KnownMatcher, PiiType};
+use crate::generalize::generalize;
 use crate::json::{self, Value};
 use crate::normalize::normalize;
 use crate::request::{Request, RequestError, is_custom_id};
@@ -159,6 +160,8 @@ pub struct DraftField {
     pub class: Class,
     /// What happened to it.
     pub status: FieldStatus,
+    /// For a kept field with a granularity ladder: the level its value is at.
+    pub level: Option<String>,
 }
 
 /// Which part of a JSON member a replacement is in.
@@ -343,8 +346,12 @@ struct Spec<'c> {
     scrub: ScrubMode,
     enum_values: &'c [String],
     formats: &'c [String],
-    /// The requested level isn't the finest of the field's ladder (generalization pending).
-    coarser_than_finest: bool,
+    /// The field id, for its generalization rule.
+    id: &'c str,
+    /// The level a laddered field's value ends at.
+    level: Option<&'c str>,
+    /// Set when that level is coarser than the finest: the value is generalized to it.
+    generalize_to: Option<&'c str>,
 }
 
 /// Prepares a validated request with the host's values (spec/draft.md).
@@ -408,10 +415,15 @@ pub fn prepare(
                 st
             }
         };
+        let level = match status {
+            FieldStatus::Kept(_) => spec.level.map(str::to_owned),
+            _ => None,
+        };
         fields.push(DraftField {
             id: f.id.clone(),
             class: spec.class,
             status,
+            level,
         });
     }
 
@@ -450,8 +462,8 @@ fn shallow(v: &Value) -> Value {
 fn field_spec<'c>(
     request: &'c Request,
     catalog: &'c Catalog,
-    id: &str,
-    level: Option<&str>,
+    id: &'c str,
+    level: Option<&'c str>,
 ) -> Spec<'c> {
     if is_custom_id(id)
         && let Some(def) = request.custom_field(id)
@@ -470,7 +482,9 @@ fn field_spec<'c>(
             scrub,
             enum_values: &def.values,
             formats: &[],
-            coarser_than_finest: false,
+            id,
+            level: None,
+            generalize_to: None,
         };
     }
     match catalog.get(id) {
@@ -480,9 +494,11 @@ fn field_spec<'c>(
             scrub: e.scrub,
             enum_values: &e.values,
             formats: &e.formats,
-            coarser_than_finest: match (&e.granularity, level) {
-                (Some(g), Some(l)) => g.position(l) != Some(g.levels.len() - 1),
-                _ => false,
+            id,
+            level: e.granularity.as_ref().and(level),
+            generalize_to: match (&e.granularity, level) {
+                (Some(g), Some(l)) if g.position(l) != Some(g.levels.len() - 1) => Some(l),
+                _ => None,
             },
         },
         // Validation guarantees every field is known; refuse to collect if not.
@@ -492,7 +508,9 @@ fn field_spec<'c>(
             scrub: ScrubMode::Binary,
             enum_values: &[],
             formats: &[],
-            coarser_than_finest: false,
+            id,
+            level: None,
+            generalize_to: None,
         },
     }
 }
@@ -538,7 +556,15 @@ fn process(
     if let FieldStatus::Kept(Value::Null) = status
         && spec.scrub == ScrubMode::Validate
     {
-        return FieldStatus::Kept(v);
+        let Some(level) = spec.generalize_to else {
+            return FieldStatus::Kept(v);
+        };
+        let out = match generalize(spec.id, level, &v) {
+            Ok(g) => FieldStatus::Kept(g),
+            Err(r) => FieldStatus::Dropped(r),
+        };
+        wipe(&mut v);
+        return out;
     }
     wipe(&mut v);
     status
@@ -546,9 +572,6 @@ fn process(
 
 /// Validated types: returns `Kept(Null)` as a marker that the original value is kept as is.
 fn validate(v: &Value, spec: &Spec<'_>, max_bytes: usize, scrubber: &Scrubber<'_>) -> FieldStatus {
-    if spec.coarser_than_finest {
-        return FieldStatus::Dropped(DropReason::Unsupported);
-    }
     let mut strings: Vec<String> = Vec::new();
     let ok = match (spec.value_type, v) {
         (ValueType::Enum, Value::String(s)) => {
@@ -891,6 +914,9 @@ impl Draft {
                     FieldStatus::Kept(v) => {
                         m.push(("status", s("kept")));
                         m.push(("value", shallow(v)));
+                        if let Some(l) = &f.level {
+                            m.push(("level", s(l)));
+                        }
                     }
                     FieldStatus::Dropped(r) => {
                         m.push(("status", s("dropped")));
