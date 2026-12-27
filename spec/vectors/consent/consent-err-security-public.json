@@ -1,0 +1,137 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "consent-err-security-public",
+  "kind": "consent",
+  "description": "Security reports go to private destinations only, whatever the token says.",
+  "spec": [
+    "consent.md#gate"
+  ],
+  "requires": {
+    "catalog": "1.0.0",
+    "rule_packs": [
+      "strategy-a@0.1.0"
+    ]
+  },
+  "fixed": {
+    "now": "2026-12-27T10:05:00.000Z",
+    "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "security",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 32768,
+        "payload_bytes": 85
+      },
+      "fields": [
+        {
+          "id": "time.occurred",
+          "class": "S1",
+          "status": "kept",
+          "value": "2026-12-26T09Z",
+          "level": "hour"
+        },
+        {
+          "id": "locale.timezone",
+          "class": "S1",
+          "status": "kept",
+          "value": "UTC-08:00",
+          "level": "offset"
+        },
+        {
+          "id": "app.uptime",
+          "class": "S0",
+          "status": "kept",
+          "value": "1h-1d",
+          "level": "bucket"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [
+        {
+          "code": "MIN-001",
+          "field": "app.uptime",
+          "blocking": false
+        },
+        {
+          "code": "MIN-001",
+          "field": "locale.timezone",
+          "blocking": false
+        }
+      ],
+      "trimmed": []
+    },
+    "token": {
+      "schema": "icereport.token/1",
+      "kid": "suite-1",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "issued_at": "2026-12-27T10:00:00.000Z",
+      "expires_at": "2026-12-27T10:10:00.000Z",
+      "scope": "report",
+      "draft": "sha256:b957c8b97114b9ac3e1ec9c25f75dcee03ba2beeeacc115c5d7cb2b920a8ee87",
+      "category": "security",
+      "classes": [
+        "S0",
+        "S1"
+      ],
+      "basis": "consent",
+      "capture": {
+        "method": "user_action",
+        "preview": true
+      },
+      "notice": "sha256:cbcfd3e21044944e8540cf624b657887e0a637c75acfd197740cbd7c4d3cdd61",
+      "profile": {
+        "packs": [
+          "strategy-a@0.1.0"
+        ],
+        "region": "DE"
+      },
+      "separate": [
+        "public_destination"
+      ],
+      "subject": {
+        "child": false,
+        "parental_consent": false
+      },
+      "sig": "hmac-sha256:LGBL1C_88ybDqaRPCNEt2b450YuKQxvrkUorTTO4kdA"
+    },
+    "ledger": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T10:00:00.000Z",
+        "event": "grant",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "scope": "report",
+        "category": "security",
+        "classes": [
+          "S0",
+          "S1"
+        ],
+        "expires_at": "2026-12-27T10:10:00.000Z",
+        "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "sha256:210d473caff66f00427b5c2c9db8bd5fd11099fef408c2e1b28d0d89b5d65e9a"
+      }
+    ],
+    "rule_packs": [
+      "strategy-a@0.1.0"
+    ],
+    "region": "DE",
+    "connector_caps": {
+      "private": false,
+      "self_hosted": false,
+      "country": "DE"
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "CONSENT_CONNECTOR",
+        "path": "/connector_caps"
+      }
+    ]
+  }
+}

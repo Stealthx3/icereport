@@ -54,8 +54,8 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 
 ### Phase 2 — Consent toolkit
 
-- [ ] **2.1** `ConsentToken` (signed, nonce, expiry, class scope) and the `submit()` gate
-- [ ] **2.2** Consent ledger (append-only, exportable)
+- [x] **2.1** `ConsentToken` (signed, nonce, expiry, class scope) and the `submit()` gate
+- [x] **2.2** Consent ledger (append-only, exportable)
 - [ ] **2.3** Notice generator with localizable strings
 - [ ] **2.4** Rule packs: Strategy A, GDPR, US states, COPPA, DPDP, PIPL; children and health modes
 - [ ] **2.5** Signal readers (GPC, OS diagnostics toggles, managed policy)

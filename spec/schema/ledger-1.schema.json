@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/ledger-1.schema.json",
+  "title": "icereport.ledger/1",
+  "description": "The consent ledger: an append-only, hash-chained log of grants, uses and withdrawals, stored by the host. See spec/consent.md#ledger.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "entries"],
+  "properties": {
+    "schema": { "const": "icereport.ledger/1" },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "nonce": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "entry": {
+      "type": "object",
+      "required": ["seq", "at", "event", "nonce", "prev", "hash"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "at": { "$ref": "#/$defs/time" },
+        "event": { "enum": ["grant", "use", "withdraw"] },
+        "prev": { "$ref": "#/$defs/digest" },
+        "hash": { "$ref": "#/$defs/digest" }
+      },
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["scope", "category", "classes", "expires_at"],
+          "properties": {
+            "seq": true, "at": true, "prev": true, "hash": true,
+            "event": { "const": "grant" },
+            "nonce": { "$ref": "#/$defs/nonce" },
+            "scope": { "enum": ["report", "standing"] },
+            "category": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+            "classes": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "enum": ["S0", "S1", "S2", "S3"] } },
+            "expires_at": { "$ref": "#/$defs/time" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["receipt_id"],
+          "properties": {
+            "seq": true, "at": true, "prev": true, "hash": true,
+            "event": { "const": "use" },
+            "nonce": { "$ref": "#/$defs/nonce" },
+            "receipt_id": { "type": "string", "pattern": "^[0-9a-z]{26}$" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "seq": true, "at": true, "prev": true, "hash": true,
+            "event": { "const": "withdraw" },
+            "nonce": { "type": "string", "pattern": "^([0-9a-f]{32}|\\*)$" }
+          }
+        }
+      ]
+    }
+  }
+}

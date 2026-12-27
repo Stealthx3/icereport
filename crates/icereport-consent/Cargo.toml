@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "icereport-consent"
-description = "The consent toolkit: consent tokens, the consent ledger, rule packs, notices and disclosure generators. No network, UI, filesystem or async runtime."
+description = "The consent toolkit: consent tokens, the consent ledger, rule packs, notices and the submit() gate. No network, UI, filesystem or async runtime."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,8 +11,17 @@ publish.workspace = true
 
 [dependencies]
 icereport-spec = { workspace = true }
+icereport-core = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+zeroize = { workspace = true }
+
+[features]
+# The conformance-vector runner (`conformance::decide_input`): for test harnesses, never for hosts.
+conformance = []
 
 [dev-dependencies]
+icereport-consent = { path = ".", features = ["conformance"] }
 
 [lints]
 workspace = true

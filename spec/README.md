@@ -8,6 +8,8 @@ The spec is icereport's real contract. The Rust core is its reference implementa
 | [catalog.md](catalog.md), [catalog/fields.json](catalog/fields.json), [schema/catalog-1.schema.json](schema/catalog-1.schema.json) | Standard field ids, sensitivity classes, value types, granularity ladders | `icereport.catalog/1` |
 | [profiles.md](profiles.md), [catalog/profiles.json](catalog/profiles.json), [schema/profiles-1.schema.json](schema/profiles-1.schema.json) | Category baselines that minimization findings measure against | `icereport.profiles/1` |
 | [rule-packs.md](rule-packs.md), [schema/rulepack-1.schema.json](schema/rulepack-1.schema.json), [`../rule-packs/`](../rule-packs/) | Jurisdiction and strategy rule packs | `icereport.rulepack/1` |
+| [draft.md](draft.md), [schema/draft-1.schema.json](schema/draft-1.schema.json) | What `prepare()` returns: the scrubbed payload, redaction ledger and findings | `icereport.draft/1` |
+| [consent.md](consent.md), [schema/token-1.schema.json](schema/token-1.schema.json), [schema/ledger-1.schema.json](schema/ledger-1.schema.json), [schema/consent-1.schema.json](schema/consent-1.schema.json) | Consent tokens, the consent ledger, the `submit()` gate and its decision | `icereport.token/1`, `icereport.ledger/1`, `icereport.consent/1` |
 | [vectors.md](vectors.md), [schema/vector-1.schema.json](schema/vector-1.schema.json), [vectors/](vectors/) | Conformance vectors: layout, canonical encoding, comparison | `icereport.vector/1` (frozen at the Phase 0 gate) |
 
 The threat model is in [`../docs/threat-model.md`](../docs/threat-model.md).
