@@ -392,7 +392,8 @@ impl PackSet {
     ///
     /// # Errors
     /// A malformed region (`reason` = `region`), a missing, ambiguous or cyclic `extends` base, a
-    /// pack that lacks a required member after `extends`, or no pack covering the region.
+    /// pack that lacks a required member after `extends`, or no pack other than a restricted mode
+    /// covering the region.
     pub fn resolve(&self, region: &str) -> Result<Resolved, PackError> {
         if !valid_region(region) {
             return Err(PackError {
@@ -407,6 +408,8 @@ impl PackSet {
         let has_specific = self.packs.iter().any(|p| !p.mode && specific(p));
         let mut names = Vec::new();
         let mut rules: Option<Rules> = None;
+        // A mode only overlays; on its own its neutral values would be the whole rule set.
+        let mut base_applies = false;
         for p in &self.packs {
             let applies = unknown || specific(p) || (wildcard(p) && (p.mode || !has_specific));
             if !applies {
@@ -416,13 +419,14 @@ impl PackSet {
             if unknown {
                 r.cross_border.in_country_connector_required = false;
             }
+            base_applies |= !p.mode;
             names.push(p.name());
             rules = Some(match rules {
                 Some(acc) => acc.stricter(&r),
                 None => r,
             });
         }
-        let rules = rules.ok_or_else(|| PackError {
+        let rules = rules.filter(|_| base_applies).ok_or_else(|| PackError {
             pack: String::new(),
             reason: "no pack covers the region".into(),
         })?;
@@ -891,6 +895,20 @@ mod tests {
         let ca = set.resolve("US-CA").unwrap().rules;
         assert_eq!(ca.class(Class::S0).consent, ConsentLevel::NoticeOnly);
         assert!(!ca.class(Class::S3).allowed, "children mode turns S3 off");
+    }
+
+    #[test]
+    fn a_mode_alone_never_resolves() {
+        // COPPA matches US-NY by name, but no non-mode pack covers New York.
+        let set = PackSet::select(&["us-states@0.1.0", "coppa@0.1.0"]).unwrap();
+        assert_eq!(set.resolve("US-NY").unwrap_err().reason, "no pack covers the region");
+        assert!(set.resolve("US-CA").is_ok());
+        // A * mode with no non-mode pack for Japan.
+        let set = PackSet::select(&["gdpr@0.1.0", "health-mode@0.1.0"]).unwrap();
+        assert_eq!(set.resolve("JP").unwrap_err().reason, "no pack covers the region");
+        // A set of modes only fails even for an unknown region.
+        let set = PackSet::select(&["coppa@0.1.0", "children-mode@0.1.0"]).unwrap();
+        assert!(set.resolve("unknown").is_err());
     }
 
     #[test]
