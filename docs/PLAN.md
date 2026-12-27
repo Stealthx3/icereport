@@ -43,7 +43,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 
 ### Phase 1 — Core and scrubber
 
-- [ ] **1.1** `prepare()` and `Draft`; request validation against the catalog
+- [ ] **1.1** `prepare()` and `Draft`; request validation against the catalog (validation done 26 Dec: all 28 `validate` vectors pass; `prepare()` and `Draft` follow with the scrubber)
 - [ ] **1.2** Pull-only collectors and host-supplied values
 - [ ] **1.3** Scrubber stages: normalize, parse, known values, paths, patterns, secrets; the allowlist pass
 - [ ] **1.4** Replacement modes and the redaction ledger
