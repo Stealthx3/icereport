@@ -150,7 +150,14 @@ pub fn submit<C: Connector>(
     connector: &C,
 ) -> Result<(C::Output, Decision), Vec<GateError>> {
     let view = View::from_json(&draft.to_json());
-    let decision = run(view, token, Ok(&*ledger), ctx, &connector.caps(), Vec::new())?;
+    let decision = run(
+        view,
+        token,
+        Ok(&*ledger),
+        ctx,
+        &connector.caps(),
+        Vec::new(),
+    )?;
     ledger
         .record(&decision.ledger_entry)
         .map_err(|_| vec![GateError::new("LEDGER_SHAPE", "/ledger")])?;
