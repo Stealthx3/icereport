@@ -1,0 +1,111 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-known-name-variants",
+  "kind": "prepare",
+  "description": "A known display name is matched in its separator and case variants, all as one pseudonym.",
+  "spec": [
+    "draft.md#scrubber",
+    "draft.md#input"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        }
+      ]
+    },
+    "values": {
+      "error.message": "Sync failed for Avery Quinn (avery.quinn, AveryQuinn); retrying"
+    },
+    "known_values": [
+      {
+        "kind": "display_name",
+        "value": "Avery Quinn"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 75
+        },
+        "fields": [
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "kept",
+            "value": "Sync failed for <NAME#1> (<NAME#1>, <NAME#1>); retrying"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 16,
+            "length": 8,
+            "type": "NAME",
+            "detector": "known.display_name",
+            "mode": "pseudonymize",
+            "confidence": 100
+          },
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 26,
+            "length": 8,
+            "type": "NAME",
+            "detector": "known.display_name",
+            "mode": "pseudonymize",
+            "confidence": 100
+          },
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 36,
+            "length": 8,
+            "type": "NAME",
+            "detector": "known.display_name",
+            "mode": "pseudonymize",
+            "confidence": 100
+          }
+        ],
+        "summary": [
+          {
+            "type": "NAME",
+            "count": 3
+          }
+        ],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "Avery Quinn",
+    "avery.quinn",
+    "AveryQuinn"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

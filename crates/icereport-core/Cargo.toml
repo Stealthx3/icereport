@@ -11,6 +11,8 @@ publish.workspace = true
 
 [dependencies]
 icereport-spec = { workspace = true }
+unicode-normalization = { workspace = true }
+zeroize = { workspace = true }
 
 [dev-dependencies]
 

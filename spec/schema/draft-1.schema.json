@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/draft-1.schema.json",
+  "title": "icereport.draft/1",
+  "description": "What prepare() returns: the scrubbed payload, the redaction ledger and the findings (spec/draft.md). Holds no raw values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "category", "policy", "budget", "fields", "ledger", "summary", "findings"],
+  "properties": {
+    "schema": { "const": "icereport.draft/1" },
+    "category": {
+      "enum": ["crash", "ui", "performance", "data-integrity", "network", "install", "security", "custom"]
+    },
+    "policy": { "enum": ["warn", "strict", "auto-trim"] },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_bytes", "payload_bytes"],
+      "properties": {
+        "max_bytes": { "type": "integer", "minimum": 1024, "maximum": 1048576 },
+        "payload_bytes": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/field" }
+    },
+    "ledger": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "count"],
+        "properties": {
+          "type": { "$ref": "#/$defs/type" },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+  },
+  "$defs": {
+    "fieldId": { "type": "string", "maxLength": 96, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/fieldId" },
+        "class": { "enum": ["S0", "S1", "S2", "S3"] },
+        "status": { "enum": ["kept", "dropped", "absent"] },
+        "value": {},
+        "reason": { "$ref": "#/$defs/dropReason" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "kept" } } }, "then": { "required": ["value"], "not": { "required": ["reason"] } } },
+        { "if": { "properties": { "status": { "const": "dropped" } } }, "then": { "required": ["reason"], "not": { "required": ["value"] } } },
+        { "if": { "properties": { "status": { "const": "absent" } } }, "then": { "not": { "anyOf": [{ "required": ["value"] }, { "required": ["reason"] }] } } }
+      ]
+    },
+    "dropReason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported"] },
+    "type": {
+      "enum": ["USERNAME", "EMAIL", "NAME", "DEVICE", "HOSTNAME", "ACCOUNT", "IDENTIFIER", "IP", "MAC", "ID", "PHONE", "CARD", "IBAN", "NATIONAL_ID", "LOCATION", "SECRET", "CREDENTIALS", "URL_QUERY"]
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "path", "part", "offset", "length", "type", "detector", "mode", "confidence"],
+      "properties": {
+        "field": { "$ref": "#/$defs/fieldId" },
+        "path": { "type": "string", "pattern": "^(/[^/]*)*$" },
+        "part": { "enum": ["value", "key"] },
+        "offset": { "type": "integer", "minimum": 0 },
+        "length": { "type": "integer", "minimum": 1 },
+        "type": { "$ref": "#/$defs/type" },
+        "detector": { "type": "string", "pattern": "^[a-z]+\\.[a-z0-9_]+$" },
+        "mode": { "enum": ["pseudonymize", "redact", "generalize"] },
+        "confidence": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "field"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^MIN-00[1-8]$" },
+        "field": { "$ref": "#/$defs/fieldId" },
+        "reason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported", "low-confidence"] }
+      }
+    }
+  }
+}

@@ -15,6 +15,8 @@ pub const CATALOG_SCHEMA_ID: &str = "icereport.catalog/1";
 pub const PROFILES_SCHEMA_ID: &str = "icereport.profiles/1";
 /// Rule-pack document id.
 pub const RULEPACK_SCHEMA_ID: &str = "icereport.rulepack/1";
+/// Draft document id (what `prepare()` returns).
+pub const DRAFT_SCHEMA_ID: &str = "icereport.draft/1";
 /// Conformance-vector document id (frozen at the Phase 0 gate).
 pub const VECTOR_SCHEMA_ID: &str = "icereport.vector/1";
 
@@ -33,6 +35,8 @@ pub const CATALOG_SCHEMA: &str = include_str!("../../../spec/schema/catalog-1.sc
 pub const PROFILES_SCHEMA: &str = include_str!("../../../spec/schema/profiles-1.schema.json");
 /// JSON Schema of `icereport.rulepack/1`.
 pub const RULEPACK_SCHEMA: &str = include_str!("../../../spec/schema/rulepack-1.schema.json");
+/// JSON Schema of `icereport.draft/1`.
+pub const DRAFT_SCHEMA: &str = include_str!("../../../spec/schema/draft-1.schema.json");
 /// JSON Schema of `icereport.vector/1`.
 pub const VECTOR_SCHEMA: &str = include_str!("../../../spec/schema/vector-1.schema.json");
 

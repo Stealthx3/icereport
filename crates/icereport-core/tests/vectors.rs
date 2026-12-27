@@ -134,3 +134,106 @@ fn example_requests_validate() {
     }
     assert!(n >= 5);
 }
+
+fn hex32(s: &str) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex");
+    }
+    out
+}
+
+/// Canary search, spec/vectors.md step 6: case-insensitive after Unicode NFKC.
+fn fold(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    s.nfkc().collect::<String>().to_lowercase()
+}
+
+#[test]
+fn prepare_vectors() {
+    let catalog = Catalog::standard().expect("catalog");
+    let files = vectors("prepare");
+    assert!(files.len() >= 16, "prepare vectors missing");
+    let mut failures = Vec::new();
+    for path in &files {
+        let text = std::fs::read_to_string(path).expect("read vector");
+        let v = json::parse(&text).expect("vector is strict JSON");
+        assert_eq!(v.get("kind").and_then(Value::as_str), Some("prepare"));
+        let id = v.get("id").and_then(Value::as_str).expect("id").to_owned();
+        let key_hex = v
+            .get("fixed")
+            .and_then(|f| f.get("report_key"))
+            .and_then(Value::as_str)
+            .expect("fixed.report_key");
+        let key = icereport_core::ReportKey::new(hex32(key_hex));
+        let Value::Object(members) = v else {
+            unreachable!()
+        };
+        let mut input = None;
+        let mut expect = None;
+        let mut canaries = Vec::new();
+        for (k, val) in members {
+            match k.as_str() {
+                "input" => input = Some(val),
+                "expect" => expect = Some(val),
+                "canaries" => {
+                    canaries = val
+                        .as_array()
+                        .expect("canaries")
+                        .iter()
+                        .map(|c| c.as_str().expect("canary").to_owned())
+                        .collect();
+                }
+                _ => {}
+            }
+        }
+        let (result, details) =
+            match icereport_core::prepare_input(input.expect("input"), &key, &catalog) {
+                Ok(draft) => (
+                    obj(vec![
+                        ("outcome", Value::string("ok")),
+                        ("output", obj(vec![("draft", draft.to_json())])),
+                    ]),
+                    Vec::new(),
+                ),
+                Err(errors) => (
+                    obj(vec![
+                        ("outcome", Value::string("error")),
+                        (
+                            "errors",
+                            Value::Array(
+                                errors
+                                    .iter()
+                                    .map(|e| {
+                                        obj(vec![
+                                            ("code", Value::string(e.code)),
+                                            ("path", Value::string(&e.path)),
+                                        ])
+                                    })
+                                    .collect(),
+                            ),
+                        ),
+                    ]),
+                    errors.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                ),
+            };
+        let got = json::to_canonical(&result).expect("integer-only output");
+        let want = json::to_canonical(&expect.expect("expect")).expect("integer-only expect");
+        if got != want {
+            failures.push(format!("{id}\n  got:  {got}\n  want: {want}"));
+        }
+        let haystack = fold(&format!("{got}\n{}", details.join("\n")));
+        for c in &canaries {
+            if haystack.contains(&fold(c)) {
+                failures.push(format!("{id}: canary leaked into an output"));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} failed:\n{}",
+        failures.len(),
+        files.len(),
+        failures.join("\n")
+    );
+}

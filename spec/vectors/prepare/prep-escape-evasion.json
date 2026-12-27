@@ -1,0 +1,98 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-escape-evasion",
+  "kind": "prepare",
+  "description": "Escapes and a zero-width space can't hide an address: normalization runs first, and the payload carries the normalized text.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "user.description",
+          "purpose": "what the user saw"
+        }
+      ]
+    },
+    "values": {
+      "user.description": "write to s\\u0061m%40example.net or sam​.k@example.net"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 54
+        },
+        "fields": [
+          {
+            "id": "user.description",
+            "class": "S2",
+            "status": "kept",
+            "value": "write to <EMAIL#1> or <EMAIL#2>"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "user.description",
+            "path": "",
+            "part": "value",
+            "offset": 9,
+            "length": 9,
+            "type": "EMAIL",
+            "detector": "pattern.email",
+            "mode": "pseudonymize",
+            "confidence": 95
+          },
+          {
+            "field": "user.description",
+            "path": "",
+            "part": "value",
+            "offset": 22,
+            "length": 9,
+            "type": "EMAIL",
+            "detector": "pattern.email",
+            "mode": "pseudonymize",
+            "confidence": 95
+          }
+        ],
+        "summary": [
+          {
+            "type": "EMAIL",
+            "count": 2
+          }
+        ],
+        "findings": [
+          {
+            "code": "MIN-008",
+            "field": "user.description"
+          }
+        ]
+      }
+    }
+  },
+  "canaries": [
+    "sam@example.net",
+    "sam.k@example.net"
+  ],
+  "tags": [
+    "canary",
+    "evasion"
+  ]
+}

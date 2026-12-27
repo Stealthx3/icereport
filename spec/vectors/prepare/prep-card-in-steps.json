@@ -1,0 +1,85 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-card-in-steps",
+  "kind": "prepare",
+  "description": "A payment card number is redacted (not pseudonymized); MIN-008 because it's in the user's own steps.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "data-integrity",
+      "fields": [
+        {
+          "id": "user.steps",
+          "purpose": "how to reproduce"
+        }
+      ]
+    },
+    "values": {
+      "user.steps": "1. Paid with 4111 1111 1111 1111\n2. Order vanished"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "data-integrity",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 55
+        },
+        "fields": [
+          {
+            "id": "user.steps",
+            "class": "S2",
+            "status": "kept",
+            "value": "1. Paid with <CARD>\n2. Order vanished"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "user.steps",
+            "path": "",
+            "part": "value",
+            "offset": 13,
+            "length": 6,
+            "type": "CARD",
+            "detector": "pattern.card",
+            "mode": "redact",
+            "confidence": 95
+          }
+        ],
+        "summary": [
+          {
+            "type": "CARD",
+            "count": 1
+          }
+        ],
+        "findings": [
+          {
+            "code": "MIN-008",
+            "field": "user.steps"
+          }
+        ]
+      }
+    }
+  },
+  "canaries": [
+    "4111 1111 1111 1111"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

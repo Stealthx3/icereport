@@ -1,0 +1,64 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-value-unrequested",
+  "kind": "prepare",
+  "description": "A value for a field the request doesn't list is ignored and never read (P2): it appears nowhere in the draft.",
+  "spec": [
+    "draft.md#input"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        }
+      ]
+    },
+    "values": {
+      "app.version": "2.0.1",
+      "x.demo.notes": "spare-canary-91fe"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 23
+        },
+        "fields": [
+          {
+            "id": "app.version",
+            "class": "S0",
+            "status": "kept",
+            "value": "2.0.1"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": []
+      }
+    }
+  },
+  "canaries": [
+    "spare-canary-91fe"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

@@ -1,2 +1,6 @@
 # Third-party crates the core crates (spec, core, consent) may depend on, one name per line.
 # Phase 0: none. Each addition is a reviewed decision, logged in docs/DECISIONS.md.
+# Phase 1 (2026-12-26, DECISIONS): NFKC for scrubber stage 1, and wiping raw values.
+unicode-normalization
+tinyvec
+zeroize

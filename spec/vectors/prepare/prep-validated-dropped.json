@@ -1,0 +1,112 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-validated-dropped",
+  "kind": "prepare",
+  "description": "A validated S0 value that contains a known username is dropped, not partly redacted; an S0 value of the wrong type is dropped too; a field without a value is absent.",
+  "spec": [
+    "draft.md#scrubber",
+    "catalog.md#value-encoding"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        },
+        {
+          "id": "app.component",
+          "purpose": "where it failed"
+        },
+        {
+          "id": "app.build",
+          "purpose": "match the build"
+        },
+        {
+          "id": "os.family",
+          "purpose": "platform"
+        }
+      ]
+    },
+    "values": {
+      "app.version": "2.0.1",
+      "app.component": "home-kestrel7",
+      "app.build": 20261226
+    },
+    "known_values": [
+      {
+        "kind": "username",
+        "value": "kestrel7"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 23
+        },
+        "fields": [
+          {
+            "id": "app.version",
+            "class": "S0",
+            "status": "kept",
+            "value": "2.0.1"
+          },
+          {
+            "id": "app.component",
+            "class": "S0",
+            "status": "dropped",
+            "reason": "detector"
+          },
+          {
+            "id": "app.build",
+            "class": "S0",
+            "status": "dropped",
+            "reason": "type"
+          },
+          {
+            "id": "os.family",
+            "class": "S1",
+            "status": "absent"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-004",
+            "field": "app.build",
+            "reason": "type"
+          },
+          {
+            "code": "MIN-004",
+            "field": "app.component",
+            "reason": "detector"
+          }
+        ]
+      }
+    }
+  },
+  "canaries": [
+    "kestrel7"
+  ],
+  "tags": [
+    "canary"
+  ]
+}

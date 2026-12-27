@@ -56,6 +56,7 @@ CAT = validator("catalog-1.schema.json")
 PRO = validator("profiles-1.schema.json")
 PACK = validator("rulepack-1.schema.json")
 VEC = validator("vector-1.schema.json")
+DRAFT = validator("draft-1.schema.json")
 
 # Catalog
 catalog = check(CAT, SPEC / "catalog/fields.json") or {"fields": []}
@@ -148,6 +149,11 @@ for path in sorted((SPEC / "vectors").glob("**/*.json")):
             problems.append(f"{path.relative_to(ROOT)}: expects REQ_SHAPE but the request is schema-valid")
         if doc["expect"]["outcome"] == "ok":
             check(REQ, path, doc["expect"]["output"]["request"])
+    if doc["kind"] == "prepare":
+        if "request" in doc["input"] and not doc["expect"].get("errors", [{}])[0].get("code", "").startswith("REQ_"):
+            check(REQ, path, doc["input"]["request"])
+        if doc["expect"]["outcome"] == "ok":
+            check(DRAFT, path, doc["expect"]["output"]["draft"])
     for c in doc.get("canaries", []):
         if c in json.dumps(doc.get("expect", {}), ensure_ascii=False):
             problems.append(f"{path.relative_to(ROOT)}: canary {c!r} appears in expect")
