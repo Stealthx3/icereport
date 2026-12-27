@@ -37,12 +37,15 @@ for p in sorted(pathlib.Path("spec/vectors/validate").glob("*.json")):
 PY
 
 cd fuzz
+# cargo-fuzz defaults --target to the triple it was built for; a prebuilt musl cargo-fuzz (as CI
+# installs) would then build for a target the toolchain lacks. Build for the toolchain's host.
+host="$(rustc +nightly -vV | sed -n 's/^host: //p')"
 status=0
 for t in "${targets[@]}"; do
   echo "== fuzz $t (${secs}s)"
   log="$(mktemp)"
   rc=0
-  cargo +nightly fuzz run "$t" "corpus/$t" -- -max_total_time="$secs" -max_len=16384 -rss_limit_mb=2048 >"$log" 2>&1 || rc=$?
+  cargo +nightly fuzz run --target "$host" "$t" "corpus/$t" -- -max_total_time="$secs" -max_len=16384 -rss_limit_mb=2048 >"$log" 2>&1 || rc=$?
   grep -E '^(#[0-9]+ +(DONE|INITED)|Done [0-9]+ runs|==[0-9]+==|SUMMARY|.*panicked|.*survived|Test unit written)' "$log" | tail -n 20 || true
   if [ "$rc" -ne 0 ] || ls "artifacts/$t"/* >/dev/null 2>&1; then
     tail -n 40 "$log"; echo "fuzz: FAIL $t (exit $rc; inputs in fuzz/artifacts/$t/)"; status=1
