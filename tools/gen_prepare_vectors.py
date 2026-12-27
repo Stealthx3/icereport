@@ -461,6 +461,12 @@ VECTORS = [
         ok(draft("crash", [("error.message", "kept", "cache: 4021 <CARD> entries", [("", "value", "CARD", "pattern.card")])])),
         canaries=["5105-0000-0000-0003"], tags=["canary", "regression"]),
 
+    vec("prep-regress-card-overlapped-by-id", "Regression: a 4-4-4 digit run passing the Aadhaar check just before a card took the overlap and left the card's last groups in the output.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "cache: 9109 4215 0021 6514 2257 entries"}},
+        ok(draft("crash", [("error.message", "kept", "cache: 9109 <CARD> entries", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["4215 0021 6514 2257"], tags=["canary", "regression"]),
+
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
         {"request": req("performance", F("hw.gpu", "GPU path"), F("hw.cpu", "CPU path", granularity="model"),
