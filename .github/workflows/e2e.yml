@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Phase 3 gate: an end-to-end report filed on a test repository in each transport mode
-# (docs/E2E.md). Run by hand only. Credentials come only from repository secrets the owner sets;
-# inputs reach scripts through env, never through the script text.
+# (docs/E2E.md). Run by hand only, from main only. Credentials come only from repository secrets
+# the owner sets; inputs reach scripts through env, never through the script text. Only synthetic
+# reports are filed.
 name: End-to-end (GitHub)
 on:
   workflow_dispatch:
@@ -13,6 +14,8 @@ permissions:
   contents: read
 jobs:
   e2e:
+    # Secrets reach only code from main: a dispatch on any other ref (a PR branch) does nothing.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
