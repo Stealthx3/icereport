@@ -60,7 +60,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [x] **2.4** Rule packs: Strategy A, GDPR, US states, COPPA, DPDP, PIPL; children and health modes
 - [x] **2.5** Signal readers (GPC, OS diagnostics toggles, managed policy)
 - [x] **2.6** Replace the core's own SHA-256/HMAC (`icereport-core::sha256`, pseudonyms) with the reviewed crypto crate chosen for 2.1, so the project has one implementation; every `prepare` vector stays byte-identical (coordinator's condition, 26 Dec)
-- [ ] **2.7** Gate: golden tests for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens
+- [ ] **2.7** Gate: golden tests for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens (evidence 27 Dec: `docs/PROGRESS.md` → Phase 2 gate; waiting for the owner)
 
 ### Phase 3 — GitHub connector and relay
 
