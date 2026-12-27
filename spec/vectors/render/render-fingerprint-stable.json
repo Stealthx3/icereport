@@ -1,0 +1,73 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-fingerprint-stable",
+  "kind": "render",
+  "description": "The same fault at other line numbers gets the same fingerprint as render-relay-issue's report.",
+  "spec": [
+    "render.md#fingerprint"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 241
+      },
+      "fields": [
+        {
+          "id": "error.stacktrace",
+          "class": "S2",
+          "status": "kept",
+          "value": "Traceback (most recent call last):\n  File \"app/main.py\", line 57, in run\n    load(/home/<USERNAME#1>/notes.txt)\n  File \"app/io.py\", line 9, in load\nOSError: [Errno 13] No such file: /home/<USERNAME#1>/notes.txt"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "relay",
+        "relay_url": "https://relay.example.com/v1/report"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://relay.example.com/v1/report",
+        "headers": [
+          [
+            "accept",
+            "application/json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ]
+        ],
+        "body": "{\"body\":\"<!-- icereport:fingerprint=ff7ddc86504f390d -->\\n**crash report**, filed with icereport · 1 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Stack trace (<code>error.stacktrace</code>)</summary>\\n\\n```text\\nTraceback (most recent call last):\\n  File \\\"app/main.py\\\", line 57, in run\\n    load(/home/<USERNAME#1>/notes.txt)\\n  File \\\"app/io.py\\\", line 9, in load\\nOSError: [Errno 13] No such file: /home/<USERNAME#1>/notes.txt\\n```\\n\\n</details>\\n\",\"category\":\"crash\",\"fingerprint\":\"ff7ddc86504f390d\",\"labels\":[\"icereport\",\"category:crash\"],\"repo\":\"example-org/example-app\",\"route\":\"issue\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: crash report\"}"
+      }
+    }
+  },
+  "tags": [
+    "t46"
+  ]
+}

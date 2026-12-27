@@ -1,0 +1,84 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-security-private-repo",
+  "kind": "render",
+  "description": "A private repository may take a security report as an ordinary issue.",
+  "spec": [
+    "render.md#modes"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "security",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 71
+      },
+      "fields": [
+        {
+          "id": "app.version",
+          "class": "S0",
+          "status": "kept",
+          "value": "2.0.1"
+        },
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "Token check can be skipped"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "token",
+        "private": true
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://api.github.com/repos/example-org/example-app/issues",
+        "headers": [
+          [
+            "accept",
+            "application/vnd.github+json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ],
+          [
+            "x-github-api-version",
+            "2022-11-28"
+          ]
+        ],
+        "body": "{\"body\":\"**security report**, filed with icereport · 2 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>App version (<code>app.version</code>)</summary>\\n\\n```text\\n2.0.1\\n```\\n\\n</details>\\n\\n<details><summary>User's description (<code>user.description</code>)</summary>\\n\\n```text\\nToken check can be skipped\\n```\\n\\n</details>\\n\",\"labels\":[\"icereport\",\"category:security\"],\"title\":\"Example App: security report (2.0.1)\"}",
+        "secret": "github_token"
+      }
+    }
+  },
+  "tags": [
+    "t42"
+  ]
+}

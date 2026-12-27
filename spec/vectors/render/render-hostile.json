@@ -1,0 +1,89 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-hostile",
+  "kind": "render",
+  "description": "Mentions, refs, HTML, links and backtick runs in a value stay inside a fence longer than any run, so none of them renders.",
+  "spec": [
+    "render.md#body"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 230
+      },
+      "fields": [
+        {
+          "id": "log.tail",
+          "class": "S2",
+          "status": "kept",
+          "value": "@octocat please look #12 and GH-3\n<img src=x onerror=alert(1)>\n[click](https://evil.example/x)\n```\n**closed the fence?** ```` five: `````\nhttp://evil.example ~~strike~~ | table |"
+        },
+        {
+          "id": "app.state",
+          "class": "S2",
+          "status": "kept",
+          "value": {
+            "a": "@team",
+            "n": 3
+          }
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "token",
+        "labels": [
+          "needs triage"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://api.github.com/repos/example-org/example-app/issues",
+        "headers": [
+          [
+            "accept",
+            "application/vnd.github+json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ],
+          [
+            "x-github-api-version",
+            "2022-11-28"
+          ]
+        ],
+        "body": "{\"body\":\"**crash report**, filed with icereport · 2 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Log tail (<code>log.tail</code>)</summary>\\n\\n``````text\\n@octocat please look #12 and GH-3\\n<img src=x onerror=alert(1)>\\n[click](https://evil.example/x)\\n```\\n**closed the fence?** ```` five: `````\\nhttp://evil.example ~~strike~~ | table |\\n``````\\n\\n</details>\\n\\n<details><summary>App state (<code>app.state</code>)</summary>\\n\\n```json\\n{\\\"a\\\":\\\"@team\\\",\\\"n\\\":3}\\n```\\n\\n</details>\\n\",\"labels\":[\"icereport\",\"category:crash\",\"needs triage\"],\"title\":\"Example App: crash report\"}",
+        "secret": "github_token"
+      }
+    }
+  },
+  "tags": [
+    "t40"
+  ]
+}

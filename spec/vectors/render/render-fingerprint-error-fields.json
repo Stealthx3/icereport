@@ -1,0 +1,85 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-fingerprint-error-fields",
+  "kind": "render",
+  "description": "Without a stack trace the fingerprint comes from the error kind, code and first message line.",
+  "spec": [
+    "render.md#fingerprint"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 95
+      },
+      "fields": [
+        {
+          "id": "error.kind",
+          "class": "S0",
+          "status": "kept",
+          "value": "panic"
+        },
+        {
+          "id": "error.code",
+          "class": "S0",
+          "status": "kept",
+          "value": "E1042"
+        },
+        {
+          "id": "error.message",
+          "class": "S2",
+          "status": "kept",
+          "value": "index 7 out of range\nsecond line"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "relay",
+        "relay_url": "https://relay.example.com/v1/report"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://relay.example.com/v1/report",
+        "headers": [
+          [
+            "accept",
+            "application/json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ]
+        ],
+        "body": "{\"body\":\"<!-- icereport:fingerprint=cb531cb50159df1b -->\\n**crash report**, filed with icereport · 3 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Error kind (<code>error.kind</code>)</summary>\\n\\n```text\\npanic\\n```\\n\\n</details>\\n\\n<details><summary>Error code (<code>error.code</code>)</summary>\\n\\n```text\\nE1042\\n```\\n\\n</details>\\n\\n<details><summary>Error message (<code>error.message</code>)</summary>\\n\\n```text\\nindex 7 out of range\\nsecond line\\n```\\n\\n</details>\\n\",\"category\":\"crash\",\"fingerprint\":\"cb531cb50159df1b\",\"labels\":[\"icereport\",\"category:crash\"],\"repo\":\"example-org/example-app\",\"route\":\"issue\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: crash report\"}"
+      }
+    }
+  },
+  "tags": [
+    "t46"
+  ]
+}

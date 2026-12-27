@@ -60,6 +60,7 @@ DRAFT = validator("draft-1.schema.json")
 TOKEN = validator("token-1.schema.json")
 LEDGER = validator("ledger-1.schema.json")
 DECISION = validator("consent-1.schema.json")
+HTTP = validator("http-1.schema.json")
 
 # Catalog
 catalog = check(CAT, SPEC / "catalog/fields.json") or {"fields": []}
@@ -157,6 +158,11 @@ for path in sorted((SPEC / "vectors").glob("**/*.json")):
             check(REQ, path, doc["input"]["request"])
         if doc["expect"]["outcome"] == "ok":
             check(DRAFT, path, doc["expect"]["output"]["draft"])
+    if doc["kind"] == "render":
+        if "RENDER_DRAFT_SHAPE" not in {x["code"] for x in doc["expect"].get("errors", [])}:
+            check(DRAFT, path, doc["input"]["draft"])
+        if doc["expect"]["outcome"] == "ok":
+            check(HTTP, path, doc["expect"]["output"]["http"])
     if doc["kind"] == "consent":
         # Inputs a vector deliberately breaks are exempt from their schema.
         codes = {x["code"] for x in doc["expect"].get("errors", [])}

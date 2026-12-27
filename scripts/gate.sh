@@ -11,7 +11,7 @@ step "spec: schemas, catalog, profiles, rule packs, vectors"
 "$PY" -I tools/check_spec.py
 step "spec: generated files are up to date"
 before=$(find spec -type f -name '*.json' -print0 | sort -z | xargs -0 sha256sum)
-for g in gen_catalog gen_profiles gen_validate_vectors gen_prepare_vectors gen_consent_vectors; do "$PY" -I "tools/$g.py" >/dev/null; done
+for g in gen_catalog gen_profiles gen_validate_vectors gen_prepare_vectors gen_consent_vectors gen_render_vectors; do "$PY" -I "tools/$g.py" >/dev/null; done
 after=$(find spec -type f -name '*.json' -print0 | sort -z | xargs -0 sha256sum)
 [ "$before" = "$after" ] || { diff <(echo "$before") <(echo "$after") || true; echo "gate: spec/ differs from its generators"; exit 1; }
 step "fmt";     cargo fmt --all --check

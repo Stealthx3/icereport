@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Rule packs 0.1.0 (draft): GDPR, US states, COPPA, DPDP, PIPL, children mode and health mode, with 20 golden vectors.
 - Notice generator (`icereport.notice/1`) with localizable string tables (English shipped) and golden notices per rule pack.
 - Signal readers: platform values to GPC, OS diagnostics, managed policy and GPP signals, with golden vectors per signal.
+- GitHub connector: sans-I/O `icereport.http/1` requests for relay, token and prefilled-URL modes, safe issue rendering, the private security route, and 16 `render` vectors.
 
 ### Changed
 - Pseudonym HMAC now uses RustCrypto `sha2`/`hmac`; the core's own SHA-256 module is removed (output unchanged).

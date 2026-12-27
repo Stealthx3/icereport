@@ -1,0 +1,556 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The GitHub connector (spec/render.md#github): renders a consented draft as an issue, or as a
+//! private vulnerability report for `security`, and describes the request for one of three
+//! transport modes: a self-hosted relay, a direct token, or a prefilled URL the user opens.
+
+use crate::RenderError;
+use crate::http::{HttpRequest, Method, percent_encode};
+use crate::markdown::{self, Section, utf16_len};
+use icereport_consent::{Connector, ConnectorCaps, Consented};
+use icereport_core::Catalog;
+use icereport_core::json::{self, Value};
+use sha2::{Digest, Sha256};
+
+/// GitHub's issue body limit, in characters (UTF-16 code units).
+pub const BODY_LIMIT: usize = 65_536;
+/// The longest prefilled URL icereport produces.
+pub const URL_LIMIT: usize = 8_000;
+/// The secret name a token-mode request asks the host for.
+pub const TOKEN_SECRET: &str = "github_token";
+
+/// How the report travels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// To a self-hosted relay that holds a GitHub App key.
+    Relay,
+    /// Straight to the API with a fine-grained token from the host's secret store.
+    Token,
+    /// A prefilled `issues/new` URL the user opens and submits.
+    Url,
+}
+
+/// A configured GitHub connector. The destination comes only from here (threat T44).
+#[derive(Debug, Clone)]
+pub struct GitHub {
+    owner: String,
+    repo: String,
+    mode: Mode,
+    relay_url: Option<String>,
+    private: bool,
+    pvr: bool,
+    labels: Vec<String>,
+    app: String,
+    catalog: Catalog,
+}
+
+fn cfg_err(member: &str) -> RenderError {
+    RenderError::new("RENDER_CONFIG", format!("/connector/config/{member}"))
+}
+
+fn valid_owner(s: &str) -> bool {
+    (1..=39).contains(&s.len())
+        && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        && !s.starts_with('-')
+}
+
+fn valid_repo(s: &str) -> bool {
+    (1..=100).contains(&s.len())
+        && s != "."
+        && s != ".."
+        && s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+}
+
+fn valid_label(s: &str) -> bool {
+    (1..=50).contains(&s.chars().count())
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | ':'))
+}
+
+impl GitHub {
+    /// Reads a connector configuration (spec/render.md#config).
+    ///
+    /// # Errors
+    /// `RENDER_CONFIG` at each bad member.
+    pub fn from_config(v: &Value) -> Result<Self, Vec<RenderError>> {
+        const MEMBERS: &[&str] = &[
+            "owner",
+            "repo",
+            "mode",
+            "relay_url",
+            "private",
+            "private_vulnerability_reporting",
+            "labels",
+            "app",
+        ];
+        let mut errs = Vec::new();
+        let Some(m) = v.as_object() else {
+            return Err(vec![RenderError::new("RENDER_CONFIG", "/connector/config")]);
+        };
+        for (k, _) in m {
+            if !MEMBERS.contains(&k.as_str()) {
+                errs.push(cfg_err(k));
+            }
+        }
+        let s = |k: &str| v.get(k).and_then(Value::as_str);
+        let b = |k: &str, default: bool| match v.get(k) {
+            None => Some(default),
+            Some(Value::Bool(x)) => Some(*x),
+            _ => None,
+        };
+        let owner = s("owner").filter(|o| valid_owner(o));
+        if owner.is_none() {
+            errs.push(cfg_err("owner"));
+        }
+        let repo = s("repo").filter(|r| valid_repo(r));
+        if repo.is_none() {
+            errs.push(cfg_err("repo"));
+        }
+        let mode = match s("mode") {
+            Some("relay") => Some(Mode::Relay),
+            Some("token") => Some(Mode::Token),
+            Some("url") => Some(Mode::Url),
+            _ => None,
+        };
+        if mode.is_none() {
+            errs.push(cfg_err("mode"));
+        }
+        let relay_url = s("relay_url");
+        let relay_ok = relay_url.is_some_and(|u| {
+            u.starts_with("https://")
+                && u.len() > 8
+                && u.len() <= 2000
+                && !u.contains(['#', ' ', '\\'])
+                && !u.chars().any(char::is_control)
+        });
+        match (mode, relay_url) {
+            (Some(Mode::Relay), _) if !relay_ok => errs.push(cfg_err("relay_url")),
+            (Some(Mode::Token | Mode::Url), Some(_)) => errs.push(cfg_err("relay_url")),
+            _ => {}
+        }
+        let private = b("private", false);
+        if private.is_none() {
+            errs.push(cfg_err("private"));
+        }
+        let pvr = b("private_vulnerability_reporting", false);
+        if pvr.is_none() {
+            errs.push(cfg_err("private_vulnerability_reporting"));
+        }
+        let labels: Option<Vec<String>> = match v.get("labels") {
+            None => Some(Vec::new()),
+            Some(Value::Array(a)) if a.len() <= 10 => a
+                .iter()
+                .map(|l| l.as_str().filter(|l| valid_label(l)).map(str::to_owned))
+                .collect(),
+            _ => None,
+        };
+        if labels.is_none() {
+            errs.push(cfg_err("labels"));
+        }
+        let app = match v.get("app") {
+            None => Some("App"),
+            Some(a) => a.as_str().filter(|a| (1..=60).contains(&a.chars().count())),
+        };
+        if app.is_none() {
+            errs.push(cfg_err("app"));
+        }
+        if !errs.is_empty() {
+            errs.sort();
+            return Err(errs);
+        }
+        Ok(Self {
+            owner: owner.unwrap_or_default().to_owned(),
+            repo: repo.unwrap_or_default().to_owned(),
+            mode: mode.unwrap_or(Mode::Token),
+            relay_url: relay_url.filter(|_| relay_ok).map(str::to_owned),
+            private: private.unwrap_or_default(),
+            pvr: pvr.unwrap_or_default(),
+            labels: labels.unwrap_or_default(),
+            app: app.unwrap_or_default().to_owned(),
+            catalog: Catalog::standard()
+                .map_err(|_| vec![RenderError::new("RENDER_CONFIG", "")])?,
+        })
+    }
+
+    /// Whether a report of `category` goes to the private vulnerability-reporting route.
+    fn advisory(&self, category: &str) -> bool {
+        category == "security" && self.pvr
+    }
+
+    /// Renders a draft (its `icereport.draft/1` JSON) into a request description.
+    ///
+    /// # Errors
+    /// `RENDER_DRAFT_SHAPE` for a draft that isn't one; `RENDER_PRIVATE_ONLY` for a `security`
+    /// report when the repository is public and private vulnerability reporting is off.
+    pub fn render_json(&self, draft: &Value) -> Result<HttpRequest, Vec<RenderError>> {
+        let d = DraftView::from_json(draft)?;
+        let advisory = self.advisory(&d.category);
+        if d.category == "security" && !advisory && !self.private {
+            return Err(vec![RenderError::new(
+                "RENDER_PRIVATE_ONLY",
+                "/connector/config",
+            )]);
+        }
+        let title = self.title(&d);
+        let fingerprint = fingerprint(&d);
+        let header = header(&d, fingerprint.as_deref());
+        let sections: Vec<Section> = d
+            .kept
+            .iter()
+            .map(|(id, v)| Section {
+                title: self
+                    .catalog
+                    .get(id)
+                    .map_or_else(|| id.clone(), |e| e.title.clone()),
+                id: id.clone(),
+                lang: if matches!(v, Value::String(_)) {
+                    "text"
+                } else {
+                    "json"
+                },
+                content: match v {
+                    Value::String(s) => s.clone(),
+                    other => json::to_canonical(other).unwrap_or_default(),
+                },
+            })
+            .collect();
+        let capped = |b: &str| utf16_len(b) <= BODY_LIMIT;
+        let limit_note = |n: usize| {
+            format!("\n_{n} field(s) cut or left out: the report reached GitHub's body limit._\n")
+        };
+        let (full, _) = markdown::body(&header, &sections, &capped, &limit_note);
+        let mut labels = vec!["icereport".to_owned(), format!("category:{}", d.category)];
+        for l in &self.labels {
+            if !labels.contains(l) {
+                labels.push(l.clone());
+            }
+        }
+        let route = if advisory {
+            "private_vulnerability_report"
+        } else {
+            "issue"
+        };
+        let json_headers = || {
+            vec![
+                (
+                    "accept".to_owned(),
+                    "application/vnd.github+json".to_owned(),
+                ),
+                ("content-type".to_owned(), "application/json".to_owned()),
+                ("user-agent".to_owned(), "icereport".to_owned()),
+                ("x-github-api-version".to_owned(), "2022-11-28".to_owned()),
+            ]
+        };
+        let canonical = |members: Vec<(&str, Value)>| {
+            json::to_canonical(&Value::Object(
+                members
+                    .into_iter()
+                    .map(|(k, v)| (k.to_owned(), v))
+                    .collect(),
+            ))
+            .unwrap_or_default()
+        };
+        let strings = |xs: &[String]| Value::Array(xs.iter().map(Value::string).collect());
+        Ok(match self.mode {
+            Mode::Token => {
+                let (path, body) = if advisory {
+                    (
+                        "security-advisories/reports",
+                        canonical(vec![
+                            ("summary", Value::string(&title)),
+                            ("description", Value::string(&full)),
+                        ]),
+                    )
+                } else {
+                    (
+                        "issues",
+                        canonical(vec![
+                            ("title", Value::string(&title)),
+                            ("body", Value::string(&full)),
+                            ("labels", strings(&labels)),
+                        ]),
+                    )
+                };
+                HttpRequest {
+                    method: Method::Post,
+                    url: format!(
+                        "https://api.github.com/repos/{}/{}/{path}",
+                        self.owner, self.repo
+                    ),
+                    headers: json_headers(),
+                    body: Some(body),
+                    secret: Some(TOKEN_SECRET.to_owned()),
+                    clipboard: None,
+                }
+            }
+            Mode::Relay => {
+                let mut members = vec![
+                    ("schema", Value::string("icereport.relay/1")),
+                    (
+                        "repo",
+                        Value::string(format!("{}/{}", self.owner, self.repo)),
+                    ),
+                    ("route", Value::string(route)),
+                    ("category", Value::string(&d.category)),
+                    ("title", Value::string(&title)),
+                    ("body", Value::string(&full)),
+                    ("labels", strings(&labels)),
+                ];
+                if let Some(f) = &fingerprint {
+                    members.push(("fingerprint", Value::string(f)));
+                }
+                let mut headers = json_headers();
+                headers.retain(|(k, _)| k != "x-github-api-version" && k != "accept");
+                headers.insert(0, ("accept".to_owned(), "application/json".to_owned()));
+                HttpRequest {
+                    method: Method::Post,
+                    url: self.relay_url.clone().unwrap_or_default(),
+                    headers,
+                    body: Some(canonical(members)),
+                    secret: None,
+                    clipboard: None,
+                }
+            }
+            Mode::Url if advisory => HttpRequest {
+                method: Method::Open,
+                url: format!(
+                    "https://github.com/{}/{}/security/advisories/new",
+                    self.owner, self.repo
+                ),
+                headers: Vec::new(),
+                body: None,
+                secret: None,
+                clipboard: Some(format!("{title}\n\n{full}")),
+            },
+            Mode::Url => {
+                let base = format!(
+                    "https://github.com/{}/{}/issues/new?title={}&labels={}&body=",
+                    self.owner,
+                    self.repo,
+                    percent_encode(&title),
+                    percent_encode(&labels.join(","))
+                );
+                let fits = |b: &str| base.len() + percent_encode(b).len() <= URL_LIMIT;
+                let note = |_n: usize| {
+                    "\n_The rest of the report is on your clipboard: paste it here before you submit._\n"
+                        .to_owned()
+                };
+                let (short, cut) = markdown::body(&header, &sections, &fits, &note);
+                HttpRequest {
+                    method: Method::Open,
+                    url: format!("{base}{}", percent_encode(&short)),
+                    headers: Vec::new(),
+                    body: None,
+                    secret: None,
+                    clipboard: cut.then_some(full),
+                }
+            }
+        })
+    }
+
+    fn title(&self, d: &DraftView) -> String {
+        let category = d.category.replace('-', " ");
+        let mut t = format!("{}: {category} report", self.app);
+        if let Some(Value::String(v)) = d
+            .kept
+            .iter()
+            .find(|(id, _)| id == "app.version")
+            .map(|(_, v)| v)
+            && (1..=40).contains(&v.len())
+            && v.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'+' | b'_'))
+        {
+            t.push_str(&format!(" ({v})"));
+        }
+        t
+    }
+}
+
+/// What the renderer reads from a draft.
+struct DraftView {
+    category: String,
+    /// Kept fields in draft order, with their scrubbed values.
+    kept: Vec<(String, Value)>,
+    /// Replacements by type, as the draft's summary lists them.
+    summary: Vec<(String, i64)>,
+}
+
+impl DraftView {
+    fn from_json(v: &Value) -> Result<Self, Vec<RenderError>> {
+        let shape = || vec![RenderError::new("RENDER_DRAFT_SHAPE", "/draft")];
+        if v.get("schema").and_then(Value::as_str) != Some("icereport.draft/1") {
+            return Err(shape());
+        }
+        let category = v
+            .get("category")
+            .and_then(Value::as_str)
+            .filter(|c| {
+                !c.is_empty()
+                    && c.bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            })
+            .ok_or_else(shape)?
+            .to_owned();
+        let mut kept = Vec::new();
+        for f in v
+            .get("fields")
+            .and_then(Value::as_array)
+            .ok_or_else(shape)?
+        {
+            let id = f.get("id").and_then(Value::as_str).ok_or_else(shape)?;
+            if !id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'_')
+            {
+                return Err(shape());
+            }
+            if f.get("status").and_then(Value::as_str) == Some("kept") {
+                let value = f.get("value").ok_or_else(shape)?;
+                kept.push((id.to_owned(), icereport_core_copy(value)));
+            }
+        }
+        let mut summary = Vec::new();
+        for s in v
+            .get("summary")
+            .and_then(Value::as_array)
+            .ok_or_else(shape)?
+        {
+            let t = s.get("type").and_then(Value::as_str).ok_or_else(shape)?;
+            let n = s
+                .get("count")
+                .and_then(Value::as_safe_integer)
+                .ok_or_else(shape)?;
+            if !t.bytes().all(|b| b.is_ascii_uppercase() || b == b'_') {
+                return Err(shape());
+            }
+            summary.push((t.to_owned(), n));
+        }
+        Ok(Self {
+            category,
+            kept,
+            summary,
+        })
+    }
+}
+
+/// A deep copy of a scrubbed draft value (drafts hold no raw values).
+fn icereport_core_copy(v: &Value) -> Value {
+    match v {
+        Value::Null => Value::Null,
+        Value::Bool(b) => Value::Bool(*b),
+        Value::Number(n) => Value::Number(*n),
+        Value::String(s) => Value::String(s.clone()),
+        Value::Array(a) => Value::Array(a.iter().map(icereport_core_copy).collect()),
+        Value::Object(m) => Value::Object(
+            m.iter()
+                .map(|(k, v)| (k.clone(), icereport_core_copy(v)))
+                .collect(),
+        ),
+    }
+}
+
+fn header(d: &DraftView, fingerprint: Option<&str>) -> String {
+    let mut h = String::new();
+    if let Some(f) = fingerprint {
+        h.push_str(&format!("<!-- icereport:fingerprint={f} -->\n"));
+    }
+    h.push_str(&format!(
+        "**{} report**, filed with icereport · {} field(s)\n",
+        d.category.replace('-', " "),
+        d.kept.len()
+    ));
+    if d.summary.is_empty() {
+        h.push_str("\nNothing was redacted.\n");
+    } else {
+        let parts: Vec<String> = d.summary.iter().map(|(t, n)| format!("{t} ×{n}")).collect();
+        h.push_str(&format!(
+            "\nRedacted before sending: {}.\n",
+            parts.join(", ")
+        ));
+    }
+    h
+}
+
+/// The dedupe fingerprint (spec/render.md#fingerprint, threat T46): the first 16 hex digits of
+/// SHA-256 over the category and the normalized signature of the scrubbed stack trace (or of the
+/// error kind, code and first message line). `None` when the draft has neither.
+fn fingerprint(d: &DraftView) -> Option<String> {
+    let get = |id: &str| {
+        d.kept
+            .iter()
+            .find(|(k, _)| k == id)
+            .and_then(|(_, v)| v.as_str())
+    };
+    let signature = if let Some(st) = get("error.stacktrace") {
+        st.lines()
+            .map(normalize_line)
+            .filter(|l| !l.is_empty())
+            .take(12)
+            .collect::<Vec<_>>()
+            .join("\n")
+    } else {
+        let parts: Vec<String> = [
+            get("error.kind").map(str::to_owned),
+            get("error.code").map(str::to_owned),
+            get("error.message")
+                .and_then(|m| m.lines().next())
+                .map(normalize_line),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if parts.is_empty() {
+            return None;
+        }
+        parts.join("\n")
+    };
+    let digest = Sha256::digest(format!(
+        "icereport.fingerprint/1\n{}\n{signature}",
+        d.category
+    ));
+    Some(digest.iter().take(8).map(|b| format!("{b:02x}")).collect())
+}
+
+/// Digit runs become `0` (line numbers, addresses, ids), whitespace runs one space.
+fn normalize_line(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut in_digits = false;
+    let mut in_space = false;
+    for c in line.trim().chars() {
+        if c.is_ascii_digit() {
+            if !in_digits {
+                out.push('0');
+            }
+            in_digits = true;
+            in_space = false;
+        } else if c.is_whitespace() {
+            if !in_space {
+                out.push(' ');
+            }
+            in_space = true;
+            in_digits = false;
+        } else {
+            out.push(c);
+            in_digits = false;
+            in_space = false;
+        }
+    }
+    out
+}
+
+impl Connector for GitHub {
+    type Output = Result<HttpRequest, Vec<RenderError>>;
+
+    fn caps(&self, category: &str) -> ConnectorCaps {
+        ConnectorCaps {
+            private: self.private || self.advisory(category),
+            self_hosted: false,
+            // GitHub stores repository data in the United States.
+            country: Some("US".to_owned()),
+        }
+    }
+
+    fn render(&self, consented: &Consented<'_>) -> Self::Output {
+        self.render_json(&consented.draft().to_json())
+    }
+}

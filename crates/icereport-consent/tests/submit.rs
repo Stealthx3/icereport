@@ -19,7 +19,7 @@ struct Counting {
 
 impl Connector for Counting {
     type Output = Vec<String>;
-    fn caps(&self) -> ConnectorCaps {
+    fn caps(&self, _category: &str) -> ConnectorCaps {
         ConnectorCaps {
             private: true,
             self_hosted: false,

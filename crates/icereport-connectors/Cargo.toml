@@ -11,6 +11,8 @@ publish.workspace = true
 
 [dependencies]
 icereport-core = { workspace = true }
+icereport-consent = { workspace = true }
+sha2 = { workspace = true }
 
 [dev-dependencies]
 

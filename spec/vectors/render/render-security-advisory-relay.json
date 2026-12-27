@@ -1,0 +1,80 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-security-advisory-relay",
+  "kind": "render",
+  "description": "Relay mode routes a security report to private vulnerability reporting.",
+  "spec": [
+    "render.md#modes"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "security",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 71
+      },
+      "fields": [
+        {
+          "id": "app.version",
+          "class": "S0",
+          "status": "kept",
+          "value": "2.0.1"
+        },
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "Token check can be skipped"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "relay",
+        "relay_url": "https://relay.example.com/v1/report",
+        "private_vulnerability_reporting": true
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://relay.example.com/v1/report",
+        "headers": [
+          [
+            "accept",
+            "application/json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ]
+        ],
+        "body": "{\"body\":\"**security report**, filed with icereport · 2 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>App version (<code>app.version</code>)</summary>\\n\\n```text\\n2.0.1\\n```\\n\\n</details>\\n\\n<details><summary>User's description (<code>user.description</code>)</summary>\\n\\n```text\\nToken check can be skipped\\n```\\n\\n</details>\\n\",\"category\":\"security\",\"labels\":[\"icereport\",\"category:security\"],\"repo\":\"example-org/example-app\",\"route\":\"private_vulnerability_report\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: security report (2.0.1)\"}"
+      }
+    }
+  },
+  "tags": [
+    "t42"
+  ]
+}
