@@ -40,6 +40,24 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
       - run: bash scripts/check-core-purity.sh
+  relay:
+    name: relay server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --locked -- -D warnings
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: relay/Cargo.toml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit --deny warnings
   supply-chain:
     name: cargo-deny and cargo-audit
     runs-on: ubuntu-latest

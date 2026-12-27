@@ -171,21 +171,7 @@ impl GitHub {
         else {
             return Ok(None);
         };
-        let q = format!(
-            "repo:{}/{} is:issue is:open in:body \"icereport:fingerprint={fp}\"",
-            self.owner(),
-            self.repo()
-        );
-        let mut req = self.json_request(
-            Method::Get,
-            format!(
-                "https://api.github.com/search/issues?q={}&per_page=1",
-                percent_encode(&q)
-            ),
-            None,
-        );
-        req.headers.retain(|(k, _)| k != "content-type");
-        Ok(Some(req))
+        Ok(Some(self.search_request(&fp)))
     }
 
     /// Step 2 of dedupe: the first matching open issue's number, or `None` to create one.
@@ -220,19 +206,74 @@ impl GitHub {
         draft: &Value,
         issue_number: u64,
     ) -> Result<HttpRequest, Vec<RenderError>> {
-        let issue = self.issue(draft)?;
+        Ok(self.comment_request(issue_number, &self.issue(draft)?.full))
+    }
+
+    /// `POST …/issues/{n}/comments` with an already rendered body under the duplicate marker
+    /// (the relay's step 3).
+    #[must_use]
+    pub fn comment_request(&self, issue_number: u64, rendered_body: &str) -> HttpRequest {
         let body = format!(
-            "<!-- icereport:duplicate -->\nAnother report with the same fingerprint:\n\n{}",
-            issue.full
+            "<!-- icereport:duplicate -->\nAnother report with the same fingerprint:\n\n{rendered_body}"
         );
-        Ok(self.json_request(
+        self.json_request(
             Method::Post,
             self.api(&format!("issues/{issue_number}/comments")),
             Some(Value::Object(vec![(
                 "body".to_owned(),
                 Value::string(body),
             )])),
-        ))
+        )
+    }
+
+    /// `POST …/issues` from already rendered parts (the relay's create step).
+    #[must_use]
+    pub fn issue_request(&self, title: &str, body: &str, labels: &[String]) -> HttpRequest {
+        self.json_request(
+            Method::Post,
+            self.api("issues"),
+            Some(Value::Object(vec![
+                ("body".to_owned(), Value::string(body)),
+                (
+                    "labels".to_owned(),
+                    Value::Array(labels.iter().map(Value::string).collect()),
+                ),
+                ("title".to_owned(), Value::string(title)),
+            ])),
+        )
+    }
+
+    /// `POST …/security-advisories/reports` from already rendered parts.
+    #[must_use]
+    pub fn advisory_request(&self, summary: &str, description: &str) -> HttpRequest {
+        self.json_request(
+            Method::Post,
+            self.api("security-advisories/reports"),
+            Some(Value::Object(vec![
+                ("description".to_owned(), Value::string(description)),
+                ("summary".to_owned(), Value::string(summary)),
+            ])),
+        )
+    }
+
+    /// The dedupe search for a known fingerprint (the relay's step 1).
+    #[must_use]
+    pub fn search_request(&self, fingerprint: &str) -> HttpRequest {
+        let q = format!(
+            "repo:{}/{} is:issue is:open in:body \"icereport:fingerprint={fingerprint}\"",
+            self.owner(),
+            self.repo()
+        );
+        let mut req = self.json_request(
+            Method::Get,
+            format!(
+                "https://api.github.com/search/issues?q={}&per_page=1",
+                percent_encode(&q)
+            ),
+            None,
+        );
+        req.headers.retain(|(k, _)| k != "content-type");
+        req
     }
 
     /// Reads the response to the request that sent the report into a receipt.

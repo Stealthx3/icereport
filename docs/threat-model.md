@@ -142,8 +142,8 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 
 | Id | Threat | Mitigation | Phase | Proof |
 | --- | --- | --- | --- | --- |
-| T50 | A token compiled into a public binary | Relay mode for public apps; direct tokens for internal tools only; docs and a build lint flag a token in config | P3 | Lint test |
-| T51 | Relay abuse: spam, quota exhaustion | Per-install rate limits, optional App Attest / Play Integrity, proof-of-work fallback, dedupe | P3 | Relay tests |
+| T50 | A token compiled into a public binary | Relay mode for public apps; direct tokens for internal tools only; a request description names a host secret and never holds one; docs and a build lint flag a token in config (the lint ships with the bindings, Phase 4) | P3, P4 | `render` vectors (`secret` names only); lint test in Phase 4 |
+| T51 | Relay abuse: spam, quota exhaustion | Per-client (salted address hash) and global hourly limits, a repository allowlist, the re-scrub, dedupe by fingerprint; App Attest / Play Integrity and a proof-of-work fallback come later | P3 | `crates/icereport-relay/tests/relay.rs` |
 | T52 | Relay compromise exposes the GitHub App key | The relay is a small stateless self-hosted template; key from the platform's secret store; least-privilege App (issues only); the relay keeps nothing but rate-limit counters | P3 | Template review; docs |
 | T53 | The relay is a privacy weak point (logs request bodies) | No body logging by default; the relay re-runs the same WASM scrubber as defence in depth | P3 | Relay tests with canaries |
 | T54 | Interception in transit | The host's TLS stack and pinning apply (sans-I/O); the core never downgrades | D | Design |

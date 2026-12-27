@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The self-host relay server: its own workspace, so its network and crypto dependencies never
+# reach the core workspace (deny.toml there bans them). See spec/relay.md and relay/README.md.
+[package]
+name = "icereport-relay-server"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace]
+members = ["."]
+
+[dependencies]
+icereport-relay = { path = "../crates/icereport-relay" }
+icereport-connectors = { path = "../crates/icereport-connectors" }
+icereport-core = { path = "../crates/icereport-core" }
+tiny_http = "0.12"
+ureq = "3"
+ring = "0.17"
+
+[profile.release]
+lto = true
+codegen-units = 1

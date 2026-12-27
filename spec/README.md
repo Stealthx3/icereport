@@ -13,6 +13,7 @@ The spec is icereport's real contract. The Rust core is its reference implementa
 | [notice.md](notice.md), [strings/en.json](strings/en.json) | The plain-language notice and its localizable string tables | `icereport.notice/1`, `icereport.strings/1` |
 | [signals.md](signals.md) | Privacy signals (GPC, OS diagnostics, managed policy, GPP) and how platform values map to them | — |
 | [render.md](render.md), [schema/http-1.schema.json](schema/http-1.schema.json) | Connectors: request descriptions, GitHub issue rendering and transport modes | `icereport.http/1`, `icereport.relay/1` |
+| [relay.md](relay.md) | The self-host relay's protocol and checks | `icereport.relay/1`, `icereport.relay-response/1` |
 | [vectors.md](vectors.md), [schema/vector-1.schema.json](schema/vector-1.schema.json), [vectors/](vectors/) | Conformance vectors: layout, canonical encoding, comparison | `icereport.vector/1` (frozen at the Phase 0 gate) |
 
 The threat model is in [`../docs/threat-model.md`](../docs/threat-model.md).
