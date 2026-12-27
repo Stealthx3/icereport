@@ -97,7 +97,19 @@
             "count": 1
           }
         ],
-        "findings": []
+        "findings": [
+          {
+            "code": "MIN-001",
+            "field": "log.excerpt",
+            "blocking": false
+          },
+          {
+            "code": "MIN-003",
+            "reason": "budget",
+            "blocking": false
+          }
+        ],
+        "trimmed": []
       }
     }
   },

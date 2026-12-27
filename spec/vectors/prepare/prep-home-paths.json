@@ -78,7 +78,8 @@
             "count": 2
           }
         ],
-        "findings": []
+        "findings": [],
+        "trimmed": []
       }
     }
   },

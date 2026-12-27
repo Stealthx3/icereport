@@ -69,10 +69,17 @@
         ],
         "findings": [
           {
+            "code": "MIN-001",
+            "field": "user.description",
+            "blocking": false
+          },
+          {
             "code": "MIN-008",
-            "field": "user.description"
+            "field": "user.description",
+            "blocking": false
           }
-        ]
+        ],
+        "trimmed": []
       }
     }
   },

@@ -1,0 +1,98 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-policy-auto-trim",
+  "kind": "prepare",
+  "description": "Under auto-trim the request is fixed before collecting: a baseline field coarsened to the baseline level, a log cut to the baseline's lines, the budget lowered to the profile's; each change is logged and its finding is gone.",
+  "spec": [
+    "draft.md#policies"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "os.version",
+          "purpose": "platform differences",
+          "params": {
+            "granularity": "full"
+          }
+        },
+        {
+          "id": "log.tail",
+          "purpose": "events before the fault",
+          "params": {
+            "lines": 500
+          }
+        }
+      ],
+      "budget": {
+        "max_bytes": 65536
+      },
+      "policy": "auto-trim"
+    },
+    "values": {
+      "os.version": "6.12.4",
+      "log.tail": "start\nload config\ncrash"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "auto-trim",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 57
+        },
+        "fields": [
+          {
+            "id": "os.version",
+            "class": "S1",
+            "status": "kept",
+            "value": "6",
+            "level": "major"
+          },
+          {
+            "id": "log.tail",
+            "class": "S2",
+            "status": "kept",
+            "value": "start\nload config\ncrash"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [],
+        "trimmed": [
+          {
+            "action": "coarsen",
+            "field": "os.version",
+            "from": "full",
+            "to": "major"
+          },
+          {
+            "action": "lines",
+            "field": "log.tail",
+            "from": 500,
+            "to": 200
+          },
+          {
+            "action": "budget",
+            "from": 65536,
+            "to": 32768
+          }
+        ]
+      }
+    }
+  }
+}

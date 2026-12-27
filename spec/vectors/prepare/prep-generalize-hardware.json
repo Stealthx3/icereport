@@ -139,7 +139,35 @@
         ],
         "ledger": [],
         "summary": [],
-        "findings": []
+        "findings": [
+          {
+            "code": "MIN-001",
+            "field": "display.refresh",
+            "blocking": false
+          },
+          {
+            "code": "MIN-001",
+            "field": "display.resolution",
+            "blocking": false
+          },
+          {
+            "code": "MIN-001",
+            "field": "hw.cpu_cores",
+            "blocking": false
+          },
+          {
+            "code": "MIN-002",
+            "field": "hw.cpu",
+            "reason": "granularity",
+            "blocking": false
+          },
+          {
+            "code": "MIN-005",
+            "reason": "fingerprint",
+            "blocking": false
+          }
+        ],
+        "trimmed": []
       }
     }
   }

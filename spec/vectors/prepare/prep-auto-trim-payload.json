@@ -1,0 +1,95 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-auto-trim-payload",
+  "kind": "prepare",
+  "description": "Under auto-trim, a payload over the budget loses kept fields outside the baseline, last first, until it fits.",
+  "spec": [
+    "draft.md#policies"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "custom",
+      "fields": [
+        {
+          "id": "app.version",
+          "purpose": "match the build"
+        },
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        },
+        {
+          "id": "user.description",
+          "purpose": "what the user saw"
+        }
+      ],
+      "budget": {
+        "max_bytes": 1024
+      },
+      "policy": "auto-trim"
+    },
+    "values": {
+      "app.version": "2.0.1",
+      "error.message": "retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry retry ",
+      "user.description": "It froze after the update"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "custom",
+        "policy": "auto-trim",
+        "budget": {
+          "max_bytes": 1024,
+          "payload_bytes": 70
+        },
+        "fields": [
+          {
+            "id": "app.version",
+            "class": "S0",
+            "status": "kept",
+            "value": "2.0.1"
+          },
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "dropped",
+            "reason": "trimmed"
+          },
+          {
+            "id": "user.description",
+            "class": "S2",
+            "status": "kept",
+            "value": "It froze after the update"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-001",
+            "field": "error.message",
+            "blocking": false
+          }
+        ],
+        "trimmed": [
+          {
+            "action": "drop",
+            "field": "error.message"
+          }
+        ]
+      }
+    }
+  }
+}

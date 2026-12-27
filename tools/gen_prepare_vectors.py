@@ -16,6 +16,10 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "spec/vectors/prepare"
 CATALOG = {f["id"]: f for f in json.loads((ROOT / "spec/catalog/fields.json").read_text())["fields"]}
+PROFILES = {p["category"]: p for p in json.loads((ROOT / "spec/catalog/profiles.json").read_text())["profiles"]}
+VAGUE = {"analytics", "bug", "bugs", "data", "debug", "debugging", "diagnostic", "diagnostics", "fix", "general",
+         "help", "improve", "improvement", "improvements", "info", "information", "logging", "misc", "n/a", "na",
+         "needed", "none", "other", "quality", "required", "support", "tbd", "telemetry", "testing", "todo"}
 KEY = "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff"
 FIXED = {"report_key": KEY, "now": "2026-12-26T12:00:00.000Z", "nonce": "00112233445566778899aabbccddeeff"}
 
@@ -100,7 +104,7 @@ def draft(category, fields, findings=(), policy="warn", budget=32768):
         "budget": {"max_bytes": budget, "payload_bytes": len(jcs(payload).encode())},
         "fields": out_fields, "ledger": ledger,
         "summary": [{"type": t, "count": c} for t, c in sorted(counts.items())],
-        "findings": sorted(findings, key=lambda f: (f["code"], f["field"])),
+        "findings": list(findings),
     }}
 
 
@@ -117,7 +121,76 @@ def req(category, *fields, **extra):
     return {"schema": "icereport.request/1", "category": category, "fields": list(fields), **extra}
 
 
-def vec(id, description, input, expect, canaries=None, tags=None, spec=None):
+def vague(p):
+    p = p.strip().rstrip(".!?").strip().lower()
+    return len(p) < 8 or p in VAGUE
+
+
+def request_findings(req):
+    """draft.md#findings, request-level codes, written from the spec text (a second
+    implementation, so the Rust one is checked against something other than itself)."""
+    prof = PROFILES[req["category"]]
+    base = {b["id"]: b for b in prof["baseline"]}
+    custom = {c["id"]: c for c in req.get("custom_fields", [])}
+    out, bits = [], 0
+    for f in req["fields"]:
+        fid, params, e = f["id"], f.get("params", {}), CATALOG.get(f["id"])
+        if fid not in base:
+            out.append(MIN("MIN-001", fid))
+        level = None
+        if e and "granularity" in e:
+            levels = [l["id"] for l in e["granularity"]["levels"]]
+            level = params.get("granularity", e["granularity"]["default"])
+            if fid in base:
+                bl = base[fid].get("granularity", e["granularity"]["default"])
+                if levels.index(level) > levels.index(bl):
+                    out.append(MIN("MIN-002", fid, "granularity"))
+        if e and fid in base and "lines" in base[fid]:
+            lines = params.get("lines", e.get("defaults", {}).get("lines"))
+            if lines is not None and lines > base[fid]["lines"]:
+                out.append(MIN("MIN-003", fid, "lines"))
+        cls = custom[fid]["class"] if fid in custom else e["class"]
+        if cls == "S3":
+            out.append(MIN("MIN-006", fid, "s3"))
+        if "purpose" not in f:
+            out.append(MIN("MIN-007", fid, "missing"))
+        elif vague(f["purpose"]):
+            out.append(MIN("MIN-007", fid, "vague"))
+        if e and e["class"] == "S1":
+            if "granularity" in e:
+                bits += next(l["fingerprint_bits"] for l in e["granularity"]["levels"] if l["id"] == level)
+            else:
+                bits += e.get("fingerprint_bits", 0)
+    if req.get("budget", {}).get("max_bytes", 32768) > prof["max_bytes"]:
+        out.append({"code": "MIN-003", "reason": "budget"})
+    if bits > prof["fingerprint_max_bits"]:
+        out.append({"code": "MIN-005", "reason": "fingerprint"})
+    return out
+
+
+def finalize(expect, request, effective=None, trimmed=()):
+    """Adds what follows from the request: request-level findings (against the trimmed request
+    under auto-trim), the payload check, `blocking`, the policy, the effective budget and the
+    hand-written `trimmed` log."""
+    if expect["outcome"] != "ok":
+        return expect
+    eff = effective or request
+    d = expect["output"]["draft"]
+    d["policy"] = request.get("policy", "warn")
+    budget = eff.get("budget", {}).get("max_bytes", 32768)
+    d["budget"]["max_bytes"] = budget
+    fs = [dict(f) for f in d["findings"]] + request_findings(eff)
+    if d["budget"]["payload_bytes"] > budget:
+        fs.append({"code": "MIN-003", "reason": "payload"})
+    for f in fs:
+        f["blocking"] = d["policy"] == "strict"
+    d["findings"] = sorted(fs, key=lambda f: (f["code"], f.get("field", "").encode(), f.get("reason", "")))
+    d["trimmed"] = list(trimmed)
+    return expect
+
+
+def vec(id, description, input, expect, canaries=None, tags=None, spec=None, effective=None, trimmed=()):
+    expect = finalize(expect, input["request"], effective, trimmed) if "request" in input else expect
     v = {
         "schema": "icereport.vector/1", "id": id, "kind": "prepare", "description": description,
         "spec": spec or ["draft.md#scrubber"], "requires": {"catalog": "1.0.0"}, "fixed": FIXED,
@@ -243,6 +316,55 @@ VECTORS = [
         ok(draft("ui", [("attach.inputcaps", "dropped", "format", None)],
                  [MIN("MIN-004", "attach.inputcaps", "format")])),
         spec=["draft.md#output", "catalog.md#attachments-from-icesuite-libraries"]),
+
+    vec("prep-findings-purpose-s3", "Request-level findings come whether or not a value does: a missing purpose and a vague one (MIN-007), and an S3 field (MIN-006).",
+        {"request": req("ui", F("user.description"), F("attach.screenshot", "debug")), "values": {}},
+        ok(draft("ui", [("user.description", "absent", None, None), ("attach.screenshot", "absent", None, None)])),
+        spec=["draft.md#findings"]),
+
+    vec("prep-findings-fingerprint", "Exact hardware models together could fingerprint a device: their bits sum above the crash profile's threshold (MIN-005), and none is in the baseline (MIN-001).",
+        {"request": req("crash", F("hw.gpu", "graphics path", granularity="model"), F("hw.cpu", "instruction set bugs", granularity="model"),
+                        F("device.model", "device-specific bugs", granularity="model")), "values": {}},
+        ok(draft("crash", [("hw.gpu", "absent", None, None), ("hw.cpu", "absent", None, None), ("device.model", "absent", None, None)])),
+        spec=["draft.md#findings", "profiles.md#how-findings-use-the-profile"]),
+
+    vec("prep-policy-strict", "Under strict, every finding blocks submit(): here a baseline field asked for finer than the baseline (MIN-002).",
+        {"request": req("crash", F("app.version", "match the build"), F("os.version", "platform differences", granularity="full"), policy="strict"),
+         "values": {"app.version": "2.0.1", "os.version": "6.12.4"}},
+        ok(draft("crash", [("app.version", "kept", "2.0.1", None), ("os.version", "kept", "6.12.4", None, "full")])),
+        spec=["draft.md#policies"]),
+
+    vec("prep-policy-auto-trim", "Under auto-trim the request is fixed before collecting: a baseline field coarsened to the baseline level, a log cut to the baseline's lines, the budget lowered to the profile's; each change is logged and its finding is gone.",
+        {"request": req("crash", F("os.version", "platform differences", granularity="full"),
+                        F("log.tail", "events before the fault", lines=500), budget={"max_bytes": 65536}, policy="auto-trim"),
+         "values": {"os.version": "6.12.4", "log.tail": "start\nload config\ncrash"}},
+        ok(draft("crash", [("os.version", "kept", "6", None, "major"), ("log.tail", "kept", "start\nload config\ncrash", [])])),
+        effective=req("crash", F("os.version", "platform differences", granularity="major"),
+                      F("log.tail", "events before the fault", lines=200), budget={"max_bytes": 32768}, policy="auto-trim"),
+        trimmed=[{"action": "coarsen", "field": "os.version", "from": "full", "to": "major"},
+                 {"action": "lines", "field": "log.tail", "from": 500, "to": 200},
+                 {"action": "budget", "from": 65536, "to": 32768}],
+        spec=["draft.md#policies"]),
+
+    vec("prep-auto-trim-fingerprint", "Under auto-trim, S1 fields are coarsened one level at a time, the most identifying first, until the fingerprint clears the threshold; each field's log entry keeps its first and last level.",
+        {"request": req("network", F("os.version", "platform differences", granularity="full"),
+                        F("hw.gpu", "graphics path", granularity="model"), budget={"max_bytes": 16384}, policy="auto-trim"),
+         "values": {"os.version": "6.12.4", "hw.gpu": "ExampleCo-Vista-X100"}},
+        ok(draft("network", [("os.version", "kept", "6", None, "major"), ("hw.gpu", "kept", "ExampleCo-Vista", None, "family")])),
+        effective=req("network", F("os.version", "platform differences", granularity="major"),
+                      F("hw.gpu", "graphics path", granularity="family"), budget={"max_bytes": 16384}, policy="auto-trim"),
+        trimmed=[{"action": "coarsen", "field": "hw.gpu", "from": "model", "to": "family"},
+                 {"action": "coarsen", "field": "os.version", "from": "full", "to": "major"}],
+        spec=["draft.md#policies"]),
+
+    vec("prep-auto-trim-payload", "Under auto-trim, a payload over the budget loses kept fields outside the baseline, last first, until it fits.",
+        {"request": req("custom", F("app.version", "match the build"), F("error.message", "the error shown"),
+                        F("user.description", "what the user saw"), budget={"max_bytes": 1024}, policy="auto-trim"),
+         "values": {"app.version": "2.0.1", "error.message": "retry " * 170, "user.description": "It froze after the update"}},
+        ok(draft("custom", [("app.version", "kept", "2.0.1", None), ("error.message", "dropped", "trimmed", None),
+                            ("user.description", "kept", "It froze after the update", [])])),
+        trimmed=[{"action": "drop", "field": "error.message"}],
+        spec=["draft.md#policies"]),
 
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",

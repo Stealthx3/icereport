@@ -1,0 +1,82 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-findings-purpose-s3",
+  "kind": "prepare",
+  "description": "Request-level findings come whether or not a value does: a missing purpose and a vague one (MIN-007), and an S3 field (MIN-006).",
+  "spec": [
+    "draft.md#findings"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "ui",
+      "fields": [
+        {
+          "id": "user.description"
+        },
+        {
+          "id": "attach.screenshot",
+          "purpose": "debug"
+        }
+      ]
+    },
+    "values": {}
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "ui",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 2
+        },
+        "fields": [
+          {
+            "id": "user.description",
+            "class": "S2",
+            "status": "absent"
+          },
+          {
+            "id": "attach.screenshot",
+            "class": "S3",
+            "status": "absent"
+          }
+        ],
+        "ledger": [],
+        "summary": [],
+        "findings": [
+          {
+            "code": "MIN-006",
+            "field": "attach.screenshot",
+            "reason": "s3",
+            "blocking": false
+          },
+          {
+            "code": "MIN-007",
+            "field": "attach.screenshot",
+            "reason": "vague",
+            "blocking": false
+          },
+          {
+            "code": "MIN-007",
+            "field": "user.description",
+            "reason": "missing",
+            "blocking": false
+          }
+        ],
+        "trimmed": []
+      }
+    }
+  }
+}

@@ -46,23 +46,53 @@ A value of the wrong type is **not** an input error: that field is dropped with 
   ],
   "summary": [ { "type": "EMAIL", "count": 1 } ],
   "findings": [
-    { "code": "MIN-004", "field": "app.component", "reason": "detector" },
-    { "code": "MIN-008", "field": "user.description" }
+    { "code": "MIN-004", "field": "app.component", "reason": "detector", "blocking": false },
+    { "code": "MIN-008", "field": "user.description", "blocking": false }
   ]
 }
 ```
 
 - **`fields`**: one entry per requested field, in request order. `status` is `kept` (with `value`, and `level` for a laddered field), `dropped` (with `reason`) or `absent` (no value given).
-- **`reason`** for a dropped field: `type` (doesn't match its type, or a number with no exact form), `detector` (a validated S0/S1 value hit a detector, catalog.md), `size` (over the field's `max_bytes` after the line cap and after scrubbing), `depth` (JSON nested deeper than 32), `format` (an attachment format the field doesn't accept), `unsupported` (this build can't scrub the field with confidence yet: binaries, until metadata stripping lands).
+- **`reason`** for a dropped field: `type` (doesn't match its type, or a number with no exact form), `detector` (a validated S0/S1 value hit a detector, catalog.md), `size` (over the field's `max_bytes` after the line cap and after scrubbing), `depth` (JSON nested deeper than 32), `format` (an attachment format the field doesn't accept), `unsupported` (this build can't scrub the field with confidence yet: binaries, until metadata stripping lands), `trimmed` (dropped by `auto-trim` to fit the budget).
 - **`level`**: on a kept field with a granularity ladder, the level its value is at; values at a coarser level than the finest were generalized ([catalog.md](catalog.md#generalization)).
 - **`ledger`**: every replacement, never the original. `path` is a JSON Pointer to the string inside the field's scrubbed value (`""` for a string value), `part` is `value` or `key` (a JSON object key), `offset` and `length` are the placeholder's position in that scrubbed string in **UTF-8 bytes**. Ordered by field (request order), then path (bytewise), then `key` before `value`, then offset.
 - **`summary`**: replacements counted by type, sorted by type.
-- **`findings`**: sorted by code, then field. Phase 1 adds the remaining codes ([profiles.md](profiles.md)); this version raises:
-  - `MIN-003` (`reason: size`) for a field dropped for size;
-  - `MIN-004` with the drop `reason` for every other dropped field, and with `reason: low-confidence` for a kept field holding a replacement under confidence 70;
-  - `MIN-008` when `user.description` or `user.steps` needed any replacement.
+- **`findings`**: see [Findings](#findings).
+- **`trimmed`**: what `auto-trim` changed, in order (empty under the other policies). See [Policies](#policies).
 - **`budget.payload_bytes`**: the UTF-8 length of the RFC 8785 form of the payload, the object `{ <field id>: <scrubbed value> }` over kept fields.
 - **Numbers.** Conformance outputs carry only safe integers (vectors.md), so a number in a `json` or `attachment` value that isn't an integer within ±(2^53 − 1) travels as a **string** holding its RFC 8785 (ECMAScript) form: `1.5` → `"1.5"`, `1e21` → `"1e+21"`. A non-finite number drops the field (`type`).
+
+## Findings {#findings}
+
+Each finding has a `code`, the `field` it is about (absent for a report-wide finding), a `reason` where the code has several, and `blocking`. They are sorted by code, then field (report-wide first), then reason. Request-level findings depend only on what was asked for, measured against the category's profile ([profiles.md](profiles.md)), whether or not a value came; value-level ones come from scrubbing.
+
+| Code | `reason` | Raised when |
+| --- | --- | --- |
+| `MIN-001` | — | A requested field isn't in the category's baseline (custom fields never are) |
+| `MIN-002` | `granularity` | A baseline field with a ladder is requested at a finer level than the baseline's (the catalog default when the baseline names none) |
+| `MIN-003` | `lines` | A baseline log field asks for more lines than the baseline's `lines` |
+| `MIN-003` | `budget` | Report-wide: the request's budget is above the profile's `max_bytes` |
+| `MIN-003` | `payload` | Report-wide: the payload's RFC 8785 size is over the (effective) budget |
+| `MIN-003` | `size` | A field was dropped for size |
+| `MIN-004` | drop reason | A field was dropped for `type`, `detector`, `depth`, `format` or `unsupported` |
+| `MIN-004` | `low-confidence` | A kept field holds a replacement under confidence 70 |
+| `MIN-005` | `fingerprint` | Report-wide: the requested S1 fields' fingerprint bits at their requested levels sum above the profile's `fingerprint_max_bits` (a field's bits are its level's, or the entry's for an S1 field without a ladder; custom fields count 0 and carry MIN-001) |
+| `MIN-006` | `s3` | An S3 field is requested. It is sent only under an S3 consent token, with a preview; Phase 2 checks the token at `submit()`, so `prepare()` warns early |
+| `MIN-007` | `missing` / `vague` | No purpose, or a vague one: under 8 characters once trimmed, or (lower-cased, without trailing `.`, `!`, `?`) one of: analytics, bug, bugs, data, debug, debugging, diagnostic, diagnostics, fix, general, help, improve, improvement, improvements, info, information, logging, misc, n/a, na, needed, none, other, quality, required, support, tbd, telemetry, testing, todo |
+| `MIN-008` | — | `user.description` or `user.steps` needed any replacement |
+
+## Policies {#policies}
+
+- **`warn`** (default): every finding has `blocking: false`; the host decides.
+- **`strict`**: every finding has `blocking: true`; `submit()` (Phase 2) refuses the draft until each is acknowledged or fixed.
+- **`auto-trim`**: before collecting, `prepare()` applies the profile's fixes to the request, logging each in `trimmed`, then measures findings against the trimmed request (`blocking: false`):
+  1. `coarsen`: a baseline field requested finer than the baseline's level moves to it (`from`, `to`: levels);
+  2. `lines`: a baseline log field is cut to the baseline's `lines` (`from`, `to`: counts);
+  3. `budget`: a budget above the profile's `max_bytes` is lowered to it (`from`, `to`: bytes);
+  4. `coarsen` again, while the fingerprint is above the threshold: the S1 field with the most bits at its level that can still move down goes one level coarser (request order breaks ties). One `coarsen` entry per field keeps its first `from` and its last `to`;
+  5. after scrubbing, while the payload is over the budget: kept fields outside the baseline are dropped, last first (`drop`, reason `trimmed`, no finding of their own).
+
+  What can't be fixed this way (MIN-001, a fingerprint with nothing left to coarsen) stays as a finding.
 
 ## Scrubber {#scrubber}
 
