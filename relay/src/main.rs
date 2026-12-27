@@ -11,6 +11,7 @@ use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use std::collections::HashMap;
 use std::io::Read;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use zeroize::Zeroize;
 
 const UA: &str = "icereport-relay";
 
@@ -68,6 +69,9 @@ fn pem_to_der(pem: &str) -> Option<(bool, Vec<u8>)> {
             out.push(u8::try_from((bits >> n) & 0xff).ok()?);
         }
     }
+    let mut b64 = b64;
+    b64.zeroize();
+    bits.zeroize();
     Some((pkcs8, out))
 }
 
@@ -231,15 +235,20 @@ fn load_config() -> (String, App, Relay) {
     // Secrets come from the environment or files the operator controls, never from the config.
     let pem_path = std::env::var("ICEREPORT_RELAY_APP_KEY_FILE")
         .unwrap_or_else(|_| fail("set ICEREPORT_RELAY_APP_KEY_FILE to the App's private key"));
-    let pem = std::fs::read_to_string(pem_path).unwrap_or_else(|_| fail("can't read the App key"));
-    let (pkcs8, der) = pem_to_der(&pem).unwrap_or_else(|| fail("the App key isn't PEM"));
+    let mut pem =
+        std::fs::read_to_string(pem_path).unwrap_or_else(|_| fail("can't read the App key"));
+    let parsed = pem_to_der(&pem);
+    pem.zeroize();
+    let (pkcs8, mut der) = parsed.unwrap_or_else(|| fail("the App key isn't PEM"));
     let key = if pkcs8 {
         RsaKeyPair::from_pkcs8(&der)
     } else {
         RsaKeyPair::from_der(&der)
-    }
-    .unwrap_or_else(|_| fail("the App key isn't an RSA private key"));
-    let wk = std::env::var("ICEREPORT_RELAY_WITHDRAW_KEY")
+    };
+    // ring keeps its own copy of the key; ours is wiped as soon as it's parsed.
+    der.zeroize();
+    let key = key.unwrap_or_else(|_| fail("the App key isn't an RSA private key"));
+    let mut wk = std::env::var("ICEREPORT_RELAY_WITHDRAW_KEY")
         .ok()
         .filter(|h| h.len() == 64 && h.bytes().all(|c| c.is_ascii_hexdigit()))
         .unwrap_or_else(|| fail("set ICEREPORT_RELAY_WITHDRAW_KEY to 64 hex digits"));
@@ -247,6 +256,7 @@ fn load_config() -> (String, App, Relay) {
     for (i, b) in wbytes.iter_mut().enumerate() {
         *b = u8::from_str_radix(&wk[i * 2..i * 2 + 2], 16).unwrap_or(0);
     }
+    wk.zeroize();
     let config: ureq::config::Config = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(20)))
@@ -263,6 +273,7 @@ fn load_config() -> (String, App, Relay) {
         app,
         Relay::new(repos, WithdrawKey::new(wbytes), limits),
     )
+    // `wbytes` was copied into the WithdrawKey, which wipes itself on drop.
 }
 
 /// A per-client key: a salted SHA-256 of the address, the salt random per process and replaced

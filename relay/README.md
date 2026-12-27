@@ -24,7 +24,7 @@ A small, stateless server that lets a shipped app file GitHub issues without car
 | Variable | What |
 | --- | --- |
 | `ICEREPORT_RELAY_CONFIG` | Path to the config file |
-| `ICEREPORT_RELAY_APP_KEY_FILE` | Path to the App's private key (PEM, PKCS#1 or PKCS#8) |
+| `ICEREPORT_RELAY_APP_KEY_FILE` | Path to the App's private key (PEM, PKCS#1 or PKCS#8), mounted at runtime and never baked into the image; the relay wipes its copy once parsed and never logs it |
 | `ICEREPORT_RELAY_WITHDRAW_KEY` | 64 hex digits; signs the tokens apps use to withdraw a report. Keep it stable, or old reports can't be withdrawn |
 
 ```bash
