@@ -1,0 +1,101 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-regress-name-across-lines",
+  "kind": "prepare",
+  "description": "Regression: a known display name broken across a log line, or written surname first with a comma, must still match.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "log.tail",
+          "purpose": "events before the fault"
+        }
+      ]
+    },
+    "values": {
+      "log.tail": "owner Quinn, Avery\neditor Avery\nQuinn"
+    },
+    "known_values": [
+      {
+        "kind": "display_name",
+        "value": "Avery Quinn"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 46
+        },
+        "fields": [
+          {
+            "id": "log.tail",
+            "class": "S2",
+            "status": "kept",
+            "value": "owner <NAME#1>\neditor <NAME#1>"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "log.tail",
+            "path": "",
+            "part": "value",
+            "offset": 6,
+            "length": 8,
+            "type": "NAME",
+            "detector": "known.display_name",
+            "mode": "pseudonymize",
+            "confidence": 100
+          },
+          {
+            "field": "log.tail",
+            "path": "",
+            "part": "value",
+            "offset": 22,
+            "length": 8,
+            "type": "NAME",
+            "detector": "known.display_name",
+            "mode": "pseudonymize",
+            "confidence": 100
+          }
+        ],
+        "summary": [
+          {
+            "type": "NAME",
+            "count": 2
+          }
+        ],
+        "findings": [],
+        "trimmed": []
+      }
+    }
+  },
+  "canaries": [
+    "Quinn, Avery",
+    "Avery\nQuinn"
+  ],
+  "tags": [
+    "canary",
+    "evasion",
+    "regression"
+  ]
+}

@@ -29,7 +29,7 @@ CONF = {
     "pattern.phone": 75, "pattern.card": 95, "pattern.iban": 95, "pattern.ssn": 80, "pattern.gps": 85,
     "pattern.url_userinfo": 95, "pattern.url_query": 70, "path.home": 90, "path.unc": 90,
     "secret.prefix": 95, "secret.jwt": 95, "secret.private_key": 95, "secret.bearer": 95, "secret.kv": 95,
-    "json.secret_key": 95, "secret.entropy": 60,
+    "json.secret_key": 95, "secret.entropy": 60, "decode.base64": 90,
 }
 
 
@@ -365,6 +365,42 @@ VECTORS = [
                             ("user.description", "kept", "It froze after the update", [])])),
         trimmed=[{"action": "drop", "field": "error.message"}],
         spec=["draft.md#policies"]),
+
+    # Regression cases (CLAUDE.md: every leak becomes a permanent case before it is fixed),
+    # found while building the 1.6 evasion suite.
+    vec("prep-regress-homoglyph-known", "Regression: a known username written with a Cyrillic homoglyph (U+0430 for a) must still match.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "login by m\u0430rlowe failed"},
+         "known_values": [{"kind": "username", "value": "marlowe"}]},
+        ok(draft("crash", [("error.message", "kept", "login by <USERNAME#1> failed", [("", "value", "USERNAME", "known.username")])])),
+        canaries=["marlowe", "m\u0430rlowe"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-double-encoded-email", "Regression: a double percent-encoded @ (%2540) must not hide an address.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "contact rowan%2540example.org"}},
+        ok(draft("crash", [("error.message", "kept", "contact <EMAIL#1>", [("", "value", "EMAIL", "pattern.email")])])),
+        canaries=["rowan@example.org", "rowan%40example.org"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-json-escaped-url", "Regression: JSON-escaped slashes (\\/) must not hide URL credentials.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "fetch https:\\/\\/svc:hunter9x@example.com\\/v1"}},
+        ok(draft("crash", [("error.message", "kept", "fetch https://<CREDENTIALS>@example.com/v1",
+                            [("", "value", "CREDENTIALS", "pattern.url_userinfo")])])),
+        canaries=["hunter9x"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-name-across-lines", "Regression: a known display name broken across a log line, or written surname first with a comma, must still match.",
+        {"request": req("crash", F("log.tail", "events before the fault")),
+         "values": {"log.tail": "owner Quinn, Avery\neditor Avery\nQuinn"},
+         "known_values": [{"kind": "display_name", "value": "Avery Quinn"}]},
+        ok(draft("crash", [("log.tail", "kept", "owner <NAME#1>\neditor <NAME#1>",
+                            [("", "value", "NAME", "known.display_name")] * 2)])),
+        canaries=["Quinn, Avery", "Avery\nQuinn"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-base64-email", "Regression: an address inside a base64 token must be found; the whole token is replaced.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "payload cm93YW5AZXhhbXBsZS5vcmc= end"}},
+        ok(draft("crash", [("error.message", "kept", "payload <EMAIL#1> end", [("", "value", "EMAIL", "decode.base64")])])),
+        canaries=["rowan@example.org", "cm93YW5AZXhhbXBsZS5vcmc"], tags=["canary", "evasion", "regression"]),
 
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
