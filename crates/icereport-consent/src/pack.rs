@@ -901,11 +901,17 @@ mod tests {
     fn a_mode_alone_never_resolves() {
         // COPPA matches US-NY by name, but no non-mode pack covers New York.
         let set = PackSet::select(&["us-states@0.1.0", "coppa@0.1.0"]).unwrap();
-        assert_eq!(set.resolve("US-NY").unwrap_err().reason, "no pack covers the region");
+        assert_eq!(
+            set.resolve("US-NY").unwrap_err().reason,
+            "no pack covers the region"
+        );
         assert!(set.resolve("US-CA").is_ok());
         // A * mode with no non-mode pack for Japan.
         let set = PackSet::select(&["gdpr@0.1.0", "health-mode@0.1.0"]).unwrap();
-        assert_eq!(set.resolve("JP").unwrap_err().reason, "no pack covers the region");
+        assert_eq!(
+            set.resolve("JP").unwrap_err().reason,
+            "no pack covers the region"
+        );
         // A set of modes only fails even for an unknown region.
         let set = PackSet::select(&["coppa@0.1.0", "children-mode@0.1.0"]).unwrap();
         assert!(set.resolve("unknown").is_err());
