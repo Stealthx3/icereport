@@ -50,7 +50,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [x] **1.5** Minimization findings MIN-001 to MIN-008; `warn`, `strict` and `auto-trim` (26 Dec, draft.md#findings and #policies; MIN-006 warns on every S3 field until Phase 2's token)
 - [x] **1.6** Synthetic corpus, canary harness, property tests, evasion suite (26 Dec: `tests/corpus.rs`, 4,000 labeled samples in 25 locales, every recall class at 100 % with zero canary leaks, PII-free text 100 % unchanged, 22-case evasion suite, proptest injection; 13 regression vectors)
 - [x] **1.7** cargo-fuzz targets with the canary oracle; nightly fuzzing (26 Dec: 4 targets in `fuzz/`, shared oracles, `scripts/fuzz.sh`, `.github/workflows/fuzz.yml`)
-- [ ] **1.8** Gate: recall targets met on the corpus; zero canary leaks; nightly fuzzing running (evidence 26 Dec: `docs/PROGRESS.md` → Phase 1 gate; waiting for the owner)
+- [x] **1.8** Gate: recall targets met on the corpus; zero canary leaks; nightly fuzzing running (evidence 26 Dec: `docs/PROGRESS.md` → Phase 1 gate; accepted by the owner 27 Dec)
 
 ### Phase 2 — Consent toolkit
 
@@ -59,7 +59,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [ ] **2.3** Notice generator with localizable strings
 - [ ] **2.4** Rule packs: Strategy A, GDPR, US states, COPPA, DPDP, PIPL; children and health modes
 - [ ] **2.5** Signal readers (GPC, OS diagnostics toggles, managed policy)
-- [ ] **2.6** Replace the core's own SHA-256/HMAC (`icereport-core::sha256`, pseudonyms) with the reviewed crypto crate chosen for 2.1, so the project has one implementation; every `prepare` vector stays byte-identical (coordinator's condition, 26 Dec)
+- [x] **2.6** Replace the core's own SHA-256/HMAC (`icereport-core::sha256`, pseudonyms) with the reviewed crypto crate chosen for 2.1, so the project has one implementation; every `prepare` vector stays byte-identical (coordinator's condition, 26 Dec)
 - [ ] **2.7** Gate: golden tests for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens
 
 ### Phase 3 — GitHub connector and relay

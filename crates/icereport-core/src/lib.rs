@@ -23,7 +23,6 @@ pub mod normalize;
 pub mod prepare;
 pub mod request;
 pub mod scrub;
-pub mod sha256;
 
 pub use catalog::Catalog;
 pub use prepare::{Draft, prepare, prepare_input};
