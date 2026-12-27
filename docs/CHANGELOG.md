@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Consent: `icereport.token/1` tokens, the `icereport.ledger/1` consent ledger, rule-pack resolution, and the `submit()` gate with 34 `consent` vectors.
 - Rule packs 0.1.0 (draft): GDPR, US states, COPPA, DPDP, PIPL, children mode and health mode, with 20 golden vectors.
 - Notice generator (`icereport.notice/1`) with localizable string tables (English shipped) and golden notices per rule pack.
+- Signal readers: platform values to GPC, OS diagnostics, managed policy and GPP signals, with golden vectors per signal.
 
 ### Changed
 - Pseudonym HMAC now uses RustCrypto `sha2`/`hmac`; the core's own SHA-256 module is removed (output unchanged).
