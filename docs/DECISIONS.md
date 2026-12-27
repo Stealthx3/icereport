@@ -15,6 +15,9 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-11-21** · decision · NER and OCR plugins: after v1.0 — _why:_ launch relies on known-value matching, patterns and residual-risk findings
 - **2026-11-21** · decision · Phase gates: stop at every gate — _why:_ push the phase, open a PR, wait for maintainer approval before the next
 - **2026-11-21** · decision · Plan documents: local only (`planning/`, git-ignored) — _why:_ the public summary lives in the README, `docs/PLAN.md` and the progress page
+- **2026-12-26** · decision · Phase 0 gate accepted by the owner ("Accept, schedule (a)", in the coordinating session; sitting queue row 77): spec and threat model reviewed, **`icereport.vector/1` frozen** (changes now need `icereport.vector/2`)
+- **2026-12-26** · decision · Schedule (a): a **consumer-ready 0.x** for the IceSuite 2.0 apps (Phases 0–3, plus the C ABI and the IceBreaker and IceFin Player bindings from Phase 4), then **v1.0 after the external review** — _why:_ the plan's 23 weeks don't fit the suite's forecast; IceBreaker 2.0 waits for that 0.x, not for 1.0
+- **2026-12-26** · decision · Repository `Stealthx3/icereport` created public and empty (owner's "Create all seven"); `main` pushed at e389a12; work now goes to the coordinating session as PRs — closes the 2026-11-21 open question on public vs private
 
 ## Log
 
@@ -43,8 +46,9 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-12-25** · decision · The core crates (spec, core, consent) have no third-party dependencies in Phase 0; `scripts/check-core-purity.sh` fails on std::fs/net/process/thread/env, async or unsafe in their sources and on any dependency outside `scripts/core-deps.allow`; `deny.toml` bans network and async crates workspace-wide for now — _why:_ CLAUDE.md engineering rules, P6, threat T72 — _by claude_, veto open
 - **2026-12-25** · decision · Lab guest `lab-icereport-main` is a VM (VM Lab §2 rule 3: live console), debian13 base, 4 vCPU / 6 GB / 30 GB in VMDisks; LXC was close (plain userspace Rust) — _by claude_, veto open
 - **2026-12-25** · action · Phase 0 built on `phase-0/foundations`: spec (request, catalog, profiles, rule packs, vectors), 28 validate vectors, threat model 0.1, Cargo workspace (8 placeholder crates), licences, CI workflow, lab guest, `scripts/gate.sh` — gate PASS in the guest; evidence in docs/PROGRESS.md
+- **2026-12-26** · action · Synthetic canary from commit 14b36c3 allow-listed in `.pii-redaction.json` so full-history scans pass (no history rewrite); first CI run on `main` green (4 jobs)
+- **2026-12-26** · approval · Phase 0 gate accepted with schedule (a); Phase 1 may start
 
 ## Open questions
 
 - **2026-11-21** · open · Budget outside counsel to review Strategy A and the GDPR, US and COPPA rule packs? — needed before Phase 5
-- **2026-11-21** · open · Should the GitHub repo be public from Phase 0, or private until v1.0? — the 24 Dec brief says public; parked for the owner with repository creation (sitting queue row 74)
