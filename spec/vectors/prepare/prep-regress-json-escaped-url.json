@@ -1,0 +1,83 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-regress-json-escaped-url",
+  "kind": "prepare",
+  "description": "Regression: JSON-escaped slashes (\\/) must not hide URL credentials.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        }
+      ]
+    },
+    "values": {
+      "error.message": "fetch https:\\/\\/svc:hunter9x@example.com\\/v1"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 62
+        },
+        "fields": [
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "kept",
+            "value": "fetch https://<CREDENTIALS>@example.com/v1"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 14,
+            "length": 13,
+            "type": "CREDENTIALS",
+            "detector": "pattern.url_userinfo",
+            "mode": "redact",
+            "confidence": 95
+          }
+        ],
+        "summary": [
+          {
+            "type": "CREDENTIALS",
+            "count": 1
+          }
+        ],
+        "findings": [],
+        "trimmed": []
+      }
+    }
+  },
+  "canaries": [
+    "hunter9x"
+  ],
+  "tags": [
+    "canary",
+    "evasion",
+    "regression"
+  ]
+}

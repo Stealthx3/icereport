@@ -44,11 +44,11 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 ### Phase 1 — Core and scrubber
 
 - [x] **1.1** `prepare()` and `Draft`; request validation against the catalog (26 Dec: 28 `validate` and 16 `prepare` vectors pass; draft format `icereport.draft/1` in spec/draft.md)
-- [ ] **1.2** Pull-only collectors and host-supplied values
+- [x] **1.2** Host-supplied values, through `prepare()`'s `values` (done 26 Dec). **Proposed 26 Dec, for the coordinator to accept:** the pull-only platform collectors move to 4.2. The core has no OS access (P6), so a collector can only live in a binding: it fills the `source: platform` fields the host left empty, through the same `values`, and the core treats its output like the host's. 4.2 is inside the 0.x scope (§3), so the 0.x scope is unchanged
 - [x] **1.3** Scrubber stages: normalize, parse, known values, paths, patterns, secrets; the allowlist pass (26 Dec; frame-aware stack-trace parsing and more national-id and phone formats grow with the corpus in 1.6)
 - [x] **1.4** Replacement modes and the redaction ledger (26 Dec: pseudonymize, redact, the ledger, and generalization down every granularity ladder, catalog.md#generalization)
 - [x] **1.5** Minimization findings MIN-001 to MIN-008; `warn`, `strict` and `auto-trim` (26 Dec, draft.md#findings and #policies; MIN-006 warns on every S3 field until Phase 2's token)
-- [ ] **1.6** Synthetic corpus, canary harness, property tests, evasion suite
+- [x] **1.6** Synthetic corpus, canary harness, property tests, evasion suite (26 Dec: `tests/corpus.rs`, 4,000 labeled samples in 25 locales, every recall class at 100 % with zero canary leaks, PII-free text 100 % unchanged, 22-case evasion suite, proptest injection; 13 regression vectors)
 - [ ] **1.7** cargo-fuzz targets with the canary oracle; nightly fuzzing
 - [ ] **1.8** Gate: recall targets met on the corpus; zero canary leaks; nightly fuzzing running
 
@@ -74,7 +74,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 ### Phase 4 — Bindings and packaging
 
 - [ ] **4.1** C ABI and header (cbindgen); WASM component and browser build
-- [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase
+- [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase; each with its pull-only platform collectors for the `source: platform` fields (moved from 1.2)
 - [ ] **4.3** Kotlin, Swift, Python, .NET, Go, Flutter, React Native
 - [ ] **4.4** Platform matrix CI
 - [ ] **4.5** Gate: conformance suite byte-identical on every binding and platform

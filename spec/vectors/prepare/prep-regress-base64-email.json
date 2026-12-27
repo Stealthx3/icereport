@@ -1,0 +1,84 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-regress-base64-email",
+  "kind": "prepare",
+  "description": "Regression: an address inside a base64 token must be found; the whole token is replaced.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        }
+      ]
+    },
+    "values": {
+      "error.message": "payload cm93YW5AZXhhbXBsZS5vcmc= end"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 41
+        },
+        "fields": [
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "kept",
+            "value": "payload <EMAIL#1> end"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 8,
+            "length": 9,
+            "type": "EMAIL",
+            "detector": "decode.base64",
+            "mode": "pseudonymize",
+            "confidence": 90
+          }
+        ],
+        "summary": [
+          {
+            "type": "EMAIL",
+            "count": 1
+          }
+        ],
+        "findings": [],
+        "trimmed": []
+      }
+    }
+  },
+  "canaries": [
+    "rowan@example.org",
+    "cm93YW5AZXhhbXBsZS5vcmc"
+  ],
+  "tags": [
+    "canary",
+    "evasion",
+    "regression"
+  ]
+}

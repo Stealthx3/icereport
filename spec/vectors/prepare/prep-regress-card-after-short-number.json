@@ -1,0 +1,82 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "prep-regress-card-after-short-number",
+  "kind": "prepare",
+  "description": "Regression: a short number before a spaced card (wl_surface@374) must not start the match, which left the card's last group in the output.",
+  "spec": [
+    "draft.md#scrubber"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "fixed": {
+    "report_key": "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff",
+    "now": "2026-12-26T12:00:00.000Z",
+    "nonce": "00112233445566778899aabbccddeeff"
+  },
+  "input": {
+    "request": {
+      "schema": "icereport.request/1",
+      "category": "crash",
+      "fields": [
+        {
+          "id": "error.message",
+          "purpose": "the error shown"
+        }
+      ]
+    },
+    "values": {
+      "error.message": "wl_surface@374 4556 0000 0008 0002 committed"
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "draft": {
+        "schema": "icereport.draft/1",
+        "category": "crash",
+        "policy": "warn",
+        "budget": {
+          "max_bytes": 32768,
+          "payload_bytes": 51
+        },
+        "fields": [
+          {
+            "id": "error.message",
+            "class": "S2",
+            "status": "kept",
+            "value": "wl_surface@374 <CARD> committed"
+          }
+        ],
+        "ledger": [
+          {
+            "field": "error.message",
+            "path": "",
+            "part": "value",
+            "offset": 15,
+            "length": 6,
+            "type": "CARD",
+            "detector": "pattern.card",
+            "mode": "redact",
+            "confidence": 95
+          }
+        ],
+        "summary": [
+          {
+            "type": "CARD",
+            "count": 1
+          }
+        ],
+        "findings": [],
+        "trimmed": []
+      }
+    }
+  },
+  "canaries": [
+    "4556 0000 0008 0002"
+  ],
+  "tags": [
+    "canary",
+    "regression"
+  ]
+}

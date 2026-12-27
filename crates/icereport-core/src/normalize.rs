@@ -8,7 +8,15 @@ use unicode_normalization::UnicodeNormalization;
 /// Normalizes `input` for scanning. The result is also what the payload carries.
 #[must_use]
 pub fn normalize(input: &str) -> String {
-    let decoded = decode_escapes(input);
+    // Up to three passes, so double and triple encoding (`%2540`) can't hide a character.
+    let mut decoded = decode_escapes(input);
+    for _ in 0..2 {
+        let next = decode_escapes(&decoded);
+        if next == decoded {
+            break;
+        }
+        decoded = next;
+    }
     decoded.nfkc().filter(|c| !is_invisible(*c)).collect()
 }
 
@@ -62,6 +70,7 @@ fn decode_escapes(input: &str) -> String {
             b'\\' if b.get(i + 1) == Some(&b'x') => {
                 hex_n(&b[i + 2..], 2).and_then(printable).map(|c| (c, 4))
             }
+            b'\\' if b.get(i + 1) == Some(&b'/') => Some(('/', 2)),
             b'%' => hex_n(&b[i + 1..], 2).and_then(printable).map(|c| (c, 3)),
             _ => None,
         };
@@ -90,7 +99,9 @@ mod tests {
         assert_eq!(normalize("50%20off"), "50%20off"); // %20 is a space: not decoded
         assert_eq!(normalize("C:\\users\\x"), "C:\\users\\x");
         assert_eq!(normalize("\\u000a"), "\\u000a");
-        assert_eq!(normalize("%2541"), "%41"); // one pass, not recursive
+        assert_eq!(normalize("%2541"), "A"); // up to three passes
+        assert_eq!(normalize("%252541"), "A");
+        assert_eq!(normalize("http:\\/\\/x"), "http://x");
     }
 
     #[test]

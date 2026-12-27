@@ -29,7 +29,7 @@ CONF = {
     "pattern.phone": 75, "pattern.card": 95, "pattern.iban": 95, "pattern.ssn": 80, "pattern.gps": 85,
     "pattern.url_userinfo": 95, "pattern.url_query": 70, "path.home": 90, "path.unc": 90,
     "secret.prefix": 95, "secret.jwt": 95, "secret.private_key": 95, "secret.bearer": 95, "secret.kv": 95,
-    "json.secret_key": 95, "secret.entropy": 60,
+    "json.secret_key": 95, "secret.entropy": 60, "decode.base64": 90,
 }
 
 
@@ -365,6 +365,113 @@ VECTORS = [
                             ("user.description", "kept", "It froze after the update", [])])),
         trimmed=[{"action": "drop", "field": "error.message"}],
         spec=["draft.md#policies"]),
+
+    # Regression cases (CLAUDE.md: every leak becomes a permanent case before it is fixed),
+    # found while building the 1.6 evasion suite.
+    vec("prep-regress-homoglyph-known", "Regression: a known username written with a Cyrillic homoglyph (U+0430 for a) must still match.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "login by m\u0430rlowe failed"},
+         "known_values": [{"kind": "username", "value": "marlowe"}]},
+        ok(draft("crash", [("error.message", "kept", "login by <USERNAME#1> failed", [("", "value", "USERNAME", "known.username")])])),
+        canaries=["marlowe", "m\u0430rlowe"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-double-encoded-email", "Regression: a double percent-encoded @ (%2540) must not hide an address.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "contact rowan%2540example.org"}},
+        ok(draft("crash", [("error.message", "kept", "contact <EMAIL#1>", [("", "value", "EMAIL", "pattern.email")])])),
+        canaries=["rowan@example.org", "rowan%40example.org"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-json-escaped-url", "Regression: JSON-escaped slashes (\\/) must not hide URL credentials.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "fetch https:\\/\\/svc:hunter9x@example.com\\/v1"}},
+        ok(draft("crash", [("error.message", "kept", "fetch https://<CREDENTIALS>@example.com/v1",
+                            [("", "value", "CREDENTIALS", "pattern.url_userinfo")])])),
+        canaries=["hunter9x"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-name-across-lines", "Regression: a known display name broken across a log line, or written surname first with a comma, must still match.",
+        {"request": req("crash", F("log.tail", "events before the fault")),
+         "values": {"log.tail": "owner Quinn, Avery\neditor Avery\nQuinn"},
+         "known_values": [{"kind": "display_name", "value": "Avery Quinn"}]},
+        ok(draft("crash", [("log.tail", "kept", "owner <NAME#1>\neditor <NAME#1>",
+                            [("", "value", "NAME", "known.display_name")] * 2)])),
+        canaries=["Quinn, Avery", "Avery\nQuinn"], tags=["canary", "evasion", "regression"]),
+
+    vec("prep-regress-base64-email", "Regression: an address inside a base64 token must be found; the whole token is replaced.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "payload cm93YW5AZXhhbXBsZS5vcmc= end"}},
+        ok(draft("crash", [("error.message", "kept", "payload <EMAIL#1> end", [("", "value", "EMAIL", "decode.base64")])])),
+        canaries=["rowan@example.org", "cm93YW5AZXhhbXBsZS5vcmc"], tags=["canary", "evasion", "regression"]),
+
+    # Found by the 1.6 corpus and property tests.
+    vec("prep-regress-unspaced-name", "Regression: a known name inside text written without spaces (Chinese) must match without word boundaries.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "用户王伟登录失败"},
+         "known_values": [{"kind": "display_name", "value": "王伟"}]},
+        ok(draft("crash", [("error.message", "kept", "用户<NAME#1>登录失败", [("", "value", "NAME", "known.display_name")])])),
+        canaries=["用户王伟登录失败"], tags=["canary", "locale-zh", "regression"]),
+
+    vec("prep-regress-greek-final-sigma", "Regression: a Greek name in capitals must match its known lower-case form, final sigma included.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "by ΝΊΚΟΣ ΠΑΠΑΔΟΠΟΎΛΟΥ"},
+         "known_values": [{"kind": "display_name", "value": "Νίκος Παπαδοπούλου"}]},
+        ok(draft("crash", [("error.message", "kept", "by <NAME#1>", [("", "value", "NAME", "known.display_name")])])),
+        canaries=["ΝΊΚΟΣ ΠΑΠΑΔΟΠΟΎΛΟΥ", "Παπαδοπούλου"], tags=["canary", "locale-el", "regression"]),
+
+    vec("prep-regress-multiword-surname", "Regression: a two-word surname written first, with a comma, must match.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "lookup de Vries, Daan failed"},
+         "known_values": [{"kind": "display_name", "value": "Daan de Vries"}]},
+        ok(draft("crash", [("error.message", "kept", "lookup <NAME#1> failed", [("", "value", "NAME", "known.display_name")])])),
+        canaries=["de Vries, Daan", "de Vries"], tags=["canary", "locale-nl", "regression"]),
+
+    vec("prep-regress-entropy-secret", "Regression: an unprefixed 40-character random token at 4.43 bits per character must be redacted (low confidence: MIN-004).",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "retry for mLmxRyVSnm2makQXmHjCqrCEyLRQQppM4O9oCymw"}},
+        ok(draft("crash", [("error.message", "kept", "retry for <SECRET>", [("", "value", "SECRET", "secret.entropy")])],
+                 [MIN("MIN-004", "error.message", "low-confidence")])),
+        canaries=["mLmxRyVSnm2makQXmHjCqrCEyLRQQppM4O9oCymw"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-before-number", "Regression: a card number followed by another number must still be found.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "#23 5503890455915491 0x0760d3eb0b6d in paint"}},
+        ok(draft("crash", [("error.message", "kept", "#23 <CARD> 0x0760d3eb0b6d in paint", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["5503890455915491"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-after-number", "Regression: a card number right after another number (one digit run) must still be found.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "frame 27 3523 0199 5133 6322 0x1e8b"}},
+        ok(draft("crash", [("error.message", "kept", "frame 27 <CARD> 0x1e8b", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["3523 0199 5133 6322"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-after-word", "Regression: digits ending a word (sha256) must not start a card match, which left the card's last group in the output.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "sha256 4539 0000 0003 0009 74c7"}},
+        ok(draft("crash", [("error.message", "kept", "sha256 <CARD> 74c7", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["4539 0000 0003 0009"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-after-short-number", "Regression: a short number before a spaced card (wl_surface@374) must not start the match, which left the card's last group in the output.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "wl_surface@374 4556 0000 0008 0002 committed"}},
+        ok(draft("crash", [("error.message", "kept", "wl_surface@374 <CARD> committed", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["4556 0000 0008 0002"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-mixed-separators", "Regression: a four-digit number and a space before a dashed card must not start the match (one separator per card), which left the card's last group in the output.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "cache: 4021 5105-0000-0000-0003 entries"}},
+        ok(draft("crash", [("error.message", "kept", "cache: 4021 <CARD> entries", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["5105-0000-0000-0003"], tags=["canary", "regression"]),
+
+    vec("prep-regress-card-overlapped-by-id", "Regression: a 4-4-4 digit run passing the Aadhaar check just before a card took the overlap and left the card's last groups in the output.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "cache: 9109 4215 0021 6514 2257 entries"}},
+        ok(draft("crash", [("error.message", "kept", "cache: 9109 <CARD> entries", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["4215 0021 6514 2257"], tags=["canary", "regression"]),
+
+    vec("prep-regress-overlapping-cards", "Regression: a digit run holding two overlapping valid cards (3613 5154 9600 1173 3233) must be replaced whole, not just the first card.",
+        {"request": req("crash", F("error.message", "the error shown")),
+         "values": {"error.message": "cache: 3613 5154 9600 1173 3233 entries"}},
+        ok(draft("crash", [("error.message", "kept", "cache: <CARD> entries", [("", "value", "CARD", "pattern.card")])])),
+        canaries=["5154 9600 1173 3233", "3613 5154 9600 1173"], tags=["canary", "regression"]),
 
     # prep-granularity-pending is retired (generalization landed); its id is not reused.
     vec("prep-generalize-hardware", "Hardware values supplied at their finest level are generalized to the requested (or default) level, which the draft records; the finest level is kept as given.",
