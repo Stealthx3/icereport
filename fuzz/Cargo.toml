@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# cargo-fuzz targets (PLAN 1.7). A separate workspace, built with a nightly toolchain:
+#   cargo +nightly fuzz run <target>     (from this folder; see scripts/fuzz.sh)
+# The oracles live in crates/icereport-core/tests/support/oracles.rs, shared with the stable
+# replay test (tests/fuzz_regressions.rs).
+[package]
+name = "icereport-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+icereport-core = { path = "../crates/icereport-core" }
+unicode-normalization = { version = "0.1", default-features = false }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "json_roundtrip"
+path = "fuzz_targets/json_roundtrip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "request_parse"
+path = "fuzz_targets/request_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "prepare_input"
+path = "fuzz_targets/prepare_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scrub_canary"
+path = "fuzz_targets/scrub_canary.rs"
+test = false
+doc = false
+bench = false
