@@ -8,7 +8,7 @@
   "required": ["schema", "method", "url", "headers"],
   "properties": {
     "schema": { "const": "icereport.http/1" },
-    "method": { "enum": ["GET", "POST", "DELETE", "OPEN"] },
+    "method": { "enum": ["GET", "POST", "PATCH", "DELETE", "OPEN"] },
     "url": { "type": "string", "pattern": "^https://[^\\s#]+$", "maxLength": 8000 },
     "headers": {
       "type": "array",

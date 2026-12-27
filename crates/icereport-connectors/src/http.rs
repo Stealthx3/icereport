@@ -12,6 +12,8 @@ pub enum Method {
     Get,
     /// An HTTP `POST`.
     Post,
+    /// An HTTP `PATCH`.
+    Patch,
     /// An HTTP `DELETE`.
     Delete,
     /// Open `url` in the user's browser (the user sends the report themselves).
@@ -25,6 +27,7 @@ impl Method {
         match self {
             Self::Get => "GET",
             Self::Post => "POST",
+            Self::Patch => "PATCH",
             Self::Delete => "DELETE",
             Self::Open => "OPEN",
         }

@@ -61,3 +61,30 @@ A `security` report to a public repository without private vulnerability reporti
 ### Fingerprint {#fingerprint}
 
 The first 16 hex digits of SHA-256 over `icereport.fingerprint/1\n{category}\n{signature}`. The signature is the scrubbed `error.stacktrace`'s first 12 non-empty lines, each trimmed, with digit runs replaced by `0` and whitespace runs by one space; without a stack trace, the kept `error.kind`, `error.code` and the first line of `error.message`, normalized the same way, one per line. No signature, no fingerprint. Built from scrubbed values only, it says nothing a report wouldn't (T46); the relay uses it to find an open duplicate.
+
+## After the first request {#responses}
+
+Each step is still a request description or a parsed response; the host runs the requests.
+
+### Receipts: `icereport.receipt/1`
+
+`{schema, receipt_id, destination: "github:{owner}/{repo}", route, number?, ghsa?, url?, withdraw_token?}`. `route` is `issue`, `comment`, `private_vulnerability_report` or `url`. The receipt id is the consent decision's random id; nothing in a receipt names the user. The connector reads it from the response to the sending request: an issue's `number` and `html_url` (201), a comment's `id`, a private report's `ghsa_id`, or the relay's `icereport.relay-response/1` (`route`, `number`, `ghsa`, `withdraw_token`). A prefilled URL has no response, so its receipt has no number. A failed or malformed response is an error carrying the status code at most, never the response body.
+
+### Dedupe (token mode) {#dedupe}
+
+1. `GET https://api.github.com/search/issues?q=repo:{owner}/{repo} is:issue is:open in:body "icereport:fingerprint={fp}"&per_page=1`, only for a draft with a fingerprint and not a private vulnerability report.
+2. Read the first match's number, if any.
+3. A match: `POST …/issues/{n}/comments` with the rendered body under a `<!-- icereport:duplicate -->` line. No match: the ordinary issue request.
+
+Relay mode dedupes on the relay; a prefilled URL can't.
+
+### Withdraw {#withdraw}
+
+| Route | Request |
+| --- | --- |
+| `issue` (token) | `PATCH …/issues/{n}`: title `[withdrawn]`, a fixed notice as the body, closed as not planned |
+| `comment` (token) | `PATCH …/issues/comments/{id}` with the notice as the body |
+| `issue`, `comment` (relay) | `POST {relay_url}` with `{schema: "icereport.relay/1", action: "withdraw", repo, route, number, withdraw_token}`; the relay checks the token it issued |
+| `private_vulnerability_report`, `url` | None: only maintainers can close a private report, and the user filed a prefilled URL themselves |
+
+A receipt for another destination is never withdrawn. **Limit:** GitHub keeps an issue's edit history, so replaced text stays visible to people who can see the history until a maintainer deletes the issue or the history. The notice and the data-subject guide say so.

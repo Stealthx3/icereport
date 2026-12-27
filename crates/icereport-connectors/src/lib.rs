@@ -6,10 +6,12 @@
 #![forbid(unsafe_code)]
 
 pub mod github;
+pub mod github_flow;
 pub mod http;
 pub mod markdown;
 
 pub use github::GitHub;
+pub use github_flow::{Receipt, ResponseError, Route};
 pub use http::{HttpRequest, Method};
 
 use icereport_core::json::Value;
