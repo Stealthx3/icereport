@@ -290,6 +290,7 @@ dependencies = [
  "ring",
  "tiny_http",
  "ureq",
+ "zeroize",
 ]
 
 [[package]]

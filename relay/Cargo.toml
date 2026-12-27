@@ -19,6 +19,7 @@ icereport-core = { path = "../crates/icereport-core" }
 tiny_http = "0.12"
 ureq = "3"
 ring = "0.17"
+zeroize = "1"
 
 [dev-dependencies]
 # The end-to-end example (examples/e2e.rs) goes through consent and submit().
