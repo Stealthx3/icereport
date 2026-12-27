@@ -93,12 +93,21 @@ impl<'a> Scrubber<'a> {
                 .then((b.end - b.start).cmp(&(a.end - a.start)))
                 .then(a.stage.cmp(&b.stage))
         });
+        // Take hits by start; a hit overlapping the last one taken and running past it extends
+        // that one, so no part of any detected value is left unreplaced.
         let mut taken: Vec<Hit> = Vec::new();
-        let mut last_end = 0;
         for h in all {
-            if h.start >= last_end && h.end > h.start {
-                last_end = h.end;
-                taken.push(h);
+            if h.end <= h.start {
+                continue;
+            }
+            match taken.last_mut() {
+                Some(last) if h.start < last.end => {
+                    if h.end > last.end {
+                        last.end = h.end;
+                        last.canonical = None;
+                    }
+                }
+                _ => taken.push(h),
             }
         }
         taken
@@ -114,12 +123,18 @@ impl<'a> Scrubber<'a> {
             let mut inner = detect::known_values(&inner_text, self.known);
             inner.extend(detect::paths(&inner_text));
             inner.extend(detect::patterns(&inner_text));
-            inner.extend(detect::secrets(&inner_text).into_iter().filter(|h| h.detector != "secret.entropy"));
-            if let Some(first) = inner.iter().min_by_key(|h| (h.start, core::cmp::Reverse(h.end))) {
-                let canonical = first
-                    .canonical
-                    .clone()
-                    .unwrap_or_else(|| detect::canonical(first.kind, &inner_text[first.start..first.end]));
+            inner.extend(
+                detect::secrets(&inner_text)
+                    .into_iter()
+                    .filter(|h| h.detector != "secret.entropy"),
+            );
+            if let Some(first) = inner
+                .iter()
+                .min_by_key(|h| (h.start, core::cmp::Reverse(h.end)))
+            {
+                let canonical = first.canonical.clone().unwrap_or_else(|| {
+                    detect::canonical(first.kind, &inner_text[first.start..first.end])
+                });
                 out.push(Hit {
                     start: s,
                     end: e,
