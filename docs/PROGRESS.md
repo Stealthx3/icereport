@@ -7,7 +7,7 @@ The public progress page. Each phase ends at a gate the maintainer must approve 
 | Phase | Scope | Estimate | Status | Gate result |
 | --- | --- | --- | --- | --- |
 | 0 · Foundations | Wire schema, field catalog, category profiles, threat model, rule-pack format, workspace and CI, licenses, dev lab guest | 2 weeks | Done | Accepted 2026-12-26; vector format frozen |
-| 1 · Core and scrubber | `prepare()`/`Draft`, pull-only collectors, scrubber stages 1 to 6 plus the allowlist, redaction ledger, MIN-001 to MIN-008, corpus and canary harness, fuzzing | 6 weeks | In progress | — |
+| 1 · Core and scrubber | `prepare()`/`Draft`, pull-only collectors, scrubber stages 1 to 6 plus the allowlist, redaction ledger, MIN-001 to MIN-008, corpus and canary harness, fuzzing | 6 weeks | Gate evidence ready (2026-12-26); waiting for the maintainer | See below |
 | 2 · Consent toolkit | ConsentToken, ledger, notice generator, signal readers, rule packs (Strategy A, GDPR, US states, COPPA, DPDP, PIPL), children and health modes | 4 weeks | Not started | — |
 | 3 · GitHub connector and relay | Sans-I/O connector, relay / direct token / prefilled URL modes, issue rendering, dedupe, private security route, self-host relay template | 3 weeks | Not started | — |
 | 4 · Bindings and packaging | C ABI and WASM, Argosy Desktop and Icefin Player bindings, then Kotlin, Swift, Python, .NET, Go, Flutter, React Native; platform matrix CI | 5 weeks | Not started | — |
@@ -23,6 +23,25 @@ The public progress page. Each phase ends at a gate the maintainer must approve 
 | 3 | End-to-end report filed on a test repo through all three transport modes |
 | 4 | Conformance suite byte-identical on every binding and platform |
 | 5 | Zero known leaks; review findings closed; core under 1.5 MB per target |
+
+## Phase 1 gate (2026-12-26)
+
+Pass criteria: recall targets met on the corpus; zero canary leaks; nightly fuzzing running. The gate is the maintainer's; the evidence (each step reviewed and merged by the coordinating session: #2, #3, #4, #5, #6 and this phase's last PR):
+
+| Check | Result |
+| --- | --- |
+| Recall on the labeled corpus (4,000 samples, 25 locales; `crates/icereport-core/tests/corpus.rs`) | Known values 100 % (target 100 %); paths, emails, IPs, MACs, UUIDs, prefixed secrets, URL userinfo 100 % (≥ 99.9 %); cards, IBANs, checksummed national ids 100 % (≥ 99.9 %); phones and unprefixed secrets 100 % (≥ 99 %) |
+| Canary leaks | 0 across the corpus, the evasion suite (22 cases), 40 `prepare` vectors and the fuzz canary oracle |
+| Over-redaction | 4,000 PII-free log and trace lines 100 % byte-identical (target ≥ 97 %) |
+| Injection property (proptest) | 512 cases per test run; 300,000 run once in the guest without a failure |
+| Leaks found during the phase | 13, each a `prepare` vector tagged `regression` committed before its fix (#6; the PR's commit list shows the order) |
+| Fuzzing | 4 cargo-fuzz targets with the canary oracle (`fuzz/`, `scripts/fuzz.sh`); 15 minutes each in `lab-icereport-main` on 26 Dec, no crash and no leak: `json_roundtrip` 34.5 M runs, `request_parse` 23.0 M, `prepare_input` 3.2 M, `scrub_canary` 0.40 M |
+| Nightly fuzzing | `.github/workflows/fuzz.yml`, daily at 03:17 UTC and on demand, 15 min per target; it can first run once this PR is on `main` (scheduled workflows run from the default branch) |
+| Conformance | 28 `validate` + 40 `prepare` vectors byte-identical; the request-level findings cross-checked by a second (Python) implementation |
+| `scripts/gate.sh` in `lab-icereport-main` | PASS: spec checks and generators current, fmt, clippy `-D warnings`, tests, wasm build, fuzz targets build, core purity, cargo-deny, cargo-audit |
+| PII scan (devkit 1.2.0) | Clean |
+
+Scope notes: the pull-only platform collectors moved to Phase 4 task 4.2 (accepted by the coordinator, 26 Dec; 0.x scope unchanged). Known limits for the threat model's residual risks are in `docs/DECISIONS.md` (26 Dec).
 
 ## Phase 0 gate (2026-12-25)
 

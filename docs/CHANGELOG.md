@@ -10,4 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Threat model 0.1.
 - Cargo workspace with eight placeholder crates, licences (MIT OR Apache-2.0), CI workflow, lab guest and `scripts/gate.sh`.
 - Core: strict JSON and RFC 8785 output, the field catalog, `icereport.request/1` validation.
-- Core: scrubber stages 1–6 with the allowlist, `prepare()` and the `icereport.draft/1` draft; 16 `prepare` vectors.
+- Core: scrubber stages 1–6 with the allowlist, `prepare()` and the `icereport.draft/1` draft.
+- Core: generalization down every granularity ladder; findings MIN-001 to MIN-008 and the `warn`, `strict` and `auto-trim` policies.
+- Scrubber corpus (25 locales), evasion suite, injection property, 13 regression vectors; national ids for six countries, base64 decoding, homoglyph folding.
+- Fuzzing: four cargo-fuzz targets with the canary oracle, nightly in CI.
