@@ -300,7 +300,7 @@ impl Pack {
 }
 
 /// A configured set of rule packs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PackSet {
     packs: Vec<Pack>,
 }
