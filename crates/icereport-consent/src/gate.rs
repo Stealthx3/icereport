@@ -132,20 +132,35 @@ pub trait Connector {
     fn render(&self, consented: &Consented<'_>) -> Self::Output;
 }
 
-/// Checks the token and, only if every check passes, hands the consented draft to the connector.
-/// The host then appends `decision.ledger_entry` to its ledger ([`Ledger::record`]).
+/// Checks the token and, only if every check passes, records the `use` entry in the ledger and
+/// then hands the consented draft to the connector. Because the use is recorded before the
+/// connector runs, a second submission with the same report token (a retry, or a concurrent
+/// call on the same ledger) is refused here, whatever the host does next. The host persists the
+/// ledger afterwards; a use stays recorded even if the host's request then fails, and a new
+/// report needs a new token.
 ///
 /// # Errors
-/// Every gate error (spec/consent.md#gate); the connector is not called.
+/// Every gate error (spec/consent.md#gate); the ledger is unchanged and the connector is not
+/// called.
 pub fn submit<C: Connector>(
     draft: &Draft,
     token: Option<&Value>,
-    ledger: &Ledger,
+    ledger: &mut Ledger,
     ctx: &Context<'_>,
     connector: &C,
 ) -> Result<(C::Output, Decision), Vec<GateError>> {
     let view = View::from_json(&draft.to_json());
-    let decision = run(view, token, Ok(ledger), ctx, &connector.caps(), Vec::new())?;
+    let decision = run(
+        view,
+        token,
+        Ok(&*ledger),
+        ctx,
+        &connector.caps(),
+        Vec::new(),
+    )?;
+    ledger
+        .record(&decision.ledger_entry)
+        .map_err(|_| vec![GateError::new("LEDGER_SHAPE", "/ledger")])?;
     let consented = Consented { draft, decision };
     let out = connector.render(&consented);
     Ok((out, consented.decision))
@@ -280,6 +295,9 @@ fn run(
             None
         }
     };
+    if !(crate::util::MIN_TIME..=crate::util::MAX_TIME).contains(&ctx.now) {
+        errs.push(GateError::new("CONSENT_NOW", "/now"));
+    }
     if !crate::is_receipt_id(ctx.receipt_id) {
         errs.push(GateError::new("CONSENT_RECEIPT", "/receipt_id"));
     }

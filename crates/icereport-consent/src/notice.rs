@@ -156,12 +156,32 @@ impl Strings {
         }
     }
 
+    /// The text for `key` with its `{name}` placeholders filled in one pass: a substituted value
+    /// is never scanned again, so a value containing `{contact}` stays as written.
     fn get(&self, key: &str, args: &[(&str, &str)]) -> String {
-        let mut s = self.table.get(key).cloned().unwrap_or_default();
-        for (name, value) in args {
-            s = s.replace(&format!("{{{name}}}"), value);
+        let template = self.table.get(key).map_or("", String::as_str);
+        let mut out = String::with_capacity(template.len());
+        let mut rest = template;
+        while let Some(open) = rest.find('{') {
+            out.push_str(&rest[..open]);
+            let after = &rest[open + 1..];
+            match after.find('}').and_then(|close| {
+                args.iter()
+                    .find(|(n, _)| *n == &after[..close])
+                    .map(|(_, v)| (close, v))
+            }) {
+                Some((close, value)) => {
+                    out.push_str(value);
+                    rest = &after[close + 1..];
+                }
+                None => {
+                    out.push('{');
+                    rest = after;
+                }
+            }
         }
-        s
+        out.push_str(rest);
+        out
     }
 }
 

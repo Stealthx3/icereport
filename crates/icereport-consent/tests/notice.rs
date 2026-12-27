@@ -220,3 +220,19 @@ fn pretty(v: &Value) -> String {
     s.push('\n');
     s
 }
+
+#[test]
+fn substituted_values_are_not_expanded_again() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let resolved = PackSet::select(&["strategy-a@0.1.0"])
+        .unwrap()
+        .resolve("DE")
+        .unwrap();
+    let mut i = info(true, false, "DE");
+    i.controller = "Example Org {contact} {days}".into();
+    let n = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap();
+    let text = json::to_canonical(&n.json).unwrap();
+    assert!(text.contains("Example Org {contact} {days}. Contact: privacy@example.com."));
+    assert!(!text.contains("Example Org privacy@example.com"));
+}
