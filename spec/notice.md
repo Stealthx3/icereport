@@ -33,7 +33,7 @@ The generator **refuses** to produce a notice it can't complete: `NOTICE_ELEMENT
 
 ## String tables
 
-`icereport.strings/1`: `{ "schema", "locale", "strings": { key: text } }`. Texts use `{name}` placeholders. A table must define every key the English table defines, and each translation must use exactly the placeholders its English text uses; otherwise it is refused with `NOTICE_STRINGS` at `/strings/<key>`. Hosts ship their own translations; English ships with icereport.
+`icereport.strings/1`: `{ "schema", "locale", "strings": { key: text } }`. Texts use `{name}` placeholders, filled in one pass: a substituted value is never scanned again, so a host-supplied value containing `{contact}` appears as written. A table must define every key the English table defines, and each translation must use exactly the placeholders its English text uses; otherwise it is refused with `NOTICE_STRINGS` at `/strings/<key>`. Hosts ship their own translations; English ships with icereport.
 
 ## Tests
 

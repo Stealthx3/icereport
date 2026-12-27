@@ -113,6 +113,8 @@ pub enum LedgerError {
     NotNext,
     /// The nonce isn't 32 hex digits (or `*` for a withdrawal).
     Nonce,
+    /// The time is outside the years 0000–9999, which a ledger can't spell.
+    TimeOutOfRange,
 }
 
 impl core::fmt::Display for LedgerError {
@@ -121,6 +123,7 @@ impl core::fmt::Display for LedgerError {
             Self::TimeGoesBack => "ledger time would go backwards",
             Self::NotNext => "entry doesn't follow the ledger's last entry",
             Self::Nonce => "malformed nonce",
+            Self::TimeOutOfRange => "time outside the years 0000-9999",
         })
     }
 }
@@ -159,6 +162,14 @@ impl Ledger {
     }
 
     fn push(&mut self, at: i64, nonce: &str, event: Event) -> Result<&Entry, LedgerError> {
+        if !(crate::util::MIN_TIME..=crate::util::MAX_TIME).contains(&at) {
+            return Err(LedgerError::TimeOutOfRange);
+        }
+        if let Event::Grant { expires_at, .. } = &event
+            && !(crate::util::MIN_TIME..=crate::util::MAX_TIME).contains(expires_at)
+        {
+            return Err(LedgerError::TimeOutOfRange);
+        }
         if self.entries.last().is_some_and(|e| at < e.at) {
             return Err(LedgerError::TimeGoesBack);
         }
@@ -227,6 +238,9 @@ impl Ledger {
     /// # Errors
     /// The entry doesn't follow this ledger's last entry (another entry came in between).
     pub fn record(&mut self, entry: &Entry) -> Result<(), LedgerError> {
+        if !(crate::util::MIN_TIME..=crate::util::MAX_TIME).contains(&entry.at) {
+            return Err(LedgerError::TimeOutOfRange);
+        }
         if entry.seq != self.entries.len() as u64 + 1
             || entry.prev != self.last_hash()
             || entry.hash != entry.compute_hash()
