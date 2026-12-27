@@ -96,6 +96,7 @@ pub fn hex(bytes: &[u8]) -> String {
 
 /// Decodes lower-case hex.
 #[must_use]
+#[cfg(any(test, feature = "conformance"))]
 pub fn unhex(s: &str) -> Option<Vec<u8>> {
     let v = |c: u8| match c {
         b'0'..=b'9' => Some(c - b'0'),
