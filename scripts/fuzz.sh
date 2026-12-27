@@ -10,7 +10,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . "$HOME/.cargo/env" 2>/dev/null || true
 secs="${1:-300}"; shift || true
-targets=("$@"); [ ${#targets[@]} -gt 0 ] || targets=(json_roundtrip request_parse prepare_input scrub_canary)
+[[ "$secs" =~ ^[1-9][0-9]*$ ]] || { echo "fuzz: seconds must be a positive integer" >&2; exit 2; }
+all=(json_roundtrip request_parse prepare_input scrub_canary)
+targets=("$@"); [ ${#targets[@]} -gt 0 ] || targets=("${all[@]}")
+for t in "${targets[@]}"; do
+  [[ " ${all[*]} " == *" $t "* ]] || { echo "fuzz: unknown target: $t" >&2; exit 2; }
+done
 
 # Seeds: the spec's example requests, and every vector's input re-serialized.
 mkdir -p fuzz/corpus/{json_roundtrip,request_parse,prepare_input,scrub_canary}
