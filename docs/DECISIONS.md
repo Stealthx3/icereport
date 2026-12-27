@@ -18,6 +18,7 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-12-26** · decision · Phase 0 gate accepted by the owner ("Accept, schedule (a)", in the coordinating session; sitting queue row 77): spec and threat model reviewed, **`icereport.vector/1` frozen** (changes now need `icereport.vector/2`)
 - **2026-12-26** · decision · Schedule (a): a **consumer-ready 0.x** for the IceSuite 2.0 apps (Phases 0–3, plus the C ABI and the IceBreaker and IceFin Player bindings from Phase 4), then **v1.0 after the external review** — _why:_ the plan's 23 weeks don't fit the suite's forecast; IceBreaker 2.0 waits for that 0.x, not for 1.0
 - **2026-12-26** · decision · Repository `Stealthx3/icereport` created public and empty (owner's "Create all seven"); `main` pushed at e389a12; work now goes to the coordinating session as PRs — closes the 2026-11-21 open question on public vs private
+- **2026-12-27** · decision · Phase 1 gate accepted by the owner ("Accept, start Phase 2", in the coordinating session; sitting queue row 80): recall targets met, zero canary leaks, nightly fuzzing running; Phase 2 may start
 
 ## Log
 
@@ -74,6 +75,12 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-12-26** · decision · Generalization (catalog.md#generalization): the host supplies the finest value and the core moves it down, recording `level` in the draft; coarser levels are string labels (bands, classes, cut timestamps); the host converts time zones to `UTC±HH:MM` and timestamps to UTC, because the core carries no time-zone database; model strings follow a `Vendor-Family-Model` word convention; an unreadable value is dropped (`type`) — _why:_ deterministic everywhere, never finer than requested — _by claude_, veto open
 - **2026-12-26** · action · Scrubber stages 1–6 and the allowlist, `prepare()` and the draft built; 16 `prepare` vectors written by `tools/gen_prepare_vectors.py` from hand-written expectations (offsets computed, not taken from the Rust code) all pass, with the NFKC canary search; `scripts/gate.sh` PASS in the guest
 - **2026-12-26** · action · Request validation built: `Request::parse` and `Request::from_value` (both passes, sorted errors, normalized form); all 28 `validate` vectors and the 5 example requests pass byte for byte; `scripts/gate.sh` PASS in the guest
+
+### Phase 2 — Consent toolkit (from 2026-12-27)
+
+- **2026-12-27** · decision · One SHA-2/HMAC implementation: RustCrypto `sha2` 0.11 and `hmac` 0.13 (MIT OR Apache-2.0, pure Rust, `zeroize` feature on), used for pseudonyms now and for consent-token signatures and the ledger chain in 2.1/2.2; `icereport-core::sha256` is deleted. Their transitive crates (digest, crypto-common, block-buffer, hybrid-array, typenum, cpufeatures, cfg-if, cmov, ctutils, and libc on the targets where cpufeatures needs it) join `scripts/core-deps.allow`; the `unsafe` in cpufeatures (CPU-feature detection) is the dependency's, not ours — _why:_ the coordinator's condition on #3 (PLAN 2.6); the most widely used and reviewed pure-Rust SHA-2/HMAC, builds for wasm32 with no C toolchain, unlike `ring` — _by claude_, veto open
+- **2026-12-27** · action · PLAN 2.6 done: every `prepare` vector byte-identical with the new HMAC (pseudonym numbering unchanged), `scripts/gate.sh` PASS in the guest
+- **2026-12-27** · approval · Owner accepted the Phase 1 gate; coordinator ordered Phase 2 to start once #7 (fuzzing) was merged and the first nightly run checked
 
 ## Open questions
 

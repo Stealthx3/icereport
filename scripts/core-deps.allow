@@ -4,3 +4,17 @@
 unicode-normalization
 tinyvec
 zeroize
+# Phase 2 (2026-12-27, DECISIONS, PLAN 2.6): RustCrypto SHA-2/HMAC, the one implementation, and
+# what it pulls in (generic arrays, CPU-feature detection for SHA-NI, constant-time helpers).
+hmac
+sha2
+digest
+crypto-common
+block-buffer
+hybrid-array
+typenum
+cpufeatures
+cfg-if
+cmov
+ctutils
+libc

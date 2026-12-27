@@ -5,7 +5,8 @@
 
 use crate::detect::{self, Hit, KnownMatcher, PiiType, Stage};
 use crate::normalize::normalize;
-use crate::sha256::hmac_sha256;
+use hmac::{Hmac, KeyInit, Mac};
+use sha2::Sha256;
 use std::collections::BTreeMap;
 use zeroize::Zeroize;
 
@@ -18,6 +19,17 @@ impl ReportKey {
     pub fn new(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
+}
+
+/// HMAC-SHA-256(report key, kind ‖ 0x00 ‖ canonical value) — the pseudonym identity
+/// (spec/draft.md#placeholders). RustCrypto `hmac` + `sha2`, the project's one SHA-2/HMAC
+/// implementation (PLAN 2.6); their `zeroize` feature wipes the keyed state on drop.
+fn pseudonym_digest(key: &ReportKey, kind: PiiType, canonical: &str) -> [u8; 32] {
+    let mut mac = Hmac::<Sha256>::new_from_slice(&key.0).expect("HMAC accepts any key length");
+    mac.update(kind.as_str().as_bytes());
+    mac.update(&[0]);
+    mac.update(canonical.as_bytes());
+    mac.finalize().into_bytes().into()
 }
 
 impl Drop for ReportKey {
@@ -161,10 +173,7 @@ impl<'a> Scrubber<'a> {
     }
 
     fn number(&mut self, kind: PiiType, canonical: &str) -> usize {
-        let digest = hmac_sha256(
-            &self.key.0,
-            &[kind.as_str().as_bytes(), &[0], canonical.as_bytes()],
-        );
+        let digest = pseudonym_digest(self.key, kind, canonical);
         let seen = self.pseudonyms.entry(kind).or_default();
         match seen.iter().position(|d| *d == digest) {
             Some(i) => i + 1,

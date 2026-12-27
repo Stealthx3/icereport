@@ -7,8 +7,8 @@ The public progress page. Each phase ends at a gate the maintainer must approve 
 | Phase | Scope | Estimate | Status | Gate result |
 | --- | --- | --- | --- | --- |
 | 0 · Foundations | Wire schema, field catalog, category profiles, threat model, rule-pack format, workspace and CI, licenses, dev lab guest | 2 weeks | Done | Accepted 2026-12-26; vector format frozen |
-| 1 · Core and scrubber | `prepare()`/`Draft`, pull-only collectors, scrubber stages 1 to 6 plus the allowlist, redaction ledger, MIN-001 to MIN-008, corpus and canary harness, fuzzing | 6 weeks | Gate evidence ready (2026-12-26); waiting for the maintainer | See below |
-| 2 · Consent toolkit | ConsentToken, ledger, notice generator, signal readers, rule packs (Strategy A, GDPR, US states, COPPA, DPDP, PIPL), children and health modes | 4 weeks | Not started | — |
+| 1 · Core and scrubber | `prepare()`/`Draft`, pull-only collectors, scrubber stages 1 to 6 plus the allowlist, redaction ledger, MIN-001 to MIN-008, corpus and canary harness, fuzzing | 6 weeks | Done | Accepted 2026-12-27 (see below) |
+| 2 · Consent toolkit | ConsentToken, ledger, notice generator, signal readers, rule packs (Strategy A, GDPR, US states, COPPA, DPDP, PIPL), children and health modes | 4 weeks | In progress (from 2026-12-27) | — |
 | 3 · GitHub connector and relay | Sans-I/O connector, relay / direct token / prefilled URL modes, issue rendering, dedupe, private security route, self-host relay template | 3 weeks | Not started | — |
 | 4 · Bindings and packaging | C ABI and WASM, Argosy Desktop and Icefin Player bindings, then Kotlin, Swift, Python, .NET, Go, Flutter, React Native; platform matrix CI | 5 weeks | Not started | — |
 | 5 · Hardening and v1.0 | External review, disclosure generators, docs and integration guides, SBOM, SLSA provenance, signed releases | 3 weeks | Not started | — |
@@ -25,6 +25,8 @@ The public progress page. Each phase ends at a gate the maintainer must approve 
 | 5 | Zero known leaks; review findings closed; core under 1.5 MB per target |
 
 ## Phase 1 gate (2026-12-26)
+
+**Decision: accepted by the owner on 2026-12-27** ("Accept, start Phase 2"; sitting queue row 80).
 
 Pass criteria: recall targets met on the corpus; zero canary leaks; nightly fuzzing running. The gate is the maintainer's; the evidence (each step reviewed and merged by the coordinating session: #2, #3, #4, #5, #6 and this phase's last PR):
 
