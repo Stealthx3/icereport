@@ -135,4 +135,4 @@ On success the gate returns the decision, and `submit()` hands the connector the
 
 `consent` vectors (vectors.md) give `draft`, `token` (absent for no token), `ledger` (the entries array; absent for an empty ledger), `rule_packs`, `region` (absent for `unknown`) and `connector_caps` (absent for `{ "private": false, "self_hosted": false, "country": null }`), plus these optional members, added to the vector schema under the freeze's rule for optional inputs: `keys` (`kid` → hex key; absent for the suite key below), `signals` (signal names), `notice` (the digest the host showed). `fixed` gives `now` and `receipt_id`. Output on success: `{ "decision": … }`.
 
-The suite's signing key is `kid` `suite-1`, the 32 bytes `00 01 02 … 1f`; it exists only for vectors.
+The suite's signing key is `kid` `suite-1`, the 32 bytes `00 01 02 … 1f`. It is public, so it exists only in conformance runners: the runner entry point (`conformance::decide_input`, behind the non-default `conformance` feature) has no built-in key, and reports a malformed runner input as `CONSENT_INPUT` instead of aborting.
