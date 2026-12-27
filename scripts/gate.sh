@@ -18,6 +18,12 @@ step "fmt";     cargo fmt --all --check
 step "clippy";  cargo clippy --workspace --all-targets --locked -- -D warnings
 step "test";    cargo test --workspace --locked
 step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
+step "fuzz targets build (nightly)"
+if command -v cargo-fuzz >/dev/null 2>&1 || cargo +nightly fuzz --version >/dev/null 2>&1; then
+  (cd fuzz && cargo +nightly fuzz build -O >/dev/null)
+else
+  echo "gate: cargo-fuzz not installed; skipped (the nightly Fuzz workflow builds them)"
+fi
 step "core purity"; bash scripts/check-core-purity.sh
 step "deny";    cargo deny --locked check
 step "audit";   cargo audit --deny warnings

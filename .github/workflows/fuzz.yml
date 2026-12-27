@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Nightly fuzzing (PLAN 1.7): every cargo-fuzz target with the canary oracle. A crash or a leak
+# fails the job and uploads the input; it joins fuzz/regressions/ before the fix (CLAUDE.md).
+name: Fuzz
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        default: "900"
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [json_roundtrip, request_parse, prepare_input, scrub_canary]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - run: bash scripts/fuzz.sh "${{ github.event.inputs.seconds || '900' }}" "${{ matrix.target }}"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/
+          retention-days: 30
