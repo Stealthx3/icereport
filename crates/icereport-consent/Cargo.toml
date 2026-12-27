@@ -16,7 +16,12 @@ hmac = { workspace = true }
 sha2 = { workspace = true }
 zeroize = { workspace = true }
 
+[features]
+# The conformance-vector runner (`conformance::decide_input`): for test harnesses, never for hosts.
+conformance = []
+
 [dev-dependencies]
+icereport-consent = { path = ".", features = ["conformance"] }
 
 [lints]
 workspace = true

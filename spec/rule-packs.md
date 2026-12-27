@@ -46,7 +46,7 @@ The host configures a pack set and passes the user's region (`DE`, `US-CA`, or `
 | `retention` | the shortest default and the shortest maximum |
 | `cross_border`, `restrictions.connectors` | flagged, in-country or self-hosted-only if any match says so |
 
-The result names the matched packs (`id@version`, sorted) and the region; a consent token records both, and the gate refuses a token minted under a different resolution ([consent.md](consent.md#gate)). No matching pack fails resolution. The `consent` vectors pin resolution.
+The result names the matched packs (`id@version`, sorted) and the region; a consent token records both, and the gate refuses a token minted under a different resolution ([consent.md](consent.md#gate)). No matching pack, or only restricted modes, fails resolution (`CONSENT_PACKS`). A region that only restricted modes cover (no jurisdiction pack and no fallback) is refused, never served the modes' neutral values. The `consent` vectors pin resolution.
 
 ## The packs
 
