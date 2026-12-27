@@ -5,13 +5,13 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "conformance")]
+pub mod conformance;
 pub mod gate;
 pub mod ledger;
 pub mod notice;
 pub mod pack;
 pub mod token;
-#[cfg(feature = "conformance")]
-pub mod conformance;
 mod util;
 
 pub use gate::{Connector, ConnectorCaps, Consented, Context, Decision, decide, submit};
@@ -20,7 +20,6 @@ pub use notice::{Notice, NoticeError, NoticeInfo, Strings};
 pub use pack::{PackSet, Resolved, Signal};
 pub use token::{Claims, Keys, Scope, TokenKey, mint};
 pub use util::{format_time, parse_time};
-
 
 /// The wire schema id this crate implements.
 pub const REQUEST_SCHEMA_ID: &str = icereport_spec::REQUEST_SCHEMA_ID;
