@@ -424,6 +424,14 @@ i = pbase(G, G, "DE", TIME, PRIV("DE"))
 i["signals"] = ["managed_policy_off"]
 vec("signal-managed-policy-off", "A managed policy that turns reporting off blocks even a per-report token.", i,
     [("CONSENT_SIGNAL", "/signals/0")], spec=["signals.md", "consent.md#gate"], tags=["signal-managed-policy-off"])
+vec("pack-mode-alone-by-name", "COPPA matches US-NY by name, but neither pack the host configured covers New York: a "
+    "restricted mode never resolves on its own.",
+    pbase([USS, C], [C], "US-NY", TIME, PRIV("US")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,
+    tags=["pack-coppa", "region-uncovered"])
+vec("pack-mode-alone-wildcard", "Health mode applies everywhere, but no non-mode pack covers Japan: refused, never "
+    "served the mode's neutral values.",
+    pbase(G + [H], [H], "JP", TIME, PRIV("JP")), [("CONSENT_PACKS", "/rule_packs")], spec=PS,
+    tags=["pack-health-mode", "region-uncovered"])
 
 
 def main():

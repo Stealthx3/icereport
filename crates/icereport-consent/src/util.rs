@@ -43,6 +43,11 @@ pub fn parse_time(s: &str) -> Option<i64> {
     Some((days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + se) * 1000 + ms)
 }
 
+/// The earliest time a timestamp can spell: 0000-01-01T00:00:00.000Z.
+pub const MIN_TIME: i64 = -62_167_219_200_000;
+/// The latest: 9999-12-31T23:59:59.999Z.
+pub const MAX_TIME: i64 = 253_402_300_799_999;
+
 /// Formats milliseconds since the epoch as `YYYY-MM-DDTHH:MM:SS.sssZ`.
 #[must_use]
 pub fn format_time(ms: i64) -> String {
@@ -215,6 +220,8 @@ mod tests {
             assert_eq!(format_time(parse_time(s).unwrap()), s);
         }
         assert_eq!(parse_time("1970-01-01T00:00:01.000Z"), Some(1000));
+        assert_eq!(parse_time("0000-01-01T00:00:00.000Z"), Some(MIN_TIME));
+        assert_eq!(parse_time("9999-12-31T23:59:59.999Z"), Some(MAX_TIME));
         for bad in [
             "2026-02-29T00:00:00.000Z",
             "2026-13-01T00:00:00.000Z",

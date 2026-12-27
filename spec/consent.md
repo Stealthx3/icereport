@@ -6,7 +6,7 @@
 
 1. The host resolves the rule packs for the user's region ([rule-packs.md](rule-packs.md#resolution)) and shows the preview and the notice.
 2. The user consents. The host mints a token (`icereport_consent::mint`) with its signing key, and appends a `grant` entry to its consent ledger.
-3. The host calls `submit(draft, token, context, connector)`. The gate checks the token against the draft, the ledger, the resolved rules, the privacy signals and the connector's capabilities. On success the connector receives the consented draft and the host appends the returned `use` entry to its ledger; on failure nothing reaches the connector.
+3. The host calls `submit(draft, token, ledger, context, connector)`. The gate checks the token against the draft, the ledger, the resolved rules, the privacy signals and the connector's capabilities. On success `submit()` appends the `use` entry to the ledger **before** the connector runs, so a retry or a concurrent call with the same report token is refused inside `submit()`; the host then persists the ledger. On failure the ledger is unchanged and nothing reaches the connector.
 
 The core has no clock, random source or storage: the host passes `now`, a fresh `nonce` per token and a fresh `receipt_id` per submission, and stores the ledger itself.
 
@@ -71,7 +71,7 @@ A local, append-only, hash-chained log of grants, uses and withdrawals. The host
 ```
 
 - `seq` counts from 1 with no gaps; `at` never goes backwards and is never after `now`.
-- `prev` is the previous entry's `hash` (64 zeros for the first); `hash` is `sha256:` and the SHA-256 of the RFC 8785 form of the entry without `hash`. A broken chain is `LEDGER_CHAIN`. The chain shows accidental or partial edits; it is not a signature, because the ledger must stay verifiable by someone without the host's key.
+- `prev` is the previous entry's `hash` (64 zeros for the first); `hash` is `sha256:` and the SHA-256 of the RFC 8785 form of the entry without `hash`. A broken chain is `LEDGER_CHAIN`. The chain shows accidental or partial edits; it is not a signature, because the ledger must stay verifiable by someone without the host's key. It therefore can't detect a truncated tail (a deleted last `use` or `withdraw` entry): the host's storage must be append-only or backed up (threat T31).
 - `withdraw` names one grant's `nonce`, or `*` for every grant before it. Withdrawing takes one call, the same as granting (`withdrawal: as_easy_as_grant`).
 
 ## The gate {#gate}
@@ -80,7 +80,7 @@ Inputs: the draft, the token (or none), the ledger, the configured rule packs an
 
 The gate runs in three stages and stops after the first stage that reports an error. Errors are `{code, path}` with a JSON Pointer into the gate's input (`/token/…`, `/draft/…`, `/ledger/<i>/…`, `/rule_packs/<i>`, `/region`, `/signals/<i>`, `/connector_caps`), sorted by path then code, and never carry a value.
 
-**1. Shape.** No token: `CONSENT_TOKEN_MISSING` at `/token`. A token member missing, malformed or unknown: `CONSENT_TOKEN_SHAPE` at that member (`/token` for a token that isn't an object). A draft that isn't `icereport.draft/1`: `CONSENT_DRAFT_SHAPE`. A ledger entry that is malformed, out of order or later than `now`: `LEDGER_SHAPE`; a broken chain: `LEDGER_CHAIN` (the first bad entry is reported; later entries can't be trusted). A rule pack the build doesn't ship or a pack set that can't be resolved (a missing or ambiguous `extends` base, no pack covering the region): `CONSENT_PACKS`; a malformed region: `CONSENT_REGION`; a malformed receipt id: `CONSENT_RECEIPT`.
+**1. Shape.** No token: `CONSENT_TOKEN_MISSING` at `/token`. A token member missing, malformed or unknown: `CONSENT_TOKEN_SHAPE` at that member (`/token` for a token that isn't an object). A draft that isn't `icereport.draft/1`: `CONSENT_DRAFT_SHAPE`. A ledger entry that is malformed, out of order or later than `now`: `LEDGER_SHAPE`; a broken chain: `LEDGER_CHAIN` (the first bad entry is reported; later entries can't be trusted). A rule pack the build doesn't ship or a pack set that can't be resolved (a missing or ambiguous `extends` base, no pack covering the region): `CONSENT_PACKS`; a malformed region: `CONSENT_REGION`; a malformed receipt id: `CONSENT_RECEIPT`; a `now` outside the years 0000–9999: `CONSENT_NOW` at `/now` (a ledger can't spell such a time, and an entry it couldn't reload would block every later submission).
 
 **2. Signature.** An unknown `kid` or a wrong `sig`: `CONSENT_SIGNATURE` at `/token/sig`, alone. Nothing in a token is trusted before this check.
 
@@ -129,10 +129,10 @@ On success the gate returns the decision, and `submit()` hands the connector the
 }
 ```
 
-`fields` lists the kept fields in draft order. `ledger_entry` is the `use` entry the host appends. The receipt id is random and has no link to identity; connectors use it for `withdraw(receipt)` where the destination allows it (Phase 3).
+`fields` lists the kept fields in draft order. `ledger_entry` is the `use` entry `submit()` appended. The receipt id is random and has no link to identity; connectors use it for `withdraw(receipt)` where the destination allows it (Phase 3).
 
 ## Conformance vectors
 
 `consent` vectors (vectors.md) give `draft`, `token` (absent for no token), `ledger` (the entries array; absent for an empty ledger), `rule_packs`, `region` (absent for `unknown`) and `connector_caps` (absent for `{ "private": false, "self_hosted": false, "country": null }`), plus these optional members, added to the vector schema under the freeze's rule for optional inputs: `keys` (`kid` → hex key; absent for the suite key below), `signals` (signal names), `notice` (the digest the host showed). `fixed` gives `now` and `receipt_id`. Output on success: `{ "decision": … }`.
 
-The suite's signing key is `kid` `suite-1`, the 32 bytes `00 01 02 … 1f`; it exists only for vectors.
+The suite's signing key is `kid` `suite-1`, the 32 bytes `00 01 02 … 1f`. It is public, so it exists only in conformance runners: the runner entry point (`conformance::decide_input`, behind the non-default `conformance` feature) has no built-in key, and reports a malformed runner input as `CONSENT_INPUT` instead of aborting.

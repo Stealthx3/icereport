@@ -105,7 +105,7 @@ fn submit_gate() {
 
     // Missing.
     assert_eq!(
-        codes(submit(&d, None, &ledger, &ctx(now), &conn)),
+        codes(submit(&d, None, &mut ledger, &ctx(now), &conn)),
         ["CONSENT_TOKEN_MISSING"]
     );
 
@@ -115,7 +115,7 @@ fn submit_gate() {
     nl.grant(&narrow, t("2026-12-27T10:00:00.000Z")).unwrap();
     let nt = mint(&narrow, &signing).unwrap();
     assert_eq!(
-        codes(submit(&d, Some(&nt), &nl, &ctx(now), &conn)),
+        codes(submit(&d, Some(&nt), &mut nl, &ctx(now), &conn)),
         ["CONSENT_CLASS"]
     );
 
@@ -124,7 +124,7 @@ fn submit_gate() {
         codes(submit(
             &d,
             Some(&token),
-            &ledger,
+            &mut ledger,
             &ctx("2026-12-27T10:10:00.000Z"),
             &conn
         )),
@@ -137,17 +137,32 @@ fn submit_gate() {
     );
 
     // Accepted once ...
-    let (out, decision) = submit(&d, Some(&token), &ledger, &ctx(now), &conn).expect("accepted");
+    let before = ledger.entries().len();
+    let (out, decision) = submit(&d, Some(&token), &mut ledger, &ctx(now), &conn).expect("accepted");
     assert_eq!(conn.calls.get(), 1);
     assert_eq!(out, ["os.version", "log.tail"]);
-    ledger.record(&decision.ledger_entry).unwrap();
+    // submit() recorded the use itself, before rendering.
+    assert_eq!(ledger.entries().len(), before + 1);
+    assert_eq!(ledger.entries().last(), Some(&decision.ledger_entry));
 
-    // ... and replayed.
+    // ... and replayed, with no help from the host.
     assert_eq!(
-        codes(submit(&d, Some(&token), &ledger, &ctx(now), &conn)),
+        codes(submit(&d, Some(&token), &mut ledger, &ctx(now), &conn)),
         ["CONSENT_REPLAYED"]
     );
     assert_eq!(conn.calls.get(), 1);
+
+    // Refused submissions leave the ledger alone.
+    assert_eq!(ledger.entries().len(), before + 1);
+
+    // An out-of-range clock is refused before anything is written.
+    let far = Context {
+        now: icereport_consent::parse_time("9999-12-31T23:59:59.999Z").unwrap() + 1,
+        ..ctx(now)
+    };
+    assert!(codes(submit(&d, Some(&token), &mut ledger, &far, &conn)).contains(&"CONSENT_NOW"));
+    assert!(ledger.withdraw("*", far.now).is_err());
+    assert_eq!(ledger.entries().len(), before + 1);
 
     // The ledger round-trips through its JSON form with the chain intact.
     let doc = ledger.to_json();
@@ -161,7 +176,7 @@ fn submit_gate() {
         codes(submit(
             &d,
             Some(&token),
-            &ledger,
+            &mut ledger,
             &ctx("2026-12-27T10:07:00.000Z"),
             &conn
         ))

@@ -26,24 +26,25 @@ The public progress page. Each phase ends at a gate the maintainer must approve 
 
 ## Phase 2 gate (2026-12-27)
 
-Pass criteria: golden tests pass for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens. The gate is the maintainer's; the evidence (each step a PR to the coordinating session: #8 crypto, #9 consent gate, #10 rule packs, #12 notices, #13 signals, and this PR):
+Pass criteria: golden tests pass for every rule pack; `submit()` refuses missing, narrow, expired or replayed tokens. The gate is the maintainer's; the evidence (each step a PR to the coordinating session: #8 crypto and #11 the fuzz build fix, both merged; #9 consent gate, #10 rule packs, #12 notices, #13 signals, #15 review fixes, and this PR):
 
 | Check | Result |
 | --- | --- |
-| Golden tests for every rule pack | 58 `consent` vectors byte-identical, written by `tools/gen_consent_vectors.py` (an independent Python implementation of the signature, draft digest and ledger chain, expectations by hand, drafts from real `prepare` vectors). Per pack: Strategy A 45 vectors, `gdpr` 9, `us-states` 5, `pipl` 3, `coppa` 2, `dpdp` 2, `children-mode` 2, `health-mode` 2, each pack with at least one accepted and one refused case; plus an unknown-region vector over three packs. Golden **notices** for all 8 packs and an unknown region (`crates/icereport-consent/tests/golden/`) |
+| Golden tests for every rule pack | 60 `consent` vectors byte-identical, written by `tools/gen_consent_vectors.py` (an independent Python implementation of the signature, draft digest and ledger chain, expectations by hand, drafts from real `prepare` vectors). Per pack: Strategy A 45 vectors, `gdpr` 9, `us-states` 5, `pipl` 3, `coppa` 2, `dpdp` 2, `children-mode` 2, `health-mode` 2, each pack with at least one accepted and one refused case; plus an unknown-region vector over three packs and two vectors showing a restricted mode never resolves on its own (`pack-mode-alone-*`). Golden **notices** for all 8 packs and an unknown region (`crates/icereport-consent/tests/golden/`) |
 | `submit()` refuses a missing token | Vector `consent-err-token-missing`; `tests/submit.rs` through the public API |
 | … a narrow token | Vector `consent-err-narrow-class` (an S1 token, a draft with S2): refused with `CONSENT_CLASS`, not quietly applied; `tests/submit.rs` |
 | … an expired token | Vectors `consent-err-expired`, `consent-err-ttl`, `consent-err-not-yet-valid`; `tests/submit.rs` |
-| … a replayed token | Vectors `consent-err-replayed`, `consent-err-withdrawn`, `consent-err-not-recorded`; `tests/submit.rs` (accepted once, refused the second time) |
+| … a replayed token | Vectors `consent-err-replayed`, `consent-err-withdrawn`, `consent-err-not-recorded`; `tests/submit.rs`: `submit()` records the use in the ledger *before* the connector runs, so the second submission is refused inside `submit()` with no help from the host (a retry or a concurrent call on the same ledger alike) |
 | Forged or edited tokens | `consent-err-signature-edited`, `-unknown-kid`, `-wrong-key`; a token is trusted only after its HMAC verifies |
 | A refused draft never reaches a connector | `tests/submit.rs`: the counting connector is called once, for the one accepted submission; `Consented` can only come from the gate |
+| Review hardening (#15) | The vector runner sits behind a non-default `conformance` feature, with no built-in key and errors instead of panics; a `now` outside the years 0000–9999 is refused before anything is written; notice placeholders are filled in one pass. Residual risk recorded in T31: the unkeyed ledger chain can't detect a truncated tail |
 | Signals | Every signal has golden vectors (`signal-*`, `pack-*-gpc`) |
 | Runner check | Changing an expected result makes the runner fail (checked once by hand) |
 | Crypto | One SHA-2/HMAC implementation (RustCrypto `sha2`/`hmac`), every `prepare` vector unchanged (PLAN 2.6, the coordinator's condition on #3) |
 | `scripts/gate.sh` in `lab-icereport-main` | PASS: spec checks and generators current, fmt, clippy `-D warnings`, tests, wasm build, fuzz targets build, core purity, cargo-deny, cargo-audit |
 | PII scan (devkit 1.2.0) | Clean |
 
-Nightly fuzzing (from Phase 1): the first run dispatched on `main` failed to *build* (a prebuilt musl `cargo-fuzz` defaulted to a target the toolchain lacked; no fuzzing ran). #11 fixes it, and a 120-second run on its branch built and passed.
+Nightly fuzzing (from Phase 1): the first run dispatched on `main` failed to *build* (a prebuilt musl `cargo-fuzz` defaulted to a target the toolchain lacked; no fuzzing ran). #11 fixed it (merged as cca0412); a 120-second run on its branch built and passed all four targets.
 
 Scope notes: every rule pack is `draft` until the open question on outside counsel is answered. GPP strings aren't parsed yet (the host passes its decoded opt-out); platform signal reads are the bindings' (Phase 4).
 
