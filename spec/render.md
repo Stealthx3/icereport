@@ -2,6 +2,8 @@
 
 A connector turns a consented draft into a description of the HTTP request that sends it, and the host executes that request (P6: no network in the core). The core never holds a credential; a description names the host secret to use. The destination comes only from the host's connector configuration, never from the request or from values (threat T44). `render` vectors pin everything below.
 
+The only way from a draft to a sendable request is `submit()` (spec/consent.md#gate), which hands the connector a `Consented` draft after the token checks pass and the `use` is recorded. The vector runner that renders a draft without the gate is built only with the non-default `conformance` feature, which hosts never enable.
+
 ## Request descriptions {#http}
 
 ```json
@@ -70,21 +72,28 @@ Each step is still a request description or a parsed response; the host runs the
 
 `{schema, receipt_id, destination: "github:{owner}/{repo}", route, number?, ghsa?, url?, withdraw_token?}`. `route` is `issue`, `comment`, `private_vulnerability_report` or `url`. The receipt id is the consent decision's random id; nothing in a receipt names the user. The connector reads it from the response to the sending request: an issue's `number` and `html_url` (201), a comment's `id`, a private report's `ghsa_id`, or the relay's `icereport.relay-response/1` (`route`, `number`, `ghsa`, `withdraw_token`). A prefilled URL has no response, so its receipt has no number. A failed or malformed response is an error carrying the status code at most, never the response body.
 
+### Plan {#plan}
+
+`submit()` records the token's `use`, then the connector returns a plan, the only way to a sendable request:
+
+- **Send:** one request and the route to read its receipt with. Relay mode, prefilled URLs, private vulnerability reports and drafts without a fingerprint.
+- **Dedupe:** token mode with a fingerprint. The host executes the search, hands its response back, and gets exactly one request: a comment on the match or a new issue. The plan is consumed by that step and can't be cloned or built from a draft, so a comment uses up the token just as an issue does, and no comment is posted without consent.
+
 ### Dedupe (token mode) {#dedupe}
 
-1. `GET https://api.github.com/search/issues?q=repo:{owner}/{repo} is:issue is:open in:body "icereport:fingerprint={fp}"&per_page=1`, only for a draft with a fingerprint and not a private vulnerability report.
-2. Read the first match's number, if any.
+1. `GET https://api.github.com/search/issues?q=repo:{owner}/{repo} is:issue is:open in:body author:@me "icereport:fingerprint={fp}"&per_page=1`. `author:@me` matches only issues the token's own identity opened, so an issue someone else plants with a predicted fingerprint never collects reports (threat T48).
+2. Read the first match's number, if any. A failed or malformed search counts as no match, so a report is never lost to dedupe.
 3. A match: `POST …/issues/{n}/comments` with the rendered body under a `<!-- icereport:duplicate -->` line. No match: the ordinary issue request.
 
-Relay mode dedupes on the relay; a prefilled URL can't.
+Relay mode dedupes on the relay, filtered to issues the App opened; a prefilled URL can't.
 
 ### Withdraw {#withdraw}
 
 | Route | Request |
 | --- | --- |
-| `issue` (token) | `PATCH …/issues/{n}`: title `[withdrawn]`, a fixed notice as the body, closed as not planned |
+| `issue` (token) | `GET …/issues/{n}`, then `PATCH …/issues/{n}`. No comments: title `[withdrawn]`, a fixed notice as the body, closed as not planned. With comments (duplicate reports or discussion): only the body is replaced, and the issue stays open for the reports underneath |
 | `comment` (token) | `PATCH …/issues/comments/{id}` with the notice as the body |
-| `issue`, `comment` (relay) | `POST {relay_url}` with `{schema: "icereport.relay/1", action: "withdraw", repo, route, number, withdraw_token}`; the relay checks the token it issued |
+| `issue`, `comment` (relay) | `POST {relay_url}` with `{schema: "icereport.relay/1", action: "withdraw", repo, route, number, withdraw_token}`; the relay checks the token it issued and applies the same rules |
 | `private_vulnerability_report`, `url` | None: only maintainers can close a private report, and the user filed a prefilled URL themselves |
 
 A receipt for another destination is never withdrawn. **Limit:** GitHub keeps an issue's edit history, so replaced text stays visible to people who can see the history until a maintainer deletes the issue or the history. The notice and the data-subject guide say so.

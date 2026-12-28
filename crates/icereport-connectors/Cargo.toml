@@ -14,7 +14,12 @@ icereport-core = { workspace = true }
 icereport-consent = { workspace = true }
 sha2 = { workspace = true }
 
+[features]
+# The conformance-vector runner (`conformance::render_input`): for test harnesses, never for hosts.
+conformance = []
+
 [dev-dependencies]
+icereport-connectors = { path = ".", features = ["conformance"] }
 
 [lints]
 workspace = true

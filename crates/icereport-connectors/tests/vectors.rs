@@ -2,7 +2,7 @@
 //! Conformance runner for the `render` vectors (spec/vectors.md, spec/render.md): every vector
 //! must match byte for byte in RFC 8785 form.
 
-use icereport_connectors::render_input;
+use icereport_connectors::conformance::render_input;
 use icereport_core::json::{self, Value};
 use std::path::Path;
 
