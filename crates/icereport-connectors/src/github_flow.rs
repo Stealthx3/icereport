@@ -272,16 +272,17 @@ impl GitHub {
         Ok(r)
     }
 
-    /// How to withdraw a report, where GitHub allows it (spec/render.md#withdraw). A comment's
-    /// body is replaced. A token-mode issue is read first ([`Withdrawal::Inspect`]): an issue
-    /// that others have commented on, duplicates included, keeps open with only the report's text
-    /// replaced; one without comments is also retitled and closed. Relay mode asks the relay with
-    /// the receipt's withdraw token. `None` for a private vulnerability report (only maintainers
-    /// can close one), for a prefilled URL (the user filed it by hand) and for a receipt from
-    /// another destination. GitHub keeps an issue's edit history, so the replaced text stays
-    /// visible to people who can see the history until a maintainer deletes it.
+    /// The request that withdraws a report, where GitHub allows it (spec/render.md#withdraw). A
+    /// comment's body is replaced. An issue's title and body are replaced and it is left open: it
+    /// is never closed, because a duplicate report may be commented onto it at any moment, and
+    /// closing it would bury that report (with the fingerprint marker gone, no later report is
+    /// deduped onto it either). Relay mode asks the relay with the receipt's withdraw token.
+    /// `None` for a private vulnerability report (only maintainers can close one), for a
+    /// prefilled URL (the user filed it by hand) and for a receipt from another destination.
+    /// GitHub keeps an issue's edit history, so the replaced text stays visible to people who can
+    /// see the history until a maintainer deletes it.
     #[must_use]
-    pub fn withdraw(&self, receipt: &Receipt) -> Option<Withdrawal> {
+    pub fn withdraw(&self, receipt: &Receipt) -> Option<HttpRequest> {
         if receipt.destination != self.destination() {
             return None;
         }
@@ -309,25 +310,24 @@ impl GitHub {
                     .retain(|(k, _)| k != "x-github-api-version" && k != "accept");
                 req.headers
                     .insert(0, ("accept".to_owned(), "application/json".to_owned()));
-                Some(Withdrawal::Send(req))
+                Some(req)
             }
-            (Mode::Token, Route::Issue, Some(n)) => {
-                let url = self.api(&format!("issues/{n}"));
-                let mut get = self.json_request(Method::Get, url.clone(), None);
-                get.headers.retain(|(k, _)| k != "content-type");
-                Some(Withdrawal::Inspect(Inspect {
-                    get,
-                    patch: self.json_request(Method::Patch, url, None),
-                }))
-            }
-            (Mode::Token, Route::Comment, Some(n)) => Some(Withdrawal::Send(self.json_request(
+            (Mode::Token, Route::Issue, Some(n)) => Some(self.json_request(
+                Method::Patch,
+                self.api(&format!("issues/{n}")),
+                Some(Value::Object(vec![
+                    ("body".to_owned(), Value::string(WITHDRAWN_NOTICE)),
+                    ("title".to_owned(), Value::string("[withdrawn]")),
+                ])),
+            )),
+            (Mode::Token, Route::Comment, Some(n)) => Some(self.json_request(
                 Method::Patch,
                 self.api(&format!("issues/comments/{n}")),
                 Some(Value::Object(vec![(
                     "body".to_owned(),
                     Value::string(WITHDRAWN_NOTICE),
                 )])),
-            ))),
+            )),
             _ => None,
         }
     }
@@ -336,26 +336,6 @@ impl GitHub {
 /// The text a withdrawn report is replaced with.
 pub const WITHDRAWN_NOTICE: &str =
     "The reporter withdrew this report, and its content was removed.";
-
-/// The edit that withdraws an issue, given how many comments it has.
-pub(crate) fn withdraw_issue_body(comments: i64) -> Value {
-    let mut m = vec![("body".to_owned(), Value::string(WITHDRAWN_NOTICE))];
-    if comments == 0 {
-        m.push(("state".to_owned(), Value::string("closed")));
-        m.push(("state_reason".to_owned(), Value::string("not_planned")));
-        m.push(("title".to_owned(), Value::string("[withdrawn]")));
-    }
-    Value::Object(m)
-}
-
-/// Reads an issue's comment count from `GET …/issues/{n}`.
-pub(crate) fn read_comments(status: u16, body: &str) -> Result<i64, ResponseError> {
-    parse_ok(status, body)?
-        .get("comments")
-        .and_then(Value::as_safe_integer)
-        .filter(|n| *n >= 0)
-        .ok_or(ResponseError::Shape)
-}
 
 /// Where the first match of a dedupe search points: an issue number, or `None` to create one.
 pub(crate) fn read_search(status: u16, body: &str) -> Result<Option<u64>, ResponseError> {
@@ -430,41 +410,5 @@ impl Dedupe {
             }
             _ => (self.create, Route::Issue),
         }
-    }
-}
-
-/// How a report is withdrawn.
-#[derive(Debug)]
-#[must_use]
-pub enum Withdrawal {
-    /// Execute this request; nothing follows.
-    Send(HttpRequest),
-    /// A token-mode issue: execute [`Inspect::request`] to read it, then [`Inspect::resolve`].
-    Inspect(Inspect),
-}
-
-/// Reads an issue before withdrawing it, so an issue with comments stays open.
-#[derive(Debug)]
-pub struct Inspect {
-    get: HttpRequest,
-    patch: HttpRequest,
-}
-
-impl Inspect {
-    /// The read to execute first.
-    #[must_use]
-    pub fn request(&self) -> &HttpRequest {
-        &self.get
-    }
-
-    /// The edit that withdraws the issue, given the read's response.
-    ///
-    /// # Errors
-    /// A failed or malformed response.
-    pub fn resolve(self, status: u16, body: &str) -> Result<HttpRequest, ResponseError> {
-        let comments = read_comments(status, body)?;
-        let mut req = self.patch;
-        req.body = json::to_canonical(&withdraw_issue_body(comments)).ok();
-        Ok(req)
     }
 }

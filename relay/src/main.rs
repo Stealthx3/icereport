@@ -8,8 +8,10 @@ mod net;
 
 use icereport_connectors::{HttpRequest, Method};
 use icereport_core::json::{self, Value};
-use icereport_relay::{Answer, Limits, MAX_REQUEST_BYTES, Relay, RepoConfig, Step, WithdrawKey};
-use net::{Cidr, Timeouts};
+use icereport_relay::{
+    Answer, Limits, MAX_REQUEST_BYTES, Relay, RepoConfig, Settings, Step, WithdrawKey,
+};
+use net::{Cidr, ConnCap, Slot, Timeouts};
 use ring::rand::{SecureRandom, SystemRandom};
 use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use std::collections::HashMap;
@@ -282,6 +284,10 @@ struct Shared {
     relay: Relay,
     app: App,
     trusted: Vec<Cidr>,
+    /// How many proxies stand in front (`X-Forwarded-For` hops taken from the right).
+    proxy_hops: usize,
+    /// Concurrent connections per client bucket.
+    cap: ConnCap,
     timeouts: Timeouts,
     rng: SystemRandom,
     /// (day, salt) for client keys.
@@ -336,6 +342,35 @@ fn load_config() -> Config {
             })
             .collect(),
         Some(_) => fail("config: trusted_proxies"),
+    };
+    let proxy_hops = match v.get("proxy_hops") {
+        None => 1,
+        Some(n) => n
+            .as_safe_integer()
+            .and_then(|n| usize::try_from(n).ok())
+            .filter(|n| (1..=5).contains(n))
+            .unwrap_or_else(|| fail("config: proxy_hops (1 to 5)")),
+    };
+    let max_connections = match v.get("max_connections_per_client") {
+        None => 4,
+        Some(n) => n
+            .as_safe_integer()
+            .and_then(|n| usize::try_from(n).ok())
+            .filter(|n| (1..=1000).contains(n))
+            .unwrap_or_else(|| fail("config: max_connections_per_client (1 to 1000)")),
+    };
+    let categories = match v.get("categories") {
+        None => None,
+        Some(Value::Array(a)) => Some(
+            a.iter()
+                .map(|c| {
+                    c.as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| fail("config: categories[]"))
+                })
+                .collect(),
+        ),
+        Some(_) => fail("config: categories"),
     };
     let mut repos = Vec::new();
     for r in v
@@ -447,9 +482,20 @@ fn load_config() -> Config {
         listen,
         workers,
         shared: Shared {
-            relay: Relay::new(repos, WithdrawKey::new(*wbytes), limits, &app_slug),
+            relay: Relay::new(
+                Settings {
+                    repos,
+                    limits,
+                    app_slug,
+                    categories,
+                },
+                WithdrawKey::new(*wbytes),
+            )
+            .unwrap_or_else(|errs| fail(&format!("config: {}", errs.join(", ")))),
             app,
             trusted,
+            proxy_hops,
+            cap: ConnCap::new(max_connections),
             timeouts: Timeouts::default(),
             rng: SystemRandom::new(),
             salt: Mutex::new((-1, [0; 32])),
@@ -481,6 +527,20 @@ fn client_key(shared: &Shared, bucket: &str) -> String {
         .collect()
 }
 
+fn busy(stream: &mut TcpStream) {
+    let a = error_answer(503, "RELAY_BUSY");
+    net::respond(
+        stream,
+        a.status,
+        &a.body,
+        Timeouts {
+            io: Duration::from_secs(1),
+            total: Duration::from_secs(1),
+        },
+    );
+    eprintln!("icereport-relay: 503 RELAY_BUSY");
+}
+
 fn main() {
     let Config {
         listen,
@@ -492,46 +552,59 @@ fn main() {
     let shared = Arc::new(shared);
     // A bounded queue in front of a fixed pool: when every worker is busy and the queue is
     // full, new connections get a quick 503 instead of piling up.
-    let (tx, rx) = sync_channel::<TcpStream>(workers * 2);
+    let (tx, rx) = sync_channel::<(TcpStream, Option<Slot>)>(workers * 2);
     let rx = Arc::new(Mutex::new(rx));
     for _ in 0..workers {
         let (rx, shared) = (Arc::clone(&rx), Arc::clone(&shared));
         std::thread::spawn(move || worker(&rx, &shared));
     }
     for stream in listener.incoming() {
-        let Ok(stream) = stream else { continue };
-        match tx.try_send(stream) {
-            Ok(()) => {}
-            Err(TrySendError::Full(mut s)) => {
-                let a = error_answer(503, "RELAY_BUSY");
-                net::respond(
-                    &mut s,
-                    a.status,
-                    &a.body,
-                    Timeouts {
-                        io: Duration::from_secs(1),
-                        total: Duration::from_secs(1),
-                    },
-                );
-                eprintln!("icereport-relay: 503 RELAY_BUSY");
+        let Ok(mut stream) = stream else { continue };
+        let Ok(peer) = stream.peer_addr() else {
+            continue;
+        };
+        // A direct client is capped by its own address here, before it takes a queue place. A
+        // trusted proxy's connections are capped per forwarded client once the head is read.
+        let slot = if shared.trusted.iter().any(|c| c.contains(peer.ip())) {
+            None
+        } else {
+            match shared.cap.acquire(&net::bucket(peer.ip())) {
+                Some(s) => Some(s),
+                None => {
+                    busy(&mut stream);
+                    continue;
+                }
             }
+        };
+        match tx.try_send((stream, slot)) {
+            Ok(()) => {}
+            Err(TrySendError::Full((mut s, _))) => busy(&mut s),
             Err(TrySendError::Disconnected(_)) => fail("workers stopped"),
         }
     }
 }
 
-fn worker(rx: &Mutex<Receiver<TcpStream>>, shared: &Shared) {
+fn worker(rx: &Mutex<Receiver<(TcpStream, Option<Slot>)>>, shared: &Shared) {
     loop {
         let next = rx.lock().unwrap_or_else(PoisonError::into_inner).recv();
-        let Ok(mut stream) = next else { return };
-        serve(&mut stream, shared);
+        let Ok((mut stream, slot)) = next else { return };
+        serve(&mut stream, slot, shared);
     }
 }
 
-fn serve(stream: &mut TcpStream, shared: &Shared) {
+fn serve(stream: &mut TcpStream, slot: Option<Slot>, shared: &Shared) {
     let t = shared.timeouts;
     let Ok(peer) = stream.peer_addr() else { return };
-    let answer = match net::read_request(stream, MAX_REQUEST_BYTES, t) {
+    let mut client_slot = slot;
+    let mut admit = |xff: Option<&str>| {
+        if client_slot.is_some() {
+            return true;
+        }
+        let ip = net::client_ip(peer.ip(), xff, &shared.trusted, shared.proxy_hops);
+        client_slot = shared.cap.acquire(&net::bucket(ip));
+        client_slot.is_some()
+    };
+    let answer = match net::read_request(stream, MAX_REQUEST_BYTES, t, &mut admit) {
         Err(e) => match e.answer() {
             Some((status, code)) => error_answer(status, code),
             None => return,
@@ -542,7 +615,12 @@ fn serve(stream: &mut TcpStream, shared: &Shared) {
                 body: r#"{"ok":true}"#.to_owned(),
             },
             ("POST", "/v1/report") => {
-                let ip = net::client_ip(peer.ip(), req.forwarded_for.as_deref(), &shared.trusted);
+                let ip = net::client_ip(
+                    peer.ip(),
+                    req.forwarded_for.as_deref(),
+                    &shared.trusted,
+                    shared.proxy_hops,
+                );
                 let client = client_key(shared, &net::bucket(ip));
                 handle(shared, &req.body, &client)
             }

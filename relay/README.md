@@ -15,6 +15,9 @@ A small, stateless server that lets a shipped app file GitHub issues without car
   "app_slug": "example-relay",
   "workers": 8,
   "trusted_proxies": ["127.0.0.1", "::1"],
+  "proxy_hops": 1,
+  "max_connections_per_client": 4,
+  "categories": ["crash", "ui", "performance", "network"],
   "repos": [
     { "full_name": "example-org/example-app", "installation_id": 7654321, "private": false, "private_vulnerability_reporting": true,
       "app": "Example App", "labels": ["from-relay"] }
@@ -37,7 +40,9 @@ docker build -f relay/Dockerfile -t icereport-relay .
 
 `app_slug` is the GitHub App's slug (from its URL); leave it out and the relay asks GitHub at startup. Dedupe only matches issues that App opened. `app` and `labels` are what the relay puts in titles and labels; the app can't choose them.
 
-Put it behind your TLS reverse proxy: the server speaks plain HTTP and expects the proxy to terminate TLS. List the proxy's address in `trusted_proxies` so rate limits key on the client the proxy saw (the rightmost `X-Forwarded-For` hop); from any other peer the header is ignored. Without it, every user shares the proxy's bucket. Point the app's connector at `https://<your relay>/v1/report`.
+Put it behind your TLS reverse proxy: the server speaks plain HTTP and expects the proxy to terminate TLS. List the proxy's address in `trusted_proxies` so rate limits key on the client the proxy saw; from any other peer the header is ignored. Without it, every user shares the proxy's bucket. The relay removes exactly `proxy_hops` hops (default 1) from the right of `X-Forwarded-For`: set 2 when a CDN sits in front of your proxy, and never more than the proxies you run. Use a proxy that buffers the whole request before passing it on, so slow clients wait at the proxy rather than holding a relay worker: nginx does by default (`proxy_request_buffering on`).
+
+`categories` lists the report categories the relay takes; each becomes a `category:` label, so anything else is refused (default: the standard categories). `max_connections_per_client` caps one client's concurrent connections (default 4). The relay checks its config at startup and won't start with a bad repository name, app name, label or category. Point the app's connector at `https://<your relay>/v1/report`.
 
 ## What it does and doesn't do
 
