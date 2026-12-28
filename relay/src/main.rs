@@ -120,6 +120,34 @@ impl App {
         Ok(format!("{msg}.{}", b64url(&sig)))
     }
 
+    /// The App's slug, from `GET /app` with the App's JWT.
+    fn slug(&self) -> Option<String> {
+        let jwt = Zeroizing::new(self.jwt().ok()?);
+        let mut res = self
+            .agent
+            .get("https://api.github.com/app")
+            .header("accept", "application/vnd.github+json")
+            .header("authorization", format!("Bearer {}", jwt.as_str()))
+            .header("user-agent", UA)
+            .header("x-github-api-version", "2022-11-28")
+            .call()
+            .ok()?;
+        if res.status().as_u16() != 200 {
+            return None;
+        }
+        let text = res
+            .body_mut()
+            .with_config()
+            .limit(256 * 1024)
+            .read_to_string()
+            .ok()?;
+        json::parse(&text)
+            .ok()?
+            .get("slug")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    }
+
     /// An installation token scoped to one repository and to the permissions the request
     /// needs: `issues: write`, plus `repository_advisories: write` for a private report.
     fn token(
@@ -282,15 +310,15 @@ fn load_config() -> Config {
         .and_then(Value::as_safe_integer)
         .and_then(|n| u64::try_from(n).ok())
         .unwrap_or_else(|| fail("config: app_id"));
-    let app_slug = v
-        .get("app_slug")
-        .and_then(Value::as_str)
-        .filter(|s| {
-            (1..=100).contains(&s.len())
-                && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
-        })
-        .unwrap_or_else(|| fail("config: app_slug (the GitHub App's slug)"))
-        .to_owned();
+    let valid_slug = |s: &str| {
+        (1..=100).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    };
+    let app_slug = v.get("app_slug").map(|s| {
+        s.as_str()
+            .filter(|s| valid_slug(s))
+            .unwrap_or_else(|| fail("config: app_slug (the GitHub App's slug)"))
+            .to_owned()
+    });
     let workers = v
         .get("workers")
         .and_then(Value::as_safe_integer)
@@ -409,6 +437,12 @@ fn load_config() -> Config {
         agent: config.into(),
         tokens: Mutex::new(HashMap::new()),
     };
+    // Without `app_slug` in the config, ask GitHub which App the key belongs to.
+    let app_slug = app_slug.unwrap_or_else(|| {
+        app.slug()
+            .filter(|s| valid_slug(s))
+            .unwrap_or_else(|| fail("can't read the App's slug from GitHub; set app_slug"))
+    });
     Config {
         listen,
         workers,

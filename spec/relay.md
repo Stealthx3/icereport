@@ -24,7 +24,7 @@ Unknown members are refused, on the request, the draft and each field. A client 
 
 ## Steps
 
-- **Issue with a fingerprint:** search open issues the App opened (`author:app/{app_slug}`) for the fingerprint, and check that the match's author is `{app_slug}[bot]`; on a match, comment on it ([render.md](render.md#dedupe)); otherwise, or if the search fails, create the issue (T48).
+- **Issue with a fingerprint:** search open issues the App opened (`author:app/{app_slug}`, the slug from the config or from `GET /app` at startup) for the fingerprint, and check that the match's author is `{app_slug}[bot]`; on a match, comment on it ([render.md](render.md#dedupe)); otherwise, or if the search fails, create the issue (T48).
 - **Issue without one / private report:** create it.
 - **Withdraw:** the connector's withdraw rules ([render.md](render.md#withdraw)): a comment's body is replaced; an issue is read first and, if it has comments, only its body is replaced and it stays open.
 
