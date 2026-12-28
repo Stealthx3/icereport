@@ -7,6 +7,7 @@ mod common;
 use common::{Setup, crash_with_stack, gh};
 use icereport_connectors::{Method, Plan, Receipt, ResponseError, Route, Withdrawal};
 use icereport_core::json::{self, Value};
+use std::path::Path;
 
 fn dedupe_plan(extra: &str) -> Plan {
     let draft = crash_with_stack();
@@ -271,4 +272,79 @@ fn withdrawal_where_github_allows_it() {
             r#"{"action":"withdraw","number":42,"repo":"example-org/example-app","route":"issue","schema":"icereport.relay/1","withdraw_token":"abcdefghijklmnopqrstuvwx"}"#
         )
     );
+}
+
+/// GitHub's documented query parameters for `issues/new` ("Creating an issue from a URL query").
+const DOCUMENTED: &[&str] = &[
+    "title",
+    "body",
+    "labels",
+    "assignees",
+    "milestone",
+    "projects",
+    "template",
+    "type",
+];
+
+fn decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            out.push(
+                u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap(), 16).unwrap(),
+            );
+            i += 3;
+        } else {
+            assert!(
+                b[i].is_ascii_alphanumeric() || b"-._~".contains(&b[i]),
+                "unencoded {:?}",
+                b[i] as char
+            );
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).expect("UTF-8")
+}
+
+#[test]
+fn prefilled_urls_use_only_documented_parameters() {
+    for (vector, cut) in [("render-url-issue", false), ("render-url-overflow", true)] {
+        let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../spec/vectors/render/{vector}.json"));
+        let v = json::parse(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let req = icereport_connectors::conformance::render_input(v.get("input").unwrap()).unwrap();
+        assert_eq!(req.method, Method::Open);
+        assert!(req.url.len() <= icereport_connectors::github::URL_LIMIT);
+        let query = req
+            .url
+            .strip_prefix("https://github.com/example-org/example-app/issues/new?")
+            .expect("the issues/new form of the configured repository");
+        let mut seen = Vec::new();
+        for pair in query.split('&') {
+            let (k, val) = pair.split_once('=').expect("key=value");
+            assert!(
+                DOCUMENTED.contains(&k),
+                "{vector}: undocumented parameter {k}"
+            );
+            assert!(!seen.contains(&k), "{vector}: {k} twice");
+            seen.push(k);
+            let text = decode(val);
+            if k == "labels" {
+                assert!(text.split(',').all(|l| !l.is_empty()));
+            }
+            if k == "body" {
+                assert!(text.contains("report**, filed with icereport"));
+                assert_eq!(text.contains("on your clipboard"), cut);
+            }
+        }
+        assert_eq!(seen, ["title", "labels", "body"]);
+        assert_eq!(
+            req.clipboard.is_some(),
+            cut,
+            "{vector}: the whole body goes to the clipboard when cut"
+        );
+    }
 }

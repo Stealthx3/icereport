@@ -22,6 +22,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 ring = "0.17"
 zeroize = { version = "1", features = ["std"] }
 
+[dev-dependencies]
+# The end-to-end example (examples/e2e.rs) goes through consent and submit().
+icereport-consent = { path = "../crates/icereport-consent" }
+
 [profile.release]
 lto = true
 codegen-units = 1

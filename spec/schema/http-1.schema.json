@@ -9,7 +9,7 @@
   "properties": {
     "schema": { "const": "icereport.http/1" },
     "method": { "enum": ["GET", "POST", "PATCH", "DELETE", "OPEN"] },
-    "url": { "type": "string", "pattern": "^https://[^\\s#]+$", "maxLength": 8000 },
+    "url": { "type": "string", "pattern": "^(https://|http://(127\\.0\\.0\\.1|localhost):)[^\\s#]+$", "maxLength": 8000 },
     "headers": {
       "type": "array",
       "items": {

@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Phase 3 gate: an end-to-end report filed on a test repository in each transport mode
+# (docs/E2E.md). Run by hand only, from main only. Credentials come only from repository secrets
+# the owner sets; inputs reach scripts through env, never through the script text. Only synthetic
+# reports are filed.
+name: End-to-end (GitHub)
+on:
+  workflow_dispatch:
+    inputs:
+      modes:
+        description: "Transport modes, space-separated: token relay url"
+        default: "token relay url"
+permissions:
+  contents: read
+jobs:
+  e2e:
+    # Secrets reach only code from main: a dispatch on any other ref (a PR branch) does nothing.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ICEREPORT_E2E_REPO: ${{ vars.ICEREPORT_E2E_REPO }}
+      ICEREPORT_E2E_PRIVATE: ${{ vars.ICEREPORT_E2E_PRIVATE }}
+      MODES: ${{ github.event.inputs.modes }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Check inputs
+        run: |
+          [[ "$MODES" =~ ^(token|relay|url)( (token|relay|url))*$ ]] || { echo "modes: token, relay or url" >&2; exit 2; }
+          [[ "$ICEREPORT_E2E_REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || { echo "set the ICEREPORT_E2E_REPO variable" >&2; exit 2; }
+      - name: Build the relay and the end-to-end example
+        working-directory: relay
+        run: cargo build --locked --bins --examples
+      - name: Start the relay
+        if: contains(github.event.inputs.modes, 'relay')
+        env:
+          APP_ID: ${{ secrets.ICEREPORT_E2E_APP_ID }}
+          APP_KEY: ${{ secrets.ICEREPORT_E2E_APP_KEY }}
+          INSTALLATION_ID: ${{ secrets.ICEREPORT_E2E_INSTALLATION_ID }}
+        run: |
+          umask 077
+          d="$RUNNER_TEMP/relay"; mkdir -p "$d"
+          printf '%s\n' "$APP_KEY" > "$d/key.pem"
+          python3 -I -c 'import json, os, sys; json.dump({"listen": "127.0.0.1:8080", "app_id": int(os.environ["APP_ID"]), "repos": [{"full_name": os.environ["ICEREPORT_E2E_REPO"], "installation_id": int(os.environ["INSTALLATION_ID"]), "private": os.environ.get("ICEREPORT_E2E_PRIVATE") == "true", "private_vulnerability_reporting": True, "app": "icereport e2e"}]}, sys.stdout)' > "$d/config.json"
+          ICEREPORT_RELAY_CONFIG="$d/config.json" ICEREPORT_RELAY_APP_KEY_FILE="$d/key.pem" ICEREPORT_RELAY_WITHDRAW_KEY="$(openssl rand -hex 32)" \
+            nohup relay/target/debug/icereport-relay-server > "$d/relay.log" 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8080/healthz >/dev/null && exit 0; sleep 1; done
+          cat "$d/relay.log"; exit 1
+      - name: File the reports
+        working-directory: relay
+        env:
+          ICEREPORT_E2E_TOKEN: ${{ secrets.ICEREPORT_E2E_TOKEN }}
+        run: cargo run --locked -q --example e2e -- $MODES
+      - name: Relay log (status and error codes only)
+        if: always() && contains(github.event.inputs.modes, 'relay')
+        run: cat "$RUNNER_TEMP/relay/relay.log" || true

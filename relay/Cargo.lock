@@ -183,6 +183,7 @@ name = "icereport-relay-server"
 version = "0.0.0"
 dependencies = [
  "icereport-connectors",
+ "icereport-consent",
  "icereport-core",
  "icereport-relay",
  "ring",

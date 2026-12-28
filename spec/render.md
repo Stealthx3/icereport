@@ -33,7 +33,7 @@ A `render` vector's output is `{ "http": <description> }`.
 | --- | --- |
 | `owner`, `repo` | The repository (GitHub's name rules) |
 | `mode` | `relay`, `token` or `url` |
-| `relay_url` | Relay mode only: the relay's `https://` endpoint |
+| `relay_url` | Relay mode only: the relay's `https://` endpoint (or `http://127.0.0.1:…` / `http://localhost:…` for development) |
 | `private` | The repository is private (default false). A public repository's capability `private: false` flows into the notice (T43) |
 | `private_vulnerability_reporting` | The repository accepts private vulnerability reports (default false) |
 | `labels` | Up to 10 extra labels |
