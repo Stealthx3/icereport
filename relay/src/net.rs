@@ -4,8 +4,10 @@
 //! whole request, so a slow client holds one worker for a bounded time and never the relay.
 //! It also derives the client's address, trusting `X-Forwarded-For` only from configured proxies.
 
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{IpAddr, TcpStream};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// The largest request head (request line and headers) the relay reads.
@@ -55,6 +57,8 @@ pub enum ReadError {
     TooLarge,
     /// A body without `Content-Length`, or a transfer encoding (411).
     LengthRequired,
+    /// The client already holds its share of connections (503).
+    Busy,
     /// The client went away; nothing to answer.
     Closed,
 }
@@ -68,6 +72,7 @@ impl ReadError {
             Self::HeadTooLarge => Some((431, "RELAY_SHAPE")),
             Self::TooLarge => Some((413, "RELAY_TOO_LARGE")),
             Self::LengthRequired => Some((411, "RELAY_SHAPE")),
+            Self::Busy => Some((503, "RELAY_BUSY")),
             Self::Closed => None,
         }
     }
@@ -104,11 +109,13 @@ fn read_some(
 }
 
 /// Reads one request within the deadlines. A body over `max_body` bytes is refused from its
-/// `Content-Length`, before any of it is read.
+/// `Content-Length`, before any of it is read. `admit` sees the `X-Forwarded-For` value once the
+/// head is read and before the body is: returning `false` refuses the request as `Busy`.
 pub fn read_request(
     stream: &mut TcpStream,
     max_body: usize,
     t: Timeouts,
+    admit: &mut dyn FnMut(Option<&str>) -> bool,
 ) -> Result<Request, ReadError> {
     let deadline = Instant::now() + t.total;
     let mut buf = Vec::with_capacity(4096);
@@ -169,6 +176,9 @@ pub fn read_request(
     };
     if length > max_body {
         return Err(ReadError::TooLarge);
+    }
+    if !admit(forwarded_for.as_deref()) {
+        return Err(ReadError::Busy);
     }
     let mut body = buf.split_off(head_end + 4);
     if body.len() > length {
@@ -268,18 +278,77 @@ fn mask(ip: IpAddr, bits: u8) -> IpAddr {
     }
 }
 
-/// The client's address: the peer, or, only when the peer is a trusted proxy, the rightmost
-/// `X-Forwarded-For` hop (the one that proxy added). A malformed hop from a trusted proxy falls
-/// back to the proxy's own address rather than to anything the client wrote.
-pub fn client_ip(peer: IpAddr, forwarded_for: Option<&str>, trusted: &[Cidr]) -> IpAddr {
+/// The client's address. From a peer that isn't a trusted proxy: the peer, and the header is
+/// ignored. From a trusted proxy: the `hops`-th `X-Forwarded-For` entry from the right, where
+/// `hops` is how many proxies stand in front (1 for a reverse proxy, 2 for a CDN and a proxy).
+/// Hops are only ever taken from the right, the end the proxies wrote; entries further left
+/// came from the client. A short or garbled header falls back to the peer, never to anything
+/// the client wrote.
+pub fn client_ip(
+    peer: IpAddr,
+    forwarded_for: Option<&str>,
+    trusted: &[Cidr],
+    hops: usize,
+) -> IpAddr {
     let peer = canonical(peer);
-    if !trusted.iter().any(|c| c.contains(peer)) {
+    if hops == 0 || !trusted.iter().any(|c| c.contains(peer)) {
         return peer;
     }
     forwarded_for
-        .and_then(|f| f.rsplit(',').next())
+        .and_then(|f| f.rsplit(',').nth(hops - 1))
         .and_then(|hop| hop.trim().parse::<IpAddr>().ok())
         .map_or(peer, canonical)
+}
+
+/// A cap on concurrent connections per client bucket, so a few addresses trickling bytes can't
+/// hold every worker and the queue.
+#[derive(Debug, Clone)]
+pub struct ConnCap {
+    max: usize,
+    open: Arc<Mutex<HashMap<String, usize>>>,
+}
+
+/// One admitted connection; its slot is released on drop.
+#[derive(Debug)]
+pub struct Slot {
+    key: String,
+    open: Arc<Mutex<HashMap<String, usize>>>,
+}
+
+impl ConnCap {
+    /// A cap of `max` connections per bucket.
+    pub fn new(max: usize) -> Self {
+        Self {
+            max,
+            open: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    /// A slot for `bucket`, or `None` when it already holds `max`.
+    pub fn acquire(&self, bucket: &str) -> Option<Slot> {
+        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let n = open.entry(bucket.to_owned()).or_default();
+        if *n >= self.max {
+            return None;
+        }
+        *n += 1;
+        Some(Slot {
+            key: bucket.to_owned(),
+            open: Arc::clone(&self.open),
+        })
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(n) = open.get_mut(&self.key) {
+            *n -= 1;
+            if *n == 0 {
+                open.remove(&self.key);
+            }
+        }
+    }
 }
 
 /// The rate-limit bucket for an address: the address itself for IPv4, its /64 for IPv6 (one
@@ -311,33 +380,84 @@ mod tests {
             client_ip(
                 ip("203.0.113.10"),
                 Some("192.0.2.9, 198.51.100.7"),
-                &trusted
+                &trusted,
+                1
             ),
             ip("198.51.100.7")
         );
         assert_eq!(
-            client_ip(ip("::1"), Some("2001:db8::5"), &trusted),
+            client_ip(ip("::1"), Some("2001:db8::5"), &trusted, 1),
             ip("2001:db8::5")
         );
         // From anyone else, the header is ignored, so a client can't pick its own bucket.
         assert_eq!(
-            client_ip(ip("192.0.2.50"), Some("198.51.100.7"), &trusted),
+            client_ip(ip("192.0.2.50"), Some("198.51.100.7"), &trusted, 1),
             ip("192.0.2.50")
         );
         // A trusted proxy with no or a garbled header: its own address.
         assert_eq!(
-            client_ip(ip("203.0.113.10"), None, &trusted),
+            client_ip(ip("203.0.113.10"), None, &trusted, 1),
             ip("203.0.113.10")
         );
         assert_eq!(
-            client_ip(ip("203.0.113.10"), Some("198.51.100.7, bogus"), &trusted),
+            client_ip(ip("203.0.113.10"), Some("198.51.100.7, bogus"), &trusted, 1),
             ip("203.0.113.10")
         );
         // IPv4-mapped peers match IPv4 ranges.
         assert_eq!(
-            client_ip(ip("::ffff:203.0.113.10"), Some("198.51.100.7"), &trusted),
+            client_ip(ip("::ffff:203.0.113.10"), Some("198.51.100.7"), &trusted, 1),
             ip("198.51.100.7")
         );
+    }
+
+    #[test]
+    fn proxy_hops_count_from_the_right_only() {
+        let trusted = [Cidr::parse("203.0.113.0/24").unwrap()];
+        // CDN then proxy: the CDN appended the client, the proxy appended the CDN.
+        let xff = Some("192.0.2.66, 198.51.100.7, 192.0.2.200");
+        assert_eq!(
+            client_ip(ip("203.0.113.10"), xff, &trusted, 1),
+            ip("192.0.2.200")
+        );
+        assert_eq!(
+            client_ip(ip("203.0.113.10"), xff, &trusted, 2),
+            ip("198.51.100.7")
+        );
+        // Fewer entries than hops: the peer, not the client-written leftmost entry.
+        assert_eq!(
+            client_ip(ip("203.0.113.10"), Some("192.0.2.66"), &trusted, 2),
+            ip("203.0.113.10")
+        );
+    }
+
+    #[test]
+    fn connections_are_capped_per_bucket() {
+        let cap = ConnCap::new(2);
+        let a = cap.acquire("192.0.2.1").unwrap();
+        let _b = cap.acquire("192.0.2.1").unwrap();
+        assert!(cap.acquire("192.0.2.1").is_none());
+        assert!(cap.acquire("192.0.2.2").is_some());
+        drop(a);
+        assert!(cap.acquire("192.0.2.1").is_some());
+    }
+
+    #[test]
+    fn admit_runs_before_the_body_is_read() {
+        let (mut server, mut client) = pair();
+        // The head arrives; the body never does. A refusal comes back at once, not at a timeout.
+        client
+            .write_all(b"POST /v1/report HTTP/1.1\r\nX-Forwarded-For: 198.51.100.7\r\nContent-Length: 100\r\n\r\n")
+            .unwrap();
+        let mut seen = None;
+        let started = Instant::now();
+        let err = read_request(&mut server, 1000, Timeouts::default(), &mut |xff| {
+            seen = xff.map(str::to_owned);
+            false
+        })
+        .unwrap_err();
+        assert_eq!(err, ReadError::Busy);
+        assert_eq!(seen.as_deref(), Some("198.51.100.7"));
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 
     #[test]
@@ -380,7 +500,7 @@ mod tests {
         });
         let started = Instant::now();
         assert_eq!(
-            read_request(&mut server, 200_000, t).unwrap_err(),
+            read_request(&mut server, 200_000, t, &mut |_| true).unwrap_err(),
             ReadError::Timeout
         );
         assert!(started.elapsed() < Duration::from_millis(1000));
@@ -397,7 +517,7 @@ mod tests {
         };
         let started = Instant::now();
         assert_eq!(
-            read_request(&mut server, 200_000, t).unwrap_err(),
+            read_request(&mut server, 200_000, t, &mut |_| true).unwrap_err(),
             ReadError::Timeout
         );
         assert!(started.elapsed() < Duration::from_millis(600));
@@ -409,7 +529,7 @@ mod tests {
         client
             .write_all(b"POST /v1/report HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 192.0.2.1\r\nx-forwarded-for: 198.51.100.7\r\nContent-Length: 2\r\n\r\n{}")
             .unwrap();
-        let r = read_request(&mut server, 10, Timeouts::default()).unwrap();
+        let r = read_request(&mut server, 10, Timeouts::default(), &mut |_| true).unwrap();
         assert_eq!((r.method.as_str(), r.path.as_str()), ("POST", "/v1/report"));
         assert_eq!(r.forwarded_for.as_deref(), Some("192.0.2.1,198.51.100.7"));
         assert_eq!(r.body, b"{}");
@@ -419,7 +539,7 @@ mod tests {
             .write_all(b"POST /v1/report HTTP/1.1\r\nContent-Length: 11\r\n\r\n")
             .unwrap();
         assert_eq!(
-            read_request(&mut server, 10, Timeouts::default()).unwrap_err(),
+            read_request(&mut server, 10, Timeouts::default(), &mut |_| true).unwrap_err(),
             ReadError::TooLarge
         );
 
@@ -428,7 +548,7 @@ mod tests {
             .write_all(b"POST /v1/report HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n")
             .unwrap();
         assert_eq!(
-            read_request(&mut server, 10, Timeouts::default()).unwrap_err(),
+            read_request(&mut server, 10, Timeouts::default(), &mut |_| true).unwrap_err(),
             ReadError::LengthRequired
         );
     }

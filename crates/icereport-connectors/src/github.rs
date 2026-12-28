@@ -71,6 +71,54 @@ fn valid_repo(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
 }
 
+/// A relay endpoint: `https://` to any host, or plain `http://` only to the loopback host
+/// (`localhost`, `127.0.0.1` or `[::1]`, for development and the end-to-end test). The host is
+/// parsed, not prefix-matched, and userinfo (anything before an `@` in the authority) is
+/// refused, so `http://localhost:1` followed by `@evil.example/` can't send a report in plain
+/// text to a remote host.
+fn valid_relay_url(u: &str) -> bool {
+    if u.len() > 2000 || u.contains(['#', ' ', '\\']) || u.chars().any(char::is_control) {
+        return false;
+    }
+    let (https, rest) = if let Some(r) = u.strip_prefix("https://") {
+        (true, r)
+    } else if let Some(r) = u.strip_prefix("http://") {
+        (false, r)
+    } else {
+        return false;
+    };
+    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    // Split off the port: after `]` for an IPv6 literal, else after the last `:`.
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(v6) => match v6.split_once(']') {
+            Some((h, "")) => (&authority[..h.len() + 2], None),
+            Some((h, tail)) => match tail.strip_prefix(':') {
+                Some(p) => (&authority[..h.len() + 2], Some(p)),
+                None => return false,
+            },
+            None => return false,
+        },
+        None => match authority.rsplit_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (authority, None),
+        },
+    };
+    if port.is_some_and(|p| p.is_empty() || p.len() > 5 || !p.bytes().all(|c| c.is_ascii_digit())) {
+        return false;
+    }
+    if host.is_empty()
+        || !host
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'[' | b']' | b':'))
+    {
+        return false;
+    }
+    https || matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+}
+
 fn valid_label(s: &str) -> bool {
     (1..=50).contains(&s.chars().count())
         && s.chars()
@@ -126,16 +174,7 @@ impl GitHub {
             errs.push(cfg_err("mode"));
         }
         let relay_url = s("relay_url");
-        let relay_ok = relay_url.is_some_and(|u| {
-            // https, or a loopback address for development and the end-to-end test.
-            (u.starts_with("https://")
-                || u.starts_with("http://127.0.0.1:")
-                || u.starts_with("http://localhost:"))
-                && u.len() > 8
-                && u.len() <= 2000
-                && !u.contains(['#', ' ', '\\'])
-                && !u.chars().any(char::is_control)
-        });
+        let relay_ok = relay_url.is_some_and(valid_relay_url);
         match (mode, relay_url) {
             (Some(Mode::Relay), _) if !relay_ok => errs.push(cfg_err("relay_url")),
             (Some(Mode::Token | Mode::Url), Some(_)) => errs.push(cfg_err("relay_url")),
@@ -412,6 +451,8 @@ impl GitHub {
 
 /// The parts of a rendered issue.
 pub(crate) struct Issue {
+    /// Read only by the relay server's renderer.
+    #[cfg_attr(not(feature = "relay-server-internal"), allow(dead_code))]
     pub category: String,
     pub advisory: bool,
     pub title: String,
@@ -650,5 +691,47 @@ impl Connector for GitHub {
 
     fn render(&self, consented: &Consented<'_>) -> Self::Output {
         self.plan(&consented.draft().to_json())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_relay_url;
+
+    #[test]
+    fn plain_http_only_to_the_loopback_host() {
+        for ok in [
+            "https://relay.example.com/v1/report",
+            "https://relay.example.com:8443/v1/report",
+            "http://127.0.0.1:8080/v1/report",
+            "http://localhost:8080/v1/report",
+            "http://localhost/v1/report",
+            "http://[::1]:8080/v1/report",
+        ] {
+            assert!(valid_relay_url(ok), "{ok}");
+        }
+        // Userinfo that makes the real host remote (built with `format!` so the repository's
+        // PII scan doesn't read these as addresses).
+        let at = '@';
+        let userinfo = [
+            format!("http://localhost:1{at}evil.example/v1/report"),
+            format!("http://127.0.0.1:8080{at}evil.example/v1/report"),
+            format!("https://user{at}relay.example.com/v1/report"),
+        ];
+        for bad in userinfo.iter().map(String::as_str).chain([
+            // Loopback-looking prefixes on a remote host.
+            "http://localhost.evil.example/v1/report",
+            "http://127.0.0.1.evil.example:80/v1/report",
+            "http://[::1].evil.example/",
+            // Plain http elsewhere, bad ports, other schemes.
+            "http://relay.example.com/v1/report",
+            "http://localhost:/v1/report",
+            "http://localhost:80a/v1/report",
+            "ftp://localhost/v1/report",
+            "https:///v1/report",
+            "https://relay.example.com/a b",
+        ]) {
+            assert!(!valid_relay_url(bad), "{bad}");
+        }
     }
 }

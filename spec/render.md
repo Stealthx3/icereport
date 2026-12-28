@@ -2,7 +2,7 @@
 
 A connector turns a consented draft into a description of the HTTP request that sends it, and the host executes that request (P6: no network in the core). The core never holds a credential; a description names the host secret to use. The destination comes only from the host's connector configuration, never from the request or from values (threat T44). `render` vectors pin everything below.
 
-The only way from a draft to a sendable request is `submit()` (spec/consent.md#gate), which hands the connector a `Consented` draft after the token checks pass and the `use` is recorded. The vector runner that renders a draft without the gate is built only with the non-default `conformance` feature, which hosts never enable.
+The only way from a draft to a sendable request is `submit()` (spec/consent.md#gate), which hands the connector a `Consented` draft after the token checks pass and the `use` is recorded. The vector runner that renders a draft without the gate is built only with the non-default `conformance` feature, which hosts never enable. The relay server renders received drafts through `relay_server_internal::render_parts`, built only with the `relay-server-internal` feature that `icereport-relay` alone turns on; it returns rendered parts, not requests, and a host must never enable it.
 
 ## Request descriptions {#http}
 
@@ -33,7 +33,7 @@ A `render` vector's output is `{ "http": <description> }`.
 | --- | --- |
 | `owner`, `repo` | The repository (GitHub's name rules) |
 | `mode` | `relay`, `token` or `url` |
-| `relay_url` | Relay mode only: the relay's `https://` endpoint (or `http://127.0.0.1:…` / `http://localhost:…` for development) |
+| `relay_url` | Relay mode only: the relay's `https://` endpoint, or plain `http://` to the loopback host only (`localhost`, `127.0.0.1` or `[::1]`, any port) for development. The host is parsed, not prefix-matched, and userinfo (anything before an `@` in the authority) is refused, so `http://localhost:1` followed by `@evil.example/` is an error |
 | `private` | The repository is private (default false). A public repository's capability `private: false` flows into the notice (T43) |
 | `private_vulnerability_reporting` | The repository accepts private vulnerability reports (default false) |
 | `labels` | Up to 10 extra labels |
@@ -91,7 +91,7 @@ Relay mode dedupes on the relay, filtered to issues the App opened; a prefilled 
 
 | Route | Request |
 | --- | --- |
-| `issue` (token) | `GET …/issues/{n}`, then `PATCH …/issues/{n}`. No comments: title `[withdrawn]`, a fixed notice as the body, closed as not planned. With comments (duplicate reports or discussion): only the body is replaced, and the issue stays open for the reports underneath |
+| `issue` (token) | `PATCH …/issues/{n}`: title `[withdrawn]` and a fixed notice as the body. The issue is never closed: a duplicate report may be commented onto it at any moment, even between a check and a close, and closing would bury it. The fingerprint marker goes with the body, so no later report is deduped onto it; maintainers close it |
 | `comment` (token) | `PATCH …/issues/comments/{id}` with the notice as the body |
 | `issue`, `comment` (relay) | `POST {relay_url}` with `{schema: "icereport.relay/1", action: "withdraw", repo, route, number, withdraw_token}`; the relay checks the token it issued and applies the same rules |
 | `private_vulnerability_report`, `url` | None: only maintainers can close a private report, and the user filed a prefilled URL themselves |

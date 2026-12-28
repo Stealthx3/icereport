@@ -3,28 +3,37 @@
 
 use icereport_connectors::Method;
 use icereport_core::json::{self, Value};
-use icereport_relay::{Limits, Relay, RepoConfig, Step, WithdrawKey};
+use icereport_relay::{Limits, Relay, RepoConfig, Settings, Step, WithdrawKey};
 use std::path::Path;
 
 const NOW: i64 = 1_798_365_600_000;
 
+fn repo(pvr: bool, private: bool) -> RepoConfig {
+    RepoConfig {
+        full_name: "example-org/example-app".into(),
+        installation_id: 7,
+        private,
+        private_vulnerability_reporting: pvr,
+        app: "Example App".into(),
+        labels: vec!["from-relay".into()],
+    }
+}
+
+fn settings(pvr: bool, private: bool, per_client: u32, global: u32) -> Settings {
+    Settings {
+        repos: vec![repo(pvr, private)],
+        limits: Limits { per_client, global },
+        app_slug: "example-relay".into(),
+        categories: None,
+    }
+}
+
 fn relay_with(pvr: bool, private: bool, per_client: u32) -> Relay {
     Relay::new(
-        vec![RepoConfig {
-            full_name: "example-org/example-app".into(),
-            installation_id: 7,
-            private,
-            private_vulnerability_reporting: pvr,
-            app: "Example App".into(),
-            labels: vec!["from-relay".into()],
-        }],
+        settings(pvr, private, per_client, 100),
         WithdrawKey::new([9; 32]),
-        Limits {
-            per_client,
-            global: 100,
-        },
-        "example-relay",
     )
+    .unwrap()
 }
 
 fn relay(pvr: bool, private: bool) -> Relay {
@@ -123,16 +132,15 @@ fn new_issue_then_withdraw() {
         r#"{{"schema":"icereport.relay/1","action":"withdraw","repo":"example-org/example-app","route":"issue","number":5,"withdraw_token":"{token}"}}"#
     );
     let mut w = r.accept(withdraw.as_bytes(), "c1", NOW).unwrap();
-    // The issue is read first: it has duplicate comments, so only its body is replaced.
-    let (_, get) = call(w.start());
-    assert_eq!(get.method, Method::Get);
-    assert!(get.url.ends_with("/issues/5"));
-    let (_, patch) = call(w.next(&r, 200, r#"{"number":5,"comments":2}"#));
+    // Blanked and retitled, never closed: a duplicate may be commented onto it at any moment.
+    let (_, patch) = call(w.start());
     assert_eq!(patch.method, Method::Patch);
     assert!(patch.url.ends_with("/issues/5"));
     assert_eq!(
         patch.body.as_deref(),
-        Some(r#"{"body":"The reporter withdrew this report, and its content was removed."}"#)
+        Some(
+            r#"{"body":"The reporter withdrew this report, and its content was removed.","title":"[withdrawn]"}"#
+        )
     );
     let (status, answer) = done(w.next(&r, 200, "{}"));
     assert_eq!(
@@ -307,7 +315,7 @@ fn refusals() {
         400
     );
     assert_eq!(r.accept(b"not json", "c4", NOW).unwrap_err().status, 400);
-    // Refused requests count too: c1 spent its three on the refusals above.
+    // Refused requests count against their client too: c1 spent its three on the refusals above.
     assert_eq!(
         r.accept(body.as_bytes(), "c1", NOW).unwrap_err().status,
         429
@@ -350,4 +358,73 @@ fn rendered_reports_pass_the_rescrub() {
         seen += 1;
     }
     assert!(seen >= 2);
+}
+
+#[test]
+fn refusals_do_not_use_up_the_global_limit() {
+    let r = Relay::new(settings(false, false, 3, 2), WithdrawKey::new([9; 32])).unwrap();
+    // Many clients sending garbage: each pays from its own allowance, not the global one.
+    for c in 0..20 {
+        assert_eq!(
+            r.accept(b"not json", &format!("bad{c}"), NOW)
+                .unwrap_err()
+                .status,
+            400
+        );
+    }
+    let body = relay_body("render-relay-issue");
+    assert!(r.accept(body.as_bytes(), "good1", NOW).is_ok());
+    assert!(r.accept(body.as_bytes(), "good2", NOW).is_ok());
+    // The global limit counts accepted reports.
+    assert_eq!(
+        r.accept(body.as_bytes(), "good3", NOW).unwrap_err().status,
+        429
+    );
+}
+
+#[test]
+fn only_configured_categories_become_labels() {
+    let r = relay(false, false);
+    // Not a standard category: refused, so a client can't create a label per request.
+    let custom = report_body(
+        r#"{"category":"zz-new-label-1","fields":[{"id":"user.description","status":"kept","value":"x"}],"schema":"icereport.draft/1","summary":[]}"#,
+    );
+    let refused = r.accept(custom.as_bytes(), "c1", NOW).unwrap_err();
+    assert_eq!(
+        (refused.status, refused.body.contains("RELAY_CATEGORY")),
+        (400, true)
+    );
+    // A configured list replaces the default.
+    let mut s = settings(false, false, 50, 100);
+    s.categories = Some(vec!["zz-new-label-1".into()]);
+    let r = Relay::new(s, WithdrawKey::new([9; 32])).unwrap();
+    assert!(r.accept(custom.as_bytes(), "c1", NOW).is_ok());
+    assert_eq!(
+        r.accept(relay_body("render-relay-issue").as_bytes(), "c1", NOW)
+            .unwrap_err()
+            .status,
+        400
+    );
+}
+
+#[test]
+fn bad_settings_stop_the_relay_at_startup() {
+    let mut s = settings(false, false, 3, 100);
+    s.repos[0].labels = vec!["@everyone".into()];
+    s.repos.push(RepoConfig {
+        full_name: "no-slash".into(),
+        app: String::new(),
+        ..repo(false, false)
+    });
+    s.app_slug = "bad slug".into();
+    s.categories = Some(vec!["Crash!".into()]);
+    assert_eq!(
+        Relay::new(s, WithdrawKey::new([9; 32])).unwrap_err(),
+        vec![
+            "app_slug".to_owned(),
+            "categories[0]".to_owned(),
+            "repos[0].labels".to_owned(),
+            "repos[1].full_name".to_owned(),
+        ]
+    );
 }

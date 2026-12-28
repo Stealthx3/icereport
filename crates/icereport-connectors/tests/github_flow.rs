@@ -5,7 +5,7 @@
 mod common;
 
 use common::{Setup, crash_with_stack, gh};
-use icereport_connectors::{Method, Plan, Receipt, ResponseError, Route, Withdrawal};
+use icereport_connectors::{Method, Plan, Receipt, ResponseError, Route};
 use icereport_core::json::{self, Value};
 use std::path::Path;
 
@@ -161,13 +161,6 @@ fn receipts_from_responses() {
     );
 }
 
-fn send(w: Option<Withdrawal>) -> icereport_connectors::HttpRequest {
-    match w {
-        Some(Withdrawal::Send(r)) => r,
-        other => panic!("expected a single request, got {other:?}"),
-    }
-}
-
 #[test]
 fn withdrawal_where_github_allows_it() {
     let g = gh(r#","mode":"token""#);
@@ -180,20 +173,10 @@ fn withdrawal_where_github_allows_it() {
         url: None,
         withdraw_token: None,
     };
-    let inspect = |r: &Receipt| match g.withdraw(r) {
-        Some(Withdrawal::Inspect(i)) => i,
-        other => panic!("an issue is read first, got {other:?}"),
-    };
-    let i = inspect(&base);
-    assert_eq!(
-        (i.request().method, i.request().url.as_str()),
-        (
-            Method::Get,
-            "https://api.github.com/repos/example-org/example-app/issues/42"
-        )
-    );
-    // No comments: retitled, blanked and closed.
-    let w = i.resolve(200, r#"{"number":42,"comments":0}"#).unwrap();
+    // An issue is retitled and blanked but never closed: a duplicate report may be commented
+    // onto it at any moment, and closing would bury it. The marker goes with the body, so no
+    // later report is deduped onto it.
+    let w = g.withdraw(&base).unwrap();
     assert_eq!(w.method, Method::Patch);
     assert_eq!(
         w.url,
@@ -202,22 +185,10 @@ fn withdrawal_where_github_allows_it() {
     assert_eq!(
         w.body.as_deref(),
         Some(
-            r#"{"body":"The reporter withdrew this report, and its content was removed.","state":"closed","state_reason":"not_planned","title":"[withdrawn]"}"#
+            r#"{"body":"The reporter withdrew this report, and its content was removed.","title":"[withdrawn]"}"#
         )
     );
-    // Duplicates (or discussion) underneath: only the original report's text is replaced, and
-    // the issue stays open for the reports in its comments.
-    let w = inspect(&base)
-        .resolve(200, r#"{"number":42,"comments":3}"#)
-        .unwrap();
-    assert_eq!(
-        w.body.as_deref(),
-        Some(r#"{"body":"The reporter withdrew this report, and its content was removed."}"#)
-    );
-    assert_eq!(
-        inspect(&base).resolve(404, "gone").unwrap_err(),
-        ResponseError::Status(404)
-    );
+    assert!(!w.body.as_deref().unwrap().contains("closed"));
 
     let comment = Receipt {
         route: Route::Comment,
@@ -225,7 +196,7 @@ fn withdrawal_where_github_allows_it() {
         ..base.clone()
     };
     assert_eq!(
-        send(g.withdraw(&comment)).url,
+        g.withdraw(&comment).unwrap().url,
         "https://api.github.com/repos/example-org/example-app/issues/comments/9001"
     );
     assert!(
@@ -258,10 +229,12 @@ fn withdrawal_where_github_allows_it() {
         relay.withdraw(&base).is_none(),
         "relay withdrawal needs the relay's token"
     );
-    let w = send(relay.withdraw(&Receipt {
-        withdraw_token: Some("abcdefghijklmnopqrstuvwx".into()),
-        ..base
-    }));
+    let w = relay
+        .withdraw(&Receipt {
+            withdraw_token: Some("abcdefghijklmnopqrstuvwx".into()),
+            ..base
+        })
+        .unwrap();
     assert_eq!(
         (w.method, w.url.as_str(), w.secret.as_deref()),
         (Method::Post, "https://relay.example.com/v1/report", None)

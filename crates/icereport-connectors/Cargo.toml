@@ -17,8 +17,9 @@ sha2 = { workspace = true }
 [features]
 # The conformance-vector runner (`conformance::render_input`): for test harnesses, never for hosts.
 conformance = []
-# The relay template's renderer (`relay`): for `icereport-relay` only, never for hosts.
-relay = []
+# INTERNAL to the self-host relay server (`icereport-relay`): renders a draft without the consent
+# gate. A host must never enable it; in a host the only way to a sendable report is `submit()`.
+relay-server-internal = []
 
 [dev-dependencies]
 icereport-connectors = { path = ".", features = ["conformance"] }
