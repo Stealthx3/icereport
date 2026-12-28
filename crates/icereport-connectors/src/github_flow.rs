@@ -140,7 +140,12 @@ impl GitHub {
         )
     }
 
-    fn json_request(&self, method: Method, url: String, body: Option<Value>) -> HttpRequest {
+    pub(crate) fn json_request(
+        &self,
+        method: Method,
+        url: String,
+        body: Option<Value>,
+    ) -> HttpRequest {
         HttpRequest {
             method,
             url,
@@ -159,108 +164,12 @@ impl GitHub {
         }
     }
 
-    /// Token mode, step 1 of dedupe: search open issues for the draft's fingerprint. `None` when
-    /// the draft has no fingerprint, the report is a private vulnerability report, or the mode
-    /// isn't `token` (the relay dedupes itself; a prefilled URL can't).
-    ///
-    /// # Errors
-    /// As [`GitHub::render_json`].
-    pub fn dedupe_search(&self, draft: &Value) -> Result<Option<HttpRequest>, Vec<RenderError>> {
-        let issue = self.issue(draft)?;
-        let (Some(fp), false, Mode::Token) = (issue.fingerprint, issue.advisory, self.mode())
-        else {
-            return Ok(None);
-        };
-        Ok(Some(self.search_request(&fp)))
-    }
-
-    /// Step 2 of dedupe: the first matching open issue's number, or `None` to create one.
-    ///
-    /// # Errors
-    /// A failed or malformed search response.
-    pub fn read_search(&self, status: u16, body: &str) -> Result<Option<u64>, ResponseError> {
-        let v = parse_ok(status, body)?;
-        let total = v
-            .get("total_count")
-            .and_then(Value::as_safe_integer)
-            .ok_or(ResponseError::Shape)?;
-        if total == 0 {
-            return Ok(None);
-        }
-        let first = v
-            .get("items")
-            .and_then(Value::as_array)
-            .and_then(<[Value]>::first)
-            .ok_or(ResponseError::Shape)?;
-        number(first, "number")
-            .map(Some)
-            .ok_or(ResponseError::Shape)
-    }
-
-    /// Step 3 of dedupe: the draft as a comment on the matching issue, instead of a new issue.
-    ///
-    /// # Errors
-    /// As [`GitHub::render_json`].
-    pub fn comment(
-        &self,
-        draft: &Value,
-        issue_number: u64,
-    ) -> Result<HttpRequest, Vec<RenderError>> {
-        Ok(self.comment_request(issue_number, &self.issue(draft)?.full))
-    }
-
-    /// `POST …/issues/{n}/comments` with an already rendered body under the duplicate marker
-    /// (the relay's step 3).
-    #[must_use]
-    pub fn comment_request(&self, issue_number: u64, rendered_body: &str) -> HttpRequest {
-        let body = format!(
-            "<!-- icereport:duplicate -->\nAnother report with the same fingerprint:\n\n{rendered_body}"
-        );
-        self.json_request(
-            Method::Post,
-            self.api(&format!("issues/{issue_number}/comments")),
-            Some(Value::Object(vec![(
-                "body".to_owned(),
-                Value::string(body),
-            )])),
-        )
-    }
-
-    /// `POST …/issues` from already rendered parts (the relay's create step).
-    #[must_use]
-    pub fn issue_request(&self, title: &str, body: &str, labels: &[String]) -> HttpRequest {
-        self.json_request(
-            Method::Post,
-            self.api("issues"),
-            Some(Value::Object(vec![
-                ("body".to_owned(), Value::string(body)),
-                (
-                    "labels".to_owned(),
-                    Value::Array(labels.iter().map(Value::string).collect()),
-                ),
-                ("title".to_owned(), Value::string(title)),
-            ])),
-        )
-    }
-
-    /// `POST …/security-advisories/reports` from already rendered parts.
-    #[must_use]
-    pub fn advisory_request(&self, summary: &str, description: &str) -> HttpRequest {
-        self.json_request(
-            Method::Post,
-            self.api("security-advisories/reports"),
-            Some(Value::Object(vec![
-                ("description".to_owned(), Value::string(description)),
-                ("summary".to_owned(), Value::string(summary)),
-            ])),
-        )
-    }
-
-    /// The dedupe search for a known fingerprint (the relay's step 1).
-    #[must_use]
-    pub fn search_request(&self, fingerprint: &str) -> HttpRequest {
+    /// The search for open issues with fingerprint `fp` that `author` opened (spec/render.md#dedupe).
+    /// The author filter keeps a planted issue carrying a predicted fingerprint from collecting
+    /// later reports (threat T48).
+    pub(crate) fn search_request(&self, fp: &str, author: &str) -> HttpRequest {
         let q = format!(
-            "repo:{}/{} is:issue is:open in:body \"icereport:fingerprint={fingerprint}\"",
+            "repo:{}/{} is:issue is:open in:body author:{author} \"icereport:fingerprint={fp}\"",
             self.owner(),
             self.repo()
         );
@@ -274,6 +183,32 @@ impl GitHub {
         );
         req.headers.retain(|(k, _)| k != "content-type");
         req
+    }
+
+    /// The body of a duplicate report posted as a comment.
+    pub(crate) fn comment_body(full: &str) -> String {
+        format!("<!-- icereport:duplicate -->\nAnother report with the same fingerprint:\n\n{full}")
+    }
+
+    /// What a consented draft becomes (spec/render.md#plan). Reached only through
+    /// [`icereport_consent::Connector::render`], so only after `submit()` recorded the token's use.
+    pub(crate) fn plan(&self, draft: &Value) -> Result<Plan, Vec<RenderError>> {
+        let request = self.render_json(draft)?;
+        let issue = self.issue(draft)?;
+        let route = match (self.mode(), issue.advisory) {
+            (Mode::Url, _) => Route::Url,
+            (_, true) => Route::Advisory,
+            _ => Route::Issue,
+        };
+        Ok(match (issue.fingerprint, issue.advisory, self.mode()) {
+            (Some(fp), false, Mode::Token) => Plan::Dedupe(Dedupe {
+                search: self.search_request(&fp, "@me"),
+                comment_url: self.api("issues"),
+                comment_body: Self::comment_body(&issue.full),
+                create: request,
+            }),
+            _ => Plan::Send { request, route },
+        })
     }
 
     /// Reads the response to the request that sent the report into a receipt.
@@ -337,18 +272,19 @@ impl GitHub {
         Ok(r)
     }
 
-    /// The request that withdraws a report, where GitHub allows one: an issue is closed and its
-    /// title and body replaced; a comment's body is replaced; relay mode asks the relay with the
-    /// receipt's withdraw token. `None` for a private vulnerability report (only maintainers can
-    /// close one) and for a prefilled URL (the user filed it by hand). GitHub keeps an issue's
-    /// edit history, so the replaced text stays visible to people who can see the history until
-    /// a maintainer deletes it (spec/render.md#withdraw).
+    /// How to withdraw a report, where GitHub allows it (spec/render.md#withdraw). A comment's
+    /// body is replaced. A token-mode issue is read first ([`Withdrawal::Inspect`]): an issue
+    /// that others have commented on, duplicates included, keeps open with only the report's text
+    /// replaced; one without comments is also retitled and closed. Relay mode asks the relay with
+    /// the receipt's withdraw token. `None` for a private vulnerability report (only maintainers
+    /// can close one), for a prefilled URL (the user filed it by hand) and for a receipt from
+    /// another destination. GitHub keeps an issue's edit history, so the replaced text stays
+    /// visible to people who can see the history until a maintainer deletes it.
     #[must_use]
-    pub fn withdraw(&self, receipt: &Receipt) -> Option<HttpRequest> {
+    pub fn withdraw(&self, receipt: &Receipt) -> Option<Withdrawal> {
         if receipt.destination != self.destination() {
             return None;
         }
-        let notice = "The reporter withdrew this report, and its content was removed.";
         match (self.mode(), receipt.route, receipt.number) {
             (Mode::Relay, Route::Issue | Route::Comment, Some(n)) => {
                 let token = receipt.withdraw_token.as_deref()?;
@@ -373,27 +309,162 @@ impl GitHub {
                     .retain(|(k, _)| k != "x-github-api-version" && k != "accept");
                 req.headers
                     .insert(0, ("accept".to_owned(), "application/json".to_owned()));
-                Some(req)
+                Some(Withdrawal::Send(req))
             }
-            (Mode::Token, Route::Issue, Some(n)) => Some(self.json_request(
-                Method::Patch,
-                self.api(&format!("issues/{n}")),
-                Some(Value::Object(vec![
-                    ("body".to_owned(), Value::string(notice)),
-                    ("state".to_owned(), Value::string("closed")),
-                    ("state_reason".to_owned(), Value::string("not_planned")),
-                    ("title".to_owned(), Value::string("[withdrawn]")),
-                ])),
-            )),
-            (Mode::Token, Route::Comment, Some(n)) => Some(self.json_request(
+            (Mode::Token, Route::Issue, Some(n)) => {
+                let url = self.api(&format!("issues/{n}"));
+                let mut get = self.json_request(Method::Get, url.clone(), None);
+                get.headers.retain(|(k, _)| k != "content-type");
+                Some(Withdrawal::Inspect(Inspect {
+                    get,
+                    patch: self.json_request(Method::Patch, url, None),
+                }))
+            }
+            (Mode::Token, Route::Comment, Some(n)) => Some(Withdrawal::Send(self.json_request(
                 Method::Patch,
                 self.api(&format!("issues/comments/{n}")),
                 Some(Value::Object(vec![(
                     "body".to_owned(),
-                    Value::string(notice),
+                    Value::string(WITHDRAWN_NOTICE),
                 )])),
-            )),
+            ))),
             _ => None,
         }
+    }
+}
+
+/// The text a withdrawn report is replaced with.
+pub const WITHDRAWN_NOTICE: &str =
+    "The reporter withdrew this report, and its content was removed.";
+
+/// The edit that withdraws an issue, given how many comments it has.
+pub(crate) fn withdraw_issue_body(comments: i64) -> Value {
+    let mut m = vec![("body".to_owned(), Value::string(WITHDRAWN_NOTICE))];
+    if comments == 0 {
+        m.push(("state".to_owned(), Value::string("closed")));
+        m.push(("state_reason".to_owned(), Value::string("not_planned")));
+        m.push(("title".to_owned(), Value::string("[withdrawn]")));
+    }
+    Value::Object(m)
+}
+
+/// Reads an issue's comment count from `GET …/issues/{n}`.
+pub(crate) fn read_comments(status: u16, body: &str) -> Result<i64, ResponseError> {
+    parse_ok(status, body)?
+        .get("comments")
+        .and_then(Value::as_safe_integer)
+        .filter(|n| *n >= 0)
+        .ok_or(ResponseError::Shape)
+}
+
+/// Where the first match of a dedupe search points: an issue number, or `None` to create one.
+pub(crate) fn read_search(status: u16, body: &str) -> Result<Option<u64>, ResponseError> {
+    let v = parse_ok(status, body)?;
+    let total = v
+        .get("total_count")
+        .and_then(Value::as_safe_integer)
+        .ok_or(ResponseError::Shape)?;
+    if total == 0 {
+        return Ok(None);
+    }
+    let first = v
+        .get("items")
+        .and_then(Value::as_array)
+        .and_then(<[Value]>::first)
+        .ok_or(ResponseError::Shape)?;
+    number(first, "number")
+        .map(Some)
+        .ok_or(ResponseError::Shape)
+}
+
+/// What `submit()` hands back for a GitHub report (spec/render.md#plan). The token's use was
+/// recorded once before the plan existed, and the plan ends in exactly one issue, comment or
+/// private report. It can't be cloned, and a host can't build one from a draft.
+#[derive(Debug)]
+#[must_use]
+pub enum Plan {
+    /// Execute `request`, then read its response with [`GitHub::receipt`] and `route`.
+    Send {
+        /// The request.
+        request: HttpRequest,
+        /// The route to pass to [`GitHub::receipt`].
+        route: Route,
+    },
+    /// Token-mode dedupe: execute [`Dedupe::search`], then hand its response to
+    /// [`Dedupe::resolve`].
+    Dedupe(Dedupe),
+}
+
+/// A dedupe step: a search, then either a comment on the match or a new issue.
+#[derive(Debug)]
+pub struct Dedupe {
+    search: HttpRequest,
+    create: HttpRequest,
+    comment_url: String,
+    comment_body: String,
+}
+
+impl Dedupe {
+    /// The search to execute first.
+    #[must_use]
+    pub fn search(&self) -> &HttpRequest {
+        &self.search
+    }
+
+    /// Reads the search response and returns the one request that sends the report, with its
+    /// route for [`GitHub::receipt`]: a comment on the first open match the transport's own
+    /// identity opened, or a new issue. A failed or malformed search files a new issue, so a
+    /// report is never lost to a dedupe error.
+    #[must_use]
+    pub fn resolve(self, status: u16, body: &str) -> (HttpRequest, Route) {
+        match read_search(status, body) {
+            Ok(Some(n)) => {
+                let mut req = self.create;
+                req.url = format!("{}/{n}/comments", self.comment_url);
+                req.body = json::to_canonical(&Value::Object(vec![(
+                    "body".to_owned(),
+                    Value::string(self.comment_body),
+                )]))
+                .ok();
+                (req, Route::Comment)
+            }
+            _ => (self.create, Route::Issue),
+        }
+    }
+}
+
+/// How a report is withdrawn.
+#[derive(Debug)]
+#[must_use]
+pub enum Withdrawal {
+    /// Execute this request; nothing follows.
+    Send(HttpRequest),
+    /// A token-mode issue: execute [`Inspect::request`] to read it, then [`Inspect::resolve`].
+    Inspect(Inspect),
+}
+
+/// Reads an issue before withdrawing it, so an issue with comments stays open.
+#[derive(Debug)]
+pub struct Inspect {
+    get: HttpRequest,
+    patch: HttpRequest,
+}
+
+impl Inspect {
+    /// The read to execute first.
+    #[must_use]
+    pub fn request(&self) -> &HttpRequest {
+        &self.get
+    }
+
+    /// The edit that withdraws the issue, given the read's response.
+    ///
+    /// # Errors
+    /// A failed or malformed response.
+    pub fn resolve(self, status: u16, body: &str) -> Result<HttpRequest, ResponseError> {
+        let comments = read_comments(status, body)?;
+        let mut req = self.patch;
+        req.body = json::to_canonical(&withdraw_issue_body(comments)).ok();
+        Ok(req)
     }
 }

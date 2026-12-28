@@ -70,7 +70,7 @@
             "icereport"
           ]
         ],
-        "body": "{\"body\":\"**security report**, filed with icereport · 2 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>App version (<code>app.version</code>)</summary>\\n\\n```text\\n2.0.1\\n```\\n\\n</details>\\n\\n<details><summary>User's description (<code>user.description</code>)</summary>\\n\\n```text\\nToken check can be skipped\\n```\\n\\n</details>\\n\",\"category\":\"security\",\"labels\":[\"icereport\",\"category:security\"],\"repo\":\"example-org/example-app\",\"route\":\"private_vulnerability_report\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: security report (2.0.1)\"}"
+        "body": "{\"draft\":{\"category\":\"security\",\"fields\":[{\"id\":\"app.version\",\"status\":\"kept\",\"value\":\"2.0.1\"},{\"id\":\"user.description\",\"status\":\"kept\",\"value\":\"Token check can be skipped\"}],\"schema\":\"icereport.draft/1\",\"summary\":[]},\"repo\":\"example-org/example-app\",\"schema\":\"icereport.relay/1\"}"
       }
     }
   },

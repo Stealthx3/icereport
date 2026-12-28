@@ -16,10 +16,11 @@ members = ["."]
 icereport-relay = { path = "../crates/icereport-relay" }
 icereport-connectors = { path = "../crates/icereport-connectors" }
 icereport-core = { path = "../crates/icereport-core" }
-tiny_http = "0.12"
-ureq = "3"
+# One crypto stack: rustls on ring (no aws-lc), the same ring that signs the App's JWT.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 ring = "0.17"
-zeroize = "1"
+zeroize = { version = "1", features = ["std"] }
 
 [dev-dependencies]
 # The end-to-end example (examples/e2e.rs) goes through consent and submit().

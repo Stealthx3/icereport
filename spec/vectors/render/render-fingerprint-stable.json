@@ -2,7 +2,7 @@
   "schema": "icereport.vector/1",
   "id": "render-fingerprint-stable",
   "kind": "render",
-  "description": "The same fault at other line numbers gets the same fingerprint as render-relay-issue's report.",
+  "description": "The same fault at other line numbers gets the same fingerprint as render-token-issue's report.",
   "spec": [
     "render.md#fingerprint"
   ],
@@ -37,8 +37,7 @@
         "owner": "example-org",
         "repo": "example-app",
         "app": "Example App",
-        "mode": "relay",
-        "relay_url": "https://relay.example.com/v1/report"
+        "mode": "token"
       }
     }
   },
@@ -48,11 +47,11 @@
       "http": {
         "schema": "icereport.http/1",
         "method": "POST",
-        "url": "https://relay.example.com/v1/report",
+        "url": "https://api.github.com/repos/example-org/example-app/issues",
         "headers": [
           [
             "accept",
-            "application/json"
+            "application/vnd.github+json"
           ],
           [
             "content-type",
@@ -61,9 +60,14 @@
           [
             "user-agent",
             "icereport"
+          ],
+          [
+            "x-github-api-version",
+            "2022-11-28"
           ]
         ],
-        "body": "{\"body\":\"<!-- icereport:fingerprint=ff7ddc86504f390d -->\\n**crash report**, filed with icereport · 1 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Stack trace (<code>error.stacktrace</code>)</summary>\\n\\n```text\\nTraceback (most recent call last):\\n  File \\\"app/main.py\\\", line 57, in run\\n    load(/home/<USERNAME#1>/notes.txt)\\n  File \\\"app/io.py\\\", line 9, in load\\nOSError: [Errno 13] No such file: /home/<USERNAME#1>/notes.txt\\n```\\n\\n</details>\\n\",\"category\":\"crash\",\"fingerprint\":\"ff7ddc86504f390d\",\"labels\":[\"icereport\",\"category:crash\"],\"repo\":\"example-org/example-app\",\"route\":\"issue\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: crash report\"}"
+        "body": "{\"body\":\"<!-- icereport:fingerprint=ff7ddc86504f390d -->\\n**crash report**, filed with icereport · 1 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Stack trace (<code>error.stacktrace</code>)</summary>\\n\\n```text\\nTraceback (most recent call last):\\n  File \\\"app/main.py\\\", line 57, in run\\n    load(/home/<USERNAME#1>/notes.txt)\\n  File \\\"app/io.py\\\", line 9, in load\\nOSError: [Errno 13] No such file: /home/<USERNAME#1>/notes.txt\\n```\\n\\n</details>\\n\",\"labels\":[\"icereport\",\"category:crash\"],\"title\":\"Example App: crash report\"}",
+        "secret": "github_token"
       }
     }
   },

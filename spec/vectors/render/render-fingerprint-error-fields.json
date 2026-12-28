@@ -49,8 +49,7 @@
         "owner": "example-org",
         "repo": "example-app",
         "app": "Example App",
-        "mode": "relay",
-        "relay_url": "https://relay.example.com/v1/report"
+        "mode": "token"
       }
     }
   },
@@ -60,11 +59,11 @@
       "http": {
         "schema": "icereport.http/1",
         "method": "POST",
-        "url": "https://relay.example.com/v1/report",
+        "url": "https://api.github.com/repos/example-org/example-app/issues",
         "headers": [
           [
             "accept",
-            "application/json"
+            "application/vnd.github+json"
           ],
           [
             "content-type",
@@ -73,9 +72,14 @@
           [
             "user-agent",
             "icereport"
+          ],
+          [
+            "x-github-api-version",
+            "2022-11-28"
           ]
         ],
-        "body": "{\"body\":\"<!-- icereport:fingerprint=cb531cb50159df1b -->\\n**crash report**, filed with icereport · 3 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Error kind (<code>error.kind</code>)</summary>\\n\\n```text\\npanic\\n```\\n\\n</details>\\n\\n<details><summary>Error code (<code>error.code</code>)</summary>\\n\\n```text\\nE1042\\n```\\n\\n</details>\\n\\n<details><summary>Error message (<code>error.message</code>)</summary>\\n\\n```text\\nindex 7 out of range\\nsecond line\\n```\\n\\n</details>\\n\",\"category\":\"crash\",\"fingerprint\":\"cb531cb50159df1b\",\"labels\":[\"icereport\",\"category:crash\"],\"repo\":\"example-org/example-app\",\"route\":\"issue\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: crash report\"}"
+        "body": "{\"body\":\"<!-- icereport:fingerprint=cb531cb50159df1b -->\\n**crash report**, filed with icereport · 3 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>Error kind (<code>error.kind</code>)</summary>\\n\\n```text\\npanic\\n```\\n\\n</details>\\n\\n<details><summary>Error code (<code>error.code</code>)</summary>\\n\\n```text\\nE1042\\n```\\n\\n</details>\\n\\n<details><summary>Error message (<code>error.message</code>)</summary>\\n\\n```text\\nindex 7 out of range\\nsecond line\\n```\\n\\n</details>\\n\",\"labels\":[\"icereport\",\"category:crash\"],\"title\":\"Example App: crash report\"}",
+        "secret": "github_token"
       }
     }
   },
