@@ -182,18 +182,29 @@ impl GitHub {
         })
     }
 
+    pub(crate) fn owner(&self) -> &str {
+        &self.owner
+    }
+
+    pub(crate) fn repo(&self) -> &str {
+        &self.repo
+    }
+
+    pub(crate) fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub(crate) fn relay_url(&self) -> Option<&str> {
+        self.relay_url.as_deref()
+    }
+
     /// Whether a report of `category` goes to the private vulnerability-reporting route.
     fn advisory(&self, category: &str) -> bool {
         category == "security" && self.pvr
     }
 
-    /// Renders a draft (its `icereport.draft/1` JSON) into a request description.
-    ///
-    /// # Errors
-    /// `RENDER_DRAFT_SHAPE` for a draft that isn't one; `RENDER_PRIVATE_ONLY` for a `security`
-    /// report when the repository is public and private vulnerability reporting is off.
-    /// Crate-private: hosts reach it only through the consent gate.
-    pub(crate) fn render_json(&self, draft: &Value) -> Result<HttpRequest, Vec<RenderError>> {
+    /// Builds the issue parts every request shares.
+    pub(crate) fn issue(&self, draft: &Value) -> Result<Issue, Vec<RenderError>> {
         let d = DraftView::from_json(draft)?;
         let advisory = self.advisory(&d.category);
         if d.category == "security" && !advisory && !self.private {
@@ -236,6 +247,36 @@ impl GitHub {
                 labels.push(l.clone());
             }
         }
+        Ok(Issue {
+            category: d.category,
+            advisory,
+            title,
+            header,
+            sections,
+            full,
+            labels,
+            fingerprint,
+        })
+    }
+
+    /// Renders a draft (its `icereport.draft/1` JSON) into a request description.
+    ///
+    /// # Errors
+    /// `RENDER_DRAFT_SHAPE` for a draft that isn't one; `RENDER_PRIVATE_ONLY` for a `security`
+    /// report when the repository is public and private vulnerability reporting is off.
+    /// Crate-private: hosts reach it only through the consent gate.
+    pub(crate) fn render_json(&self, draft: &Value) -> Result<HttpRequest, Vec<RenderError>> {
+        let Issue {
+            category,
+            advisory,
+            title,
+            header,
+            sections,
+            full,
+            labels,
+            fingerprint,
+        } = self.issue(draft)?;
+        let d = DraftViewCategory { category };
         let route = if advisory {
             "private_vulnerability_report"
         } else {
@@ -375,6 +416,23 @@ impl GitHub {
         }
         t
     }
+}
+
+/// The parts of a rendered issue.
+pub(crate) struct Issue {
+    pub category: String,
+    pub advisory: bool,
+    pub title: String,
+    pub header: String,
+    pub sections: Vec<Section>,
+    pub full: String,
+    pub labels: Vec<String>,
+    pub fingerprint: Option<String>,
+}
+
+/// The category, for the request builders below.
+struct DraftViewCategory {
+    category: String,
 }
 
 /// What the renderer reads from a draft.
@@ -550,7 +608,7 @@ fn normalize_line(line: &str) -> String {
 }
 
 impl Connector for GitHub {
-    type Output = Result<HttpRequest, Vec<RenderError>>;
+    type Output = Result<crate::Plan, Vec<RenderError>>;
 
     fn caps(&self, category: &str) -> ConnectorCaps {
         ConnectorCaps {
@@ -562,6 +620,6 @@ impl Connector for GitHub {
     }
 
     fn render(&self, consented: &Consented<'_>) -> Self::Output {
-        self.render_json(&consented.draft().to_json())
+        self.plan(&consented.draft().to_json())
     }
 }
