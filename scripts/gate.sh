@@ -18,6 +18,8 @@ step "fmt";     cargo fmt --all --check
 step "clippy";  cargo clippy --workspace --all-targets --locked -- -D warnings
 step "test";    cargo test --workspace --locked
 step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
+step "relay server (its own workspace)"
+(cd relay && cargo fmt --check && cargo clippy --locked -q --all-targets -- -D warnings && cargo test --locked -q && cargo deny --log-level error check && cargo audit -q --deny warnings)
 step "fuzz targets build (nightly)"
 if command -v cargo-fuzz >/dev/null 2>&1 || cargo +nightly fuzz --version >/dev/null 2>&1; then
   (cd fuzz && cargo +nightly fuzz build -O --target "$(rustc +nightly -vV | sed -n 's/^host: //p')" >/dev/null)

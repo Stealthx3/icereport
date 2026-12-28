@@ -48,7 +48,7 @@ Capabilities: `private` is true for a private repository, and for `security` rep
 | Mode | Issue | `security` with private vulnerability reporting |
 | --- | --- | --- |
 | `token` | `POST https://api.github.com/repos/{owner}/{repo}/issues`, body `{title, body, labels}`, `secret: github_token` (a fine-grained token with Issues: write on this one repository, from the host's secret store, never compiled into a public binary) | `POST …/security-advisories/reports`, body `{summary, description}` |
-| `relay` | `POST {relay_url}`, body `icereport.relay/1`: `{schema, repo, route: "issue", category, title, body, labels, fingerprint?}`; no secret: the relay holds a GitHub App key and posts with an installation token | the same with `route: "private_vulnerability_report"` |
+| `relay` | `POST {relay_url}`, body `icereport.relay/1`: `{schema, repo, draft: {schema, category, fields: [{id, status: "kept", value}], summary}}`, the kept values and the redaction summary only. The relay renders the issue itself with this renderer and its own app name and labels, so no markdown, title or labels leave the app (T49). No secret: the relay holds a GitHub App key and posts with an installation token. `app` and `labels` in the app's config don't apply | the same; the relay picks the route from its own repository settings |
 | `url` | `OPEN https://github.com/{owner}/{repo}/issues/new?title=…&labels=…&body=…`, at most 8,000 characters; a body that doesn't fit is cut at a safe boundary with a note, and the whole body goes to `clipboard` (T45) | `OPEN …/security/advisories/new`, title and body in `clipboard` |
 
 A `security` report to a public repository without private vulnerability reporting is refused: `RENDER_PRIVATE_ONLY` at `/connector/config` (T42). The consent gate refuses it earlier through the capabilities.
@@ -62,7 +62,7 @@ A `security` report to a public repository without private vulnerability reporti
 
 ### Fingerprint {#fingerprint}
 
-The first 16 hex digits of SHA-256 over `icereport.fingerprint/1\n{category}\n{signature}`. The signature is the scrubbed `error.stacktrace`'s first 12 non-empty lines, each trimmed, with digit runs replaced by `0` and whitespace runs by one space; without a stack trace, the kept `error.kind`, `error.code` and the first line of `error.message`, normalized the same way, one per line. No signature, no fingerprint. Built from scrubbed values only, it says nothing a report wouldn't (T46); the relay uses it to find an open duplicate.
+The first 16 hex digits of SHA-256 over `icereport.fingerprint/1\n{category}\n{signature}`. The signature is the scrubbed `error.stacktrace`'s first 12 non-empty lines, each trimmed, with digit runs replaced by `0` and whitespace runs by one space; without a stack trace, the kept `error.kind`, `error.code` and the first line of `error.message`, normalized the same way, one per line. No signature, no fingerprint. Built from scrubbed values only, it says nothing a report wouldn't (T46). Token mode and the relay use it to find an open duplicate that their own identity opened (T48).
 
 ## After the first request {#responses}
 

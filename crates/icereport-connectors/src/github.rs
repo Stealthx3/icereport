@@ -267,21 +267,15 @@ impl GitHub {
     /// Crate-private: hosts reach it only through the consent gate.
     pub(crate) fn render_json(&self, draft: &Value) -> Result<HttpRequest, Vec<RenderError>> {
         let Issue {
-            category,
+            category: _,
             advisory,
             title,
             header,
             sections,
             full,
             labels,
-            fingerprint,
+            fingerprint: _,
         } = self.issue(draft)?;
-        let d = DraftViewCategory { category };
-        let route = if advisory {
-            "private_vulnerability_report"
-        } else {
-            "issue"
-        };
         let json_headers = || {
             vec![
                 (
@@ -336,21 +330,16 @@ impl GitHub {
                 }
             }
             Mode::Relay => {
-                let mut members = vec![
+                // The relay renders the report itself (spec/relay.md), so it never posts markdown
+                // a client wrote: the client sends only the kept values and the summary.
+                let members = vec![
                     ("schema", Value::string("icereport.relay/1")),
                     (
                         "repo",
                         Value::string(format!("{}/{}", self.owner, self.repo)),
                     ),
-                    ("route", Value::string(route)),
-                    ("category", Value::string(&d.category)),
-                    ("title", Value::string(&title)),
-                    ("body", Value::string(&full)),
-                    ("labels", strings(&labels)),
+                    ("draft", relay_draft(draft)?),
                 ];
-                if let Some(f) = &fingerprint {
-                    members.push(("fingerprint", Value::string(f)));
-                }
                 let mut headers = json_headers();
                 headers.retain(|(k, _)| k != "x-github-api-version" && k != "accept");
                 headers.insert(0, ("accept".to_owned(), "application/json".to_owned()));
@@ -430,9 +419,46 @@ pub(crate) struct Issue {
     pub fingerprint: Option<String>,
 }
 
-/// The category, for the request builders below.
-struct DraftViewCategory {
-    category: String,
+/// The minimal draft relay mode sends: the category, the kept fields' ids and scrubbed values,
+/// and the redaction summary. Nothing else leaves the app.
+fn relay_draft(draft: &Value) -> Result<Value, Vec<RenderError>> {
+    let d = DraftView::from_json(draft)?;
+    let obj = |m: Vec<(&str, Value)>| {
+        Value::Object(m.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    };
+    Ok(obj(vec![
+        ("schema", Value::string("icereport.draft/1")),
+        ("category", Value::string(&d.category)),
+        (
+            "fields",
+            Value::Array(
+                d.kept
+                    .into_iter()
+                    .map(|(id, v)| {
+                        obj(vec![
+                            ("id", Value::string(id)),
+                            ("status", Value::string("kept")),
+                            ("value", v),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "summary",
+            Value::Array(
+                d.summary
+                    .into_iter()
+                    .map(|(t, n)| {
+                        obj(vec![
+                            ("type", Value::string(t)),
+                            ("count", Value::integer(n)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+    ]))
 }
 
 /// What the renderer reads from a draft.

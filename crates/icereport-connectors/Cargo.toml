@@ -17,6 +17,8 @@ sha2 = { workspace = true }
 [features]
 # The conformance-vector runner (`conformance::render_input`): for test harnesses, never for hosts.
 conformance = []
+# The relay template's renderer (`relay`): for `icereport-relay` only, never for hosts.
+relay = []
 
 [dev-dependencies]
 icereport-connectors = { path = ".", features = ["conformance"] }

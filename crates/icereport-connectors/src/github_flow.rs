@@ -140,7 +140,12 @@ impl GitHub {
         )
     }
 
-    fn json_request(&self, method: Method, url: String, body: Option<Value>) -> HttpRequest {
+    pub(crate) fn json_request(
+        &self,
+        method: Method,
+        url: String,
+        body: Option<Value>,
+    ) -> HttpRequest {
         HttpRequest {
             method,
             url,

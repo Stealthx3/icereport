@@ -67,8 +67,8 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [x] **3.1** Sans-I/O connector interface and the GitHub connector
 - [x] **3.2** Issue rendering: escaping, mention and ref neutralizing, link defanging, body cap, fingerprint
 - [x] **3.3** Transport modes: relay, direct token, prefilled URL
-- [ ] **3.4** Private security route; dedupe
-- [ ] **3.5** Self-host relay template (`icereport-relay`)
+- [x] **3.4** Private security route; dedupe
+- [x] **3.5** Self-host relay template (`icereport-relay`)
 - [ ] **3.6** Gate: end-to-end report filed on a test repo through all three transport modes
 
 ### Phase 4 — Bindings and packaging

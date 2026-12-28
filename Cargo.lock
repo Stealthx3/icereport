@@ -167,7 +167,11 @@ dependencies = [
 name = "icereport-relay"
 version = "0.0.0"
 dependencies = [
+ "hmac",
+ "icereport-connectors",
  "icereport-core",
+ "sha2",
+ "zeroize",
 ]
 
 [[package]]

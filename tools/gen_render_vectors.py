@@ -151,10 +151,11 @@ def render(draft, cfg):
             url, b = f"https://api.github.com/repos/{o}/{r}/issues", jcs({"title": title, "body": full, "labels": labels})
         return {"schema": "icereport.http/1", "method": "POST", "url": url, "headers": jh, "body": b, "secret": "github_token"}, None
     if mode == "relay":
-        m = {"schema": "icereport.relay/1", "repo": f"{o}/{r}", "route": "private_vulnerability_report" if advisory else "issue",
-             "category": cat, "title": title, "body": full, "labels": labels}
-        if fp:
-            m["fingerprint"] = fp
+        # The relay renders the report itself; the app sends only kept values and the summary.
+        m = {"schema": "icereport.relay/1", "repo": f"{o}/{r}",
+             "draft": {"schema": "icereport.draft/1", "category": cat,
+                       "fields": [{"id": i, "status": "kept", "value": kept[i]} for i in order],
+                       "summary": draft["summary"]}}
         return {"schema": "icereport.http/1", "method": "POST", "url": cfg["relay_url"],
                 "headers": [["accept", "application/json"], ["content-type", "application/json"], ["user-agent", "icereport"]],
                 "body": jcs(m)}, None
@@ -204,10 +205,11 @@ def vec(id_, description, d, cfg, errors=None, spec=None, tags=None):
 vec("render-token-issue", "Token mode: a crash report becomes POST /issues with a title, labels and a body of "
     "collapsible fenced sections, and asks the host for its github_token secret.", CRASH, {**CFG, "mode": "token"},
     spec=["render.md#modes", "render.md#body"])
-vec("render-relay-issue", "Relay mode: the same report goes to the relay as icereport.relay/1 with its fingerprint; "
-    "no secret, since the relay holds the GitHub App key.", CRASH,
-    {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report", "labels": ["from-app", "icereport"]},
-    spec=["render.md#modes"])
+vec("render-relay-issue", "Relay mode: the app sends the relay only the kept values and the redaction summary as "
+    "icereport.relay/1; the relay renders the issue with its own settings, so no markdown, title or labels leave "
+    "the app. No secret, since the relay holds the GitHub App key.", CRASH,
+    {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report"},
+    spec=["render.md#modes", "relay.md#request"], tags=["t49"])
 vec("render-url-issue", "Prefilled-URL mode: a short report fits the URL whole, so nothing goes to the clipboard.",
     CRASH, {**CFG, "mode": "url"}, spec=["render.md#modes"], tags=["t45"])
 vec("render-hostile", "Mentions, refs, HTML, links and backtick runs in a value stay inside a fence longer than "
@@ -238,12 +240,12 @@ vec("render-security-private-repo", "A private repository may take a security re
     {**CFG, "mode": "token", "private": True}, spec=["render.md#modes"], tags=["t42"])
 moved = STACK.replace("line 42", "line 57").replace("line 7,", "line 9,").replace("Errno 2", "Errno 13")
 vec("render-fingerprint-stable", "The same fault at other line numbers gets the same fingerprint as "
-    "render-relay-issue's report.", draft("crash", [("error.stacktrace", "kept", moved)]),
-    {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report"}, spec=["render.md#fingerprint"], tags=["t46"])
+    "render-token-issue's report.", draft("crash", [("error.stacktrace", "kept", moved)]),
+    {**CFG, "mode": "token"}, spec=["render.md#fingerprint"], tags=["t46"])
 vec("render-fingerprint-error-fields", "Without a stack trace the fingerprint comes from the error kind, code and "
     "first message line.", draft("crash", [("error.kind", "kept", "panic"), ("error.code", "kept", "E1042"),
                                           ("error.message", "kept", "index 7 out of range\nsecond line")]),
-    {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report"}, spec=["render.md#fingerprint"], tags=["t46"])
+    {**CFG, "mode": "token"}, spec=["render.md#fingerprint"], tags=["t46"])
 vec("render-no-fingerprint", "A report with no error fields has no fingerprint and no marker.",
     draft("ui", [("user.description", "kept", "The button is grey")]), {**CFG, "mode": "token"},
     spec=["render.md#fingerprint"])

@@ -11,6 +11,10 @@ publish.workspace = true
 
 [dependencies]
 icereport-core = { workspace = true }
+icereport-connectors = { workspace = true, features = ["relay"] }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+zeroize = { workspace = true }
 
 [dev-dependencies]
 

@@ -2,9 +2,10 @@
   "schema": "icereport.vector/1",
   "id": "render-relay-issue",
   "kind": "render",
-  "description": "Relay mode: the same report goes to the relay as icereport.relay/1 with its fingerprint; no secret, since the relay holds the GitHub App key.",
+  "description": "Relay mode: the app sends the relay only the kept values and the redaction summary as icereport.relay/1; the relay renders the issue with its own settings, so no markdown, title or labels leave the app. No secret, since the relay holds the GitHub App key.",
   "spec": [
-    "render.md#modes"
+    "render.md#modes",
+    "relay.md#request"
   ],
   "requires": {
     "catalog": "1.0.0"
@@ -64,11 +65,7 @@
         "repo": "example-app",
         "app": "Example App",
         "mode": "relay",
-        "relay_url": "https://relay.example.com/v1/report",
-        "labels": [
-          "from-app",
-          "icereport"
-        ]
+        "relay_url": "https://relay.example.com/v1/report"
       }
     }
   },
@@ -93,8 +90,11 @@
             "icereport"
           ]
         ],
-        "body": "{\"body\":\"<!-- icereport:fingerprint=ff7ddc86504f390d -->\\n**crash report**, filed with icereport · 3 field(s)\\n\\nRedacted before sending: EMAIL ×1, USERNAME ×1.\\n\\n<details><summary>App version (<code>app.version</code>)</summary>\\n\\n```text\\n2.0.1\\n```\\n\\n</details>\\n\\n<details><summary>Stack trace (<code>error.stacktrace</code>)</summary>\\n\\n```text\\nTraceback (most recent call last):\\n  File \\\"app/main.py\\\", line 42, in run\\n    load(/home/<USERNAME#1>/notes.txt)\\n  File \\\"app/io.py\\\", line 7, in load\\nOSError: [Errno 2] No such file: /home/<USERNAME#1>/notes.txt\\n```\\n\\n</details>\\n\\n<details><summary>User's description (<code>user.description</code>)</summary>\\n\\n```text\\nSaving to /home/<USERNAME#1>/notes.txt failed for <EMAIL#1>\\n```\\n\\n</details>\\n\",\"category\":\"crash\",\"fingerprint\":\"ff7ddc86504f390d\",\"labels\":[\"icereport\",\"category:crash\",\"from-app\"],\"repo\":\"example-org/example-app\",\"route\":\"issue\",\"schema\":\"icereport.relay/1\",\"title\":\"Example App: crash report (2.0.1)\"}"
+        "body": "{\"draft\":{\"category\":\"crash\",\"fields\":[{\"id\":\"app.version\",\"status\":\"kept\",\"value\":\"2.0.1\"},{\"id\":\"error.stacktrace\",\"status\":\"kept\",\"value\":\"Traceback (most recent call last):\\n  File \\\"app/main.py\\\", line 42, in run\\n    load(/home/<USERNAME#1>/notes.txt)\\n  File \\\"app/io.py\\\", line 7, in load\\nOSError: [Errno 2] No such file: /home/<USERNAME#1>/notes.txt\"},{\"id\":\"user.description\",\"status\":\"kept\",\"value\":\"Saving to /home/<USERNAME#1>/notes.txt failed for <EMAIL#1>\"}],\"schema\":\"icereport.draft/1\",\"summary\":[{\"count\":1,\"type\":\"EMAIL\"},{\"count\":1,\"type\":\"USERNAME\"}]},\"repo\":\"example-org/example-app\",\"schema\":\"icereport.relay/1\"}"
       }
     }
-  }
+  },
+  "tags": [
+    "t49"
+  ]
 }
