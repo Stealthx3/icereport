@@ -2,6 +2,8 @@
 
 A connector turns a consented draft into a description of the HTTP request that sends it, and the host executes that request (P6: no network in the core). The core never holds a credential; a description names the host secret to use. The destination comes only from the host's connector configuration, never from the request or from values (threat T44). `render` vectors pin everything below.
 
+The only way from a draft to a sendable request is `submit()` (spec/consent.md#gate), which hands the connector a `Consented` draft after the token checks pass and the `use` is recorded. The vector runner that renders a draft without the gate is built only with the non-default `conformance` feature, which hosts never enable.
+
 ## Request descriptions {#http}
 
 ```json

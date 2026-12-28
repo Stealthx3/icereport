@@ -126,6 +126,7 @@ dependencies = [
 name = "icereport-connectors"
 version = "0.0.0"
 dependencies = [
+ "icereport-connectors",
  "icereport-consent",
  "icereport-core",
  "sha2",
