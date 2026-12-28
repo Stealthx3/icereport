@@ -12,7 +12,7 @@ pub mod http;
 pub mod markdown;
 
 pub use github::GitHub;
-pub use github_flow::{Receipt, ResponseError, Route};
+pub use github_flow::{Dedupe, Inspect, Plan, Receipt, ResponseError, Route, Withdrawal};
 pub use http::{HttpRequest, Method};
 
 /// A render error: a code and a JSON Pointer into the render input, never a value.

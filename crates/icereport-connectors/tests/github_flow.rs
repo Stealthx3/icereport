@@ -2,62 +2,41 @@
 //! The GitHub connector after the first request (spec/render.md#responses): dedupe, receipts and
 //! withdrawal, with hand-written expectations.
 
-use icereport_connectors::{GitHub, Method, Receipt, ResponseError, Route};
+mod common;
+
+use common::{Setup, crash_with_stack, gh};
+use icereport_connectors::{Method, Plan, Receipt, ResponseError, Route, Withdrawal};
 use icereport_core::json::{self, Value};
-use std::path::Path;
 
-fn gh(extra: &str) -> GitHub {
-    GitHub::from_config(
-        &json::parse(&format!(
-            r#"{{"owner":"example-org","repo":"example-app"{extra}}}"#
-        ))
-        .unwrap(),
-    )
-    .unwrap()
-}
-
-fn draft(vector: &str) -> Value {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../../spec/vectors/render/{vector}.json"));
-    let v = json::parse(&std::fs::read_to_string(p).unwrap()).unwrap();
-    let Value::Object(m) = v else { panic!() };
-    let Value::Object(input) = m.into_iter().find(|(k, _)| k == "input").unwrap().1 else {
-        panic!()
-    };
-    input.into_iter().find(|(k, _)| k == "draft").unwrap().1
+fn dedupe_plan(extra: &str) -> Plan {
+    let draft = crash_with_stack();
+    let mut setup = Setup::new(&draft);
+    setup.submit(&draft, &gh(extra)).unwrap().0.unwrap()
 }
 
 #[test]
-fn dedupe_searches_then_comments() {
+fn dedupe_is_a_plan_from_the_gate_and_ends_in_one_request() {
+    let draft = crash_with_stack();
+    let mut setup = Setup::new(&draft);
     let g = gh(r#","mode":"token""#);
-    let d = draft("render-token-issue");
-    let search = g
-        .dedupe_search(&d)
-        .unwrap()
-        .expect("a crash with a stack has a fingerprint");
+    let Plan::Dedupe(d) = setup.submit(&draft, &g).unwrap().0.unwrap() else {
+        panic!("a crash with a stack has a fingerprint")
+    };
+    // The token's use was recorded before the plan existed: no second plan, comment or issue.
+    assert!(setup.submit(&draft, &g).is_err());
+
+    let search = d.search();
     assert_eq!(search.method, Method::Get);
     assert_eq!(search.secret.as_deref(), Some("github_token"));
     assert!(search.url.starts_with(
-        "https://api.github.com/search/issues?q=repo%3Aexample-org%2Fexample-app%20is%3Aissue%20is%3Aopen%20in%3Abody%20%22icereport%3Afingerprint%3D"
+        "https://api.github.com/search/issues?q=repo%3Aexample-org%2Fexample-app%20is%3Aissue%20is%3Aopen%20in%3Abody%20author%3A%40me%20%22icereport%3Afingerprint%3D"
     ));
     assert!(search.url.ends_with("%22&per_page=1"));
     assert!(search.body.is_none());
 
-    assert_eq!(
-        g.read_search(200, r#"{"total_count":0,"items":[]}"#),
-        Ok(None)
-    );
-    assert_eq!(
-        g.read_search(200, r#"{"total_count":2,"items":[{"number":17}]}"#),
-        Ok(Some(17))
-    );
-    assert_eq!(
-        g.read_search(403, "rate limited"),
-        Err(ResponseError::Status(403))
-    );
-    assert_eq!(g.read_search(200, "{}"), Err(ResponseError::Shape));
-
-    let c = g.comment(&d, 17).unwrap();
+    // A match the token's own identity opened: one comment.
+    let (c, route) = d.resolve(200, r#"{"total_count":2,"items":[{"number":17}]}"#);
+    assert_eq!(route, Route::Comment);
     assert_eq!(c.method, Method::Post);
     assert_eq!(
         c.url,
@@ -68,13 +47,47 @@ fn dedupe_searches_then_comments() {
         "<!-- icereport:duplicate -->\nAnother report with the same fingerprint:\n\n<!-- icereport:fingerprint="
     ));
 
-    // No fingerprint, no search; relay and URL modes don't search from the host.
-    assert!(
-        g.dedupe_search(&draft("render-no-fingerprint"))
-            .unwrap()
-            .is_none()
-    );
-    assert!(gh(r#","mode":"url""#).dedupe_search(&d).unwrap().is_none());
+    // No match, or a failed search: one new issue.
+    for (status, body) in [
+        (200, r#"{"total_count":0,"items":[]}"#),
+        (403, "rate limited"),
+        (200, "{}"),
+    ] {
+        let Plan::Dedupe(d) = dedupe_plan(r#","mode":"token""#) else {
+            panic!()
+        };
+        let (req, route) = d.resolve(status, body);
+        assert_eq!(route, Route::Issue);
+        assert_eq!(
+            req.url,
+            "https://api.github.com/repos/example-org/example-app/issues"
+        );
+    }
+
+    // Relay and URL modes don't search from the host.
+    assert!(matches!(
+        dedupe_plan(r#","mode":"url""#),
+        Plan::Send {
+            route: Route::Url,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_planted_issue_with_a_predicted_fingerprint_is_not_searched() {
+    // An attacker opens an issue carrying `icereport:fingerprint=<F>` for a fingerprint they
+    // predicted from a public stack trace. The search asks only for issues the token's own
+    // identity opened, so GitHub never returns the planted issue and the report is not posted
+    // as a comment that notifies the attacker.
+    let Plan::Dedupe(d) = dedupe_plan(r#","mode":"token""#) else {
+        panic!()
+    };
+    let q = d.search().url.clone();
+    assert!(q.contains("author%3A%40me"), "search must filter by author");
+    // GitHub answers the filtered search with no match: a new issue, not a comment.
+    let (_, route) = d.resolve(200, r#"{"total_count":0,"items":[]}"#);
+    assert_eq!(route, Route::Issue);
 }
 
 #[test]
@@ -147,6 +160,13 @@ fn receipts_from_responses() {
     );
 }
 
+fn send(w: Option<Withdrawal>) -> icereport_connectors::HttpRequest {
+    match w {
+        Some(Withdrawal::Send(r)) => r,
+        other => panic!("expected a single request, got {other:?}"),
+    }
+}
+
 #[test]
 fn withdrawal_where_github_allows_it() {
     let g = gh(r#","mode":"token""#);
@@ -159,7 +179,20 @@ fn withdrawal_where_github_allows_it() {
         url: None,
         withdraw_token: None,
     };
-    let w = g.withdraw(&base).unwrap();
+    let inspect = |r: &Receipt| match g.withdraw(r) {
+        Some(Withdrawal::Inspect(i)) => i,
+        other => panic!("an issue is read first, got {other:?}"),
+    };
+    let i = inspect(&base);
+    assert_eq!(
+        (i.request().method, i.request().url.as_str()),
+        (
+            Method::Get,
+            "https://api.github.com/repos/example-org/example-app/issues/42"
+        )
+    );
+    // No comments: retitled, blanked and closed.
+    let w = i.resolve(200, r#"{"number":42,"comments":0}"#).unwrap();
     assert_eq!(w.method, Method::Patch);
     assert_eq!(
         w.url,
@@ -171,13 +204,27 @@ fn withdrawal_where_github_allows_it() {
             r#"{"body":"The reporter withdrew this report, and its content was removed.","state":"closed","state_reason":"not_planned","title":"[withdrawn]"}"#
         )
     );
+    // Duplicates (or discussion) underneath: only the original report's text is replaced, and
+    // the issue stays open for the reports in its comments.
+    let w = inspect(&base)
+        .resolve(200, r#"{"number":42,"comments":3}"#)
+        .unwrap();
+    assert_eq!(
+        w.body.as_deref(),
+        Some(r#"{"body":"The reporter withdrew this report, and its content was removed."}"#)
+    );
+    assert_eq!(
+        inspect(&base).resolve(404, "gone").unwrap_err(),
+        ResponseError::Status(404)
+    );
+
     let comment = Receipt {
         route: Route::Comment,
         number: Some(9001),
         ..base.clone()
     };
     assert_eq!(
-        g.withdraw(&comment).unwrap().url,
+        send(g.withdraw(&comment)).url,
         "https://api.github.com/repos/example-org/example-app/issues/comments/9001"
     );
     assert!(
@@ -210,12 +257,10 @@ fn withdrawal_where_github_allows_it() {
         relay.withdraw(&base).is_none(),
         "relay withdrawal needs the relay's token"
     );
-    let w = relay
-        .withdraw(&Receipt {
-            withdraw_token: Some("abcdefghijklmnopqrstuvwx".into()),
-            ..base
-        })
-        .unwrap();
+    let w = send(relay.withdraw(&Receipt {
+        withdraw_token: Some("abcdefghijklmnopqrstuvwx".into()),
+        ..base
+    }));
     assert_eq!(
         (w.method, w.url.as_str(), w.secret.as_deref()),
         (Method::Post, "https://relay.example.com/v1/report", None)

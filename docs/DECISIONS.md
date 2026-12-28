@@ -105,6 +105,7 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-12-27** · action · Gate 3 needs owner-only setup (a test repository, a GitHub App and a fine-grained token, all as repo secrets); asked the coordinator to queue it, since credentials never pass through this session
 - **2026-12-27** · action · Render step built (PLAN 3.1, 3.2): 16 `render` vectors from `tools/gen_render_vectors.py`, a second (Python) implementation of the renderer, all byte-identical; an end-to-end test from `prepare()` through `submit()` to the GitHub request
 - **2026-12-27** · action · Coordinator review, blocker 1 (#16): `GitHub::render_json` is crate-private and the vector runner moved to `conformance::render_input` behind a non-default `conformance` feature, as for `decide_input`; a `compile_fail` doctest pins that a host can't render a draft without a `Consented` from `submit()`
+- **2026-12-27** · action · Coordinator review, blockers 2 and 3 (#17): the connector's output through `submit()` is a `Plan`, either one request or a dedupe step (search, then exactly one comment or issue) that is consumed and can't be cloned or built from a draft, so a comment uses up the token like an issue and never goes out without consent; the public `dedupe_search`/`comment` are gone. The search is filtered to `author:@me` (threat T48, a planted issue with a predicted fingerprint), a failed search files a new issue, and withdrawing an issue reads it first: with comments only the body is replaced and the issue stays open
 
 ## Open questions
 

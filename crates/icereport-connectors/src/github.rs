@@ -608,7 +608,7 @@ fn normalize_line(line: &str) -> String {
 }
 
 impl Connector for GitHub {
-    type Output = Result<HttpRequest, Vec<RenderError>>;
+    type Output = Result<crate::Plan, Vec<RenderError>>;
 
     fn caps(&self, category: &str) -> ConnectorCaps {
         ConnectorCaps {
@@ -620,6 +620,6 @@ impl Connector for GitHub {
     }
 
     fn render(&self, consented: &Consented<'_>) -> Self::Output {
-        self.render_json(&consented.draft().to_json())
+        self.plan(&consented.draft().to_json())
     }
 }
