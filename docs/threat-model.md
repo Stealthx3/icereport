@@ -129,8 +129,8 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 
 | Id | Threat | Mitigation | Phase | Proof |
 | --- | --- | --- | --- | --- |
-| T40 | A crafted log line injects markdown, HTML, `@mentions`, `#refs` or phishing links into an issue | Escape everything in `render()`; neutralize mentions and refs; defang links; content inside fenced blocks with a fence longer than any backtick run in the content | P3 | `render` golden vectors with hostile strings |
-| T41 | Body over GitHub's 65,536-character limit truncates mid-escape, breaking out of a block | `render()` enforces the cap before escaping completes and truncates at a safe boundary with a marker | P3 | `render` vectors at the limit |
+| T40 | A crafted log line injects markdown, HTML, `@mentions`, `#refs` or phishing links into an issue | Escape everything in `render()`; neutralize mentions and refs; defang links; content inside fenced blocks with a fence longer than any backtick run in the content | P3 | `render` vector `render-hostile` |
+| T41 | Body over GitHub's 65,536-character limit truncates mid-escape, breaking out of a block | `render()` enforces the cap before escaping completes and truncates at a safe boundary with a marker | P3 | `render` vector `render-body-limit` |
 | T42 | A security report is posted publicly | `security` profile is `private_only`; connectors declare `private`; a private-only report refuses a public connector, whatever the config | D, P3 | `render` and `consent` vectors with a public connector |
 | T43 | A public repository exposes reports the user thought were private | Connector capability `private: false` flows into the notice ("publicly visible") and Strategy A asks separate consent for public destinations | D, P2, P3 | Notice golden tests |
 | T44 | A request or a config redirects reports to an attacker's destination | The destination comes only from the host's configuration, never from the request or from values | D | Schema has no destination member |

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Stealthx3/icereport/spec/schema/http-1.schema.json",
+  "title": "icereport.http/1",
+  "description": "A request description a connector returns and the host executes. See spec/render.md#http.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "method", "url", "headers"],
+  "properties": {
+    "schema": { "const": "icereport.http/1" },
+    "method": { "enum": ["GET", "POST", "DELETE", "OPEN"] },
+    "url": { "type": "string", "pattern": "^https://[^\\s#]+$", "maxLength": 8000 },
+    "headers": {
+      "type": "array",
+      "items": {
+        "type": "array", "minItems": 2, "maxItems": 2,
+        "prefixItems": [ { "type": "string", "pattern": "^[a-z0-9-]+$", "not": { "const": "authorization" } }, { "type": "string" } ]
+      }
+    },
+    "body": { "type": "string" },
+    "secret": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "clipboard": { "type": "string" }
+  }
+}

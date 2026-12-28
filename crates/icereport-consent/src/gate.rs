@@ -126,8 +126,11 @@ impl Consented<'_> {
 pub trait Connector {
     /// What `render` produces.
     type Output;
-    /// What the connector declares about its destination (never taken from the request).
-    fn caps(&self) -> ConnectorCaps;
+    /// What the connector declares about its destination for a report of `category` (never
+    /// taken from the request). The category matters because a connector may route some
+    /// categories privately: a public GitHub repository sends `security` reports to its private
+    /// vulnerability reporting.
+    fn caps(&self, category: &str) -> ConnectorCaps;
     /// Turns a consented draft into the connector's output.
     fn render(&self, consented: &Consented<'_>) -> Self::Output;
 }
@@ -155,7 +158,7 @@ pub fn submit<C: Connector>(
         token,
         Ok(&*ledger),
         ctx,
-        &connector.caps(),
+        &connector.caps(draft.request.category.as_str()),
         Vec::new(),
     )?;
     ledger

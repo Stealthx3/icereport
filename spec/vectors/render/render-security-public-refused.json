@@ -1,0 +1,62 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-security-public-refused",
+  "kind": "render",
+  "description": "A security report to a public repository without private vulnerability reporting is refused.",
+  "spec": [
+    "render.md#modes"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "security",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 71
+      },
+      "fields": [
+        {
+          "id": "app.version",
+          "class": "S0",
+          "status": "kept",
+          "value": "2.0.1"
+        },
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "Token check can be skipped"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "token"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "RENDER_PRIVATE_ONLY",
+        "path": "/connector/config"
+      }
+    ]
+  },
+  "tags": [
+    "t42"
+  ]
+}

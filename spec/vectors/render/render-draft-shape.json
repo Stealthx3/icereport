@@ -1,0 +1,35 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-draft-shape",
+  "kind": "render",
+  "description": "Only an icereport.draft/1 draft renders.",
+  "spec": [
+    "render.md#config"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/0"
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "token"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "RENDER_DRAFT_SHAPE",
+        "path": "/draft"
+      }
+    ]
+  }
+}

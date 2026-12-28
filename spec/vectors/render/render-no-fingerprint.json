@@ -1,0 +1,74 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-no-fingerprint",
+  "kind": "render",
+  "description": "A report with no error fields has no fingerprint and no marker.",
+  "spec": [
+    "render.md#fingerprint"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "ui",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 41
+      },
+      "fields": [
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "The button is grey"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "token"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://api.github.com/repos/example-org/example-app/issues",
+        "headers": [
+          [
+            "accept",
+            "application/vnd.github+json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ],
+          [
+            "x-github-api-version",
+            "2022-11-28"
+          ]
+        ],
+        "body": "{\"body\":\"**ui report**, filed with icereport · 1 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>User's description (<code>user.description</code>)</summary>\\n\\n```text\\nThe button is grey\\n```\\n\\n</details>\\n\",\"labels\":[\"icereport\",\"category:ui\"],\"title\":\"Example App: ui report\"}",
+        "secret": "github_token"
+      }
+    }
+  }
+}
