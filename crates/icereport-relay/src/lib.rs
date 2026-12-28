@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The relay's logic (spec/relay.md), sans-I/O. A self-hosted relay holds a GitHub App key so
-//! shipped apps never carry a credential. For each `icereport.relay/1` request it checks the
-//! repository against its own list, re-runs the scrubber over the rendered text as defence in
-//! depth, rate-limits, then walks the GitHub steps (dedupe search, then comment or create; or
-//! withdraw) as request descriptions. The server in `relay/` runs those requests with an
-//! installation token and answers the app. This crate has no network, filesystem or clock.
+//! shipped apps never carry a credential. For each `icereport.relay/1` request it counts the
+//! request against its rate limits, checks the repository against its own list, renders the
+//! client's draft itself with the GitHub connector and its own configuration (so it never posts
+//! markdown a client wrote), re-runs the scrubber over the result as defence in depth, then walks
+//! the GitHub steps (dedupe search, then comment or create; or withdraw) as request descriptions.
+//! The server in `relay/` runs those requests with an installation token and answers the app.
+//! This crate has no network, filesystem or clock.
 
 #![forbid(unsafe_code)]
 
 use hmac::{Hmac, KeyInit, Mac};
-use icereport_connectors::markdown::utf16_len;
-use icereport_connectors::{GitHub, HttpRequest, Receipt, ResponseError, Route};
+use icereport_connectors::relay::{Report, relay_inspect, relay_read_search};
+use icereport_connectors::{GitHub, HttpRequest, Inspect, ResponseError, Route, Withdrawal};
 use icereport_core::ReportKey;
 use icereport_core::json::{self, Value};
 use icereport_core::scrub::Scrubber;
 use sha2::Sha256;
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 use zeroize::Zeroize;
 
 /// The request schema id.
@@ -25,7 +28,8 @@ pub const RESPONSE_SCHEMA_ID: &str = "icereport.relay-response/1";
 /// The largest request body the relay reads.
 pub const MAX_REQUEST_BYTES: usize = 200_000;
 
-/// One repository the relay may post to.
+/// One repository the relay may post to. The relay renders reports with these settings; the
+/// client chooses none of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepoConfig {
     /// `owner/repo`.
@@ -36,6 +40,10 @@ pub struct RepoConfig {
     pub private: bool,
     /// It accepts private vulnerability reports.
     pub private_vulnerability_reporting: bool,
+    /// The app name in report titles.
+    pub app: String,
+    /// Extra labels on every issue.
+    pub labels: Vec<String>,
 }
 
 /// Rate limits, per fixed hour window.
@@ -122,14 +130,16 @@ fn refuse(status: u16, code: &str) -> Answer {
     }
 }
 
-/// The relay.
+/// The relay. It is `Sync`: the server shares one across its workers.
 #[derive(Debug)]
 pub struct Relay {
     repos: Vec<RepoConfig>,
     key: WithdrawKey,
     limits: Limits,
+    /// The GitHub App's slug: dedupe matches only issues `app/{slug}` opened.
+    app_slug: String,
     /// (hour, client) → count; `""` is the global counter.
-    counts: BTreeMap<(i64, String), u32>,
+    counts: Mutex<BTreeMap<(i64, String), u32>>,
 }
 
 /// One step of a job.
@@ -140,6 +150,10 @@ pub enum Step {
     Call {
         /// The installation whose token the request needs.
         installation_id: u64,
+        /// The token's scope: the repository (`owner/repo`) the request touches.
+        repo: String,
+        /// The token also needs `repository_advisories: write` (a private report).
+        advisories: bool,
         /// The request (its `secret` names the GitHub token; the server supplies it).
         request: HttpRequest,
     },
@@ -147,11 +161,13 @@ pub enum Step {
     Done(Answer),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 enum State {
     Searching,
     Creating(Route),
+    Inspecting(Route, u64, Box<Inspect>),
     Withdrawing(Route, u64),
+    Finished,
 }
 
 /// The GitHub steps for one accepted request.
@@ -160,32 +176,44 @@ pub struct Job {
     github: GitHub,
     repo: String,
     installation_id: u64,
-    title: String,
-    body: String,
-    labels: Vec<String>,
-    fingerprint_search: Option<String>,
+    report: Option<Report>,
+    advisories: bool,
+    author: String,
+    bot_login: String,
+    first: Option<HttpRequest>,
     state: State,
 }
 
+fn members_within(v: &Value, allowed: &[&str]) -> bool {
+    v.as_object()
+        .is_some_and(|m| m.iter().all(|(k, _)| allowed.contains(&k.as_str())))
+}
+
 impl Relay {
-    /// A relay for these repositories.
+    /// A relay for these repositories. `app_slug` is the GitHub App's slug (letters, digits and
+    /// `-`); the relay dedupes only against issues its App opened.
     #[must_use]
-    pub fn new(repos: Vec<RepoConfig>, key: WithdrawKey, limits: Limits) -> Self {
+    pub fn new(repos: Vec<RepoConfig>, key: WithdrawKey, limits: Limits, app_slug: &str) -> Self {
         Self {
             repos,
             key,
             limits,
-            counts: BTreeMap::new(),
+            app_slug: app_slug.to_owned(),
+            counts: Mutex::new(BTreeMap::new()),
         }
     }
 
     /// Takes one request from an app. `client` is an opaque per-client key the server derives
-    /// (a salted hash, never a raw address); `now_ms` is the server's clock.
+    /// (a salted hash, never a raw address); `now_ms` is the server's clock. Every request
+    /// counts against the rate limits, refused ones included, so a client can't make the relay
+    /// run its checks for free.
     ///
     /// # Errors
-    /// An [`Answer`] refusing the request: 413 too large, 400 malformed, 403 repository or route
-    /// not allowed, 422 the scrubber found something, 429 rate-limited, 401 bad withdraw token.
-    pub fn accept(&mut self, request: &[u8], client: &str, now_ms: i64) -> Result<Job, Answer> {
+    /// An [`Answer`] refusing the request: 429 rate-limited, 413 too large, 400 malformed or
+    /// carrying anything but a draft, 403 repository or route not allowed, 422 the scrubber found
+    /// something, 401 bad withdraw token.
+    pub fn accept(&self, request: &[u8], client: &str, now_ms: i64) -> Result<Job, Answer> {
+        self.count(client, now_ms)?;
         if request.len() > MAX_REQUEST_BYTES {
             return Err(refuse(413, "RELAY_TOO_LARGE"));
         }
@@ -199,7 +227,6 @@ impl Relay {
             .repos
             .iter()
             .find(|r| r.full_name == repo_name)
-            .cloned()
             .ok_or_else(|| refuse(403, "RELAY_REPO"))?;
         let (owner, name) = repo_name
             .split_once('/')
@@ -213,13 +240,23 @@ impl Relay {
                 "private_vulnerability_reporting".to_owned(),
                 Value::Bool(repo.private_vulnerability_reporting),
             ),
+            ("app".to_owned(), Value::string(&repo.app)),
+            (
+                "labels".to_owned(),
+                Value::Array(repo.labels.iter().map(Value::string).collect()),
+            ),
         ]);
         let github = GitHub::from_config(&config).map_err(|_| refuse(403, "RELAY_REPO"))?;
-        let route = match s("route") {
-            Some("issue") => Route::Issue,
-            Some("comment") => Route::Comment,
-            Some("private_vulnerability_report") => Route::Advisory,
-            _ => return Err(refuse(400, "RELAY_SHAPE")),
+        let mut job = Job {
+            github,
+            repo: repo_name.to_owned(),
+            installation_id: repo.installation_id,
+            report: None,
+            advisories: false,
+            author: format!("app/{}", self.app_slug),
+            bot_login: format!("{}[bot]", self.app_slug),
+            first: None,
+            state: State::Finished,
         };
 
         if s("action") == Some("withdraw") {
@@ -231,135 +268,102 @@ impl Relay {
                 "number",
                 "withdraw_token",
             ];
-            if v.as_object()
-                .is_none_or(|m| m.iter().any(|(k, _)| !allowed.contains(&k.as_str())))
-            {
+            if !members_within(&v, &allowed) {
                 return Err(refuse(400, "RELAY_SHAPE"));
             }
+            let route = match s("route") {
+                Some("issue") => Route::Issue,
+                Some("comment") => Route::Comment,
+                _ => return Err(refuse(400, "RELAY_SHAPE")),
+            };
             let number = v
                 .get("number")
                 .and_then(Value::as_safe_integer)
                 .and_then(|n| u64::try_from(n).ok())
                 .ok_or_else(|| refuse(400, "RELAY_SHAPE"))?;
             let token = s("withdraw_token").unwrap_or("");
-            if route == Route::Advisory || !self.key.verify(repo_name, route, number, token) {
+            if !self.key.verify(repo_name, route, number, token) {
                 return Err(refuse(401, "RELAY_WITHDRAW_TOKEN"));
             }
-            self.count(client, now_ms)?;
-            return Ok(Job {
-                github,
-                repo: repo_name.to_owned(),
-                installation_id: repo.installation_id,
-                title: String::new(),
-                body: String::new(),
-                labels: Vec::new(),
-                fingerprint_search: None,
-                state: State::Withdrawing(route, number),
-            });
+            match job.github.relay_withdraw(route, number) {
+                Some(Withdrawal::Send(req)) => {
+                    job.first = Some(req);
+                    job.state = State::Withdrawing(route, number);
+                }
+                Some(Withdrawal::Inspect(i)) => {
+                    job.first = Some(i.request().clone());
+                    job.state = State::Inspecting(route, number, Box::new(i));
+                }
+                None => return Err(refuse(400, "RELAY_SHAPE")),
+            }
+            return Ok(job);
         }
 
-        let allowed = [
-            "schema",
-            "repo",
-            "route",
-            "category",
-            "title",
-            "body",
-            "labels",
-            "fingerprint",
-        ];
-        if v.get("action").is_some()
-            || v.as_object()
-                .is_none_or(|m| m.iter().any(|(k, _)| !allowed.contains(&k.as_str())))
-        {
+        // A report carries a draft and nothing else: no title, body, labels, route or markers.
+        // The relay renders it (threat T49).
+        if !members_within(&v, &["schema", "repo", "draft"]) {
             return Err(refuse(400, "RELAY_SHAPE"));
         }
-        let category = s("category")
-            .filter(|c| !c.is_empty() && c.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'))
-            .ok_or_else(|| refuse(400, "RELAY_SHAPE"))?;
-        let title = s("title")
-            .filter(|t| (1..=256).contains(&t.chars().count()))
-            .ok_or_else(|| refuse(400, "RELAY_SHAPE"))?;
-        let body = s("body")
-            .filter(|b| utf16_len(b) <= icereport_connectors::github::BODY_LIMIT)
-            .ok_or_else(|| refuse(400, "RELAY_SHAPE"))?;
-        let labels: Vec<String> = v
-            .get("labels")
+        let draft = v.get("draft").ok_or_else(|| refuse(400, "RELAY_SHAPE"))?;
+        let fields_ok = draft
+            .get("fields")
             .and_then(Value::as_array)
-            .filter(|a| a.len() <= 12)
-            .and_then(|a| {
-                a.iter()
-                    .map(|l| {
-                        l.as_str()
-                            .filter(|l| (1..=50).contains(&l.chars().count()))
-                            .map(str::to_owned)
-                    })
-                    .collect()
-            })
-            .ok_or_else(|| refuse(400, "RELAY_SHAPE"))?;
-        let fingerprint = match v.get("fingerprint") {
-            None => None,
-            Some(f) => Some(
-                f.as_str()
-                    .filter(|f| {
-                        f.len() == 16 && f.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
-                    })
-                    .ok_or_else(|| refuse(400, "RELAY_SHAPE"))?
-                    .to_owned(),
-            ),
-        };
-        // The route must match the category and the repository (threat T42).
-        let advisory = category == "security" && repo.private_vulnerability_reporting;
-        match route {
-            Route::Advisory if !advisory => return Err(refuse(403, "RELAY_ROUTE")),
-            Route::Issue if category == "security" && !repo.private => {
-                return Err(refuse(403, "RELAY_ROUTE"));
-            }
-            Route::Comment | Route::Url => return Err(refuse(400, "RELAY_SHAPE")),
-            _ => {}
+            .is_some_and(|fs| {
+                fs.iter().all(|f| {
+                    members_within(f, &["id", "status", "value"])
+                        && f.get("status").and_then(Value::as_str) == Some("kept")
+                })
+            });
+        if !members_within(draft, &["schema", "category", "fields", "summary"]) || !fields_ok {
+            return Err(refuse(400, "RELAY_SHAPE"));
         }
-        // Defence in depth: the app scrubbed already; nothing in what it sends may still hit a
-        // detector.
-        if scrub_hit(title) || scrub_hit(body) || labels.iter().any(|l| scrub_hit(l)) {
+        let report = job.github.relay_render(draft).map_err(|errs| {
+            if errs.iter().any(|e| e.code == "RENDER_PRIVATE_ONLY") {
+                // A security report to a public repository without private reporting (T42).
+                refuse(403, "RELAY_ROUTE")
+            } else {
+                refuse(400, "RELAY_SHAPE")
+            }
+        })?;
+        // Defence in depth: the app scrubbed already; nothing the relay is about to post may
+        // still hit a detector, and no value may carry icereport's own markers.
+        if scrub_hit(report.title(), false) || scrub_hit(report.body(), true) {
             return Err(refuse(422, "RELAY_SCRUB"));
         }
-        self.count(client, now_ms)?;
-        let state = match (route, &fingerprint) {
-            (Route::Issue, Some(_)) => State::Searching,
-            _ => State::Creating(route),
+        let (first, state) = match (&report.fingerprint, report.advisory) {
+            (Some(fp), false) => (job.github.relay_search(fp, &job.author), State::Searching),
+            (_, advisory) => (
+                job.github.relay_create(&report),
+                State::Creating(if advisory {
+                    Route::Advisory
+                } else {
+                    Route::Issue
+                }),
+            ),
         };
-        Ok(Job {
-            github,
-            repo: repo_name.to_owned(),
-            installation_id: repo.installation_id,
-            title: title.to_owned(),
-            body: body.to_owned(),
-            labels,
-            fingerprint_search: fingerprint,
-            state,
-        })
+        job.first = Some(first);
+        job.state = state;
+        job.advisories = report.advisory;
+        job.report = Some(report);
+        Ok(job)
     }
 
     /// Counts a request against the per-client and global limits for the current hour.
-    fn count(&mut self, client: &str, now_ms: i64) -> Result<(), Answer> {
+    fn count(&self, client: &str, now_ms: i64) -> Result<(), Answer> {
         let hour = now_ms.div_euclid(3_600_000);
+        let mut counts = self
+            .counts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         // Old windows go; the map never grows past one hour of clients.
-        self.counts.retain(|(h, _), _| *h == hour);
-        let global = self
-            .counts
-            .get(&(hour, String::new()))
-            .copied()
-            .unwrap_or(0);
-        let mine = self
-            .counts
-            .get(&(hour, client.to_owned()))
-            .copied()
-            .unwrap_or(0);
+        counts.retain(|(h, _), _| *h == hour);
+        let global = counts.get(&(hour, String::new())).copied().unwrap_or(0);
+        let mine = counts.get(&(hour, client.to_owned())).copied().unwrap_or(0);
         if global >= self.limits.global || mine >= self.limits.per_client {
             return Err(refuse(429, "RELAY_RATE"));
         }
-        *self.counts.entry((hour, String::new())).or_default() += 1;
-        *self.counts.entry((hour, client.to_owned())).or_default() += 1;
+        *counts.entry((hour, String::new())).or_default() += 1;
+        *counts.entry((hour, client.to_owned())).or_default() += 1;
         Ok(())
     }
 
@@ -369,77 +373,73 @@ impl Relay {
     }
 }
 
-/// Whether the scrubber's detectors find anything in `text`. The fingerprint marker and the
-/// duplicate marker are icereport's own and are left out of the scan.
-fn scrub_hit(text: &str) -> bool {
+/// Whether `line` is exactly the fingerprint marker the renderer writes.
+fn is_fingerprint_marker(line: &str) -> bool {
+    line.strip_prefix("<!-- icereport:fingerprint=")
+        .and_then(|r| r.strip_suffix(" -->"))
+        .is_some_and(|h| h.len() == 16 && h.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')))
+}
+
+/// Whether the scrubber's detectors find anything in `text`, or a line carries an icereport
+/// marker it shouldn't. Only the first line of a body may be the fingerprint marker, and only
+/// in its exact form; it is the one line left out of the scan.
+fn scrub_hit(text: &str, body: bool) -> bool {
     let key = ReportKey::new([0; 32]);
     let scrubber = Scrubber::new(&[], &[], &key);
-    text.lines()
-        .filter(|l| {
-            !(l.starts_with("<!-- icereport:fingerprint=")
-                || l.starts_with("<!-- icereport:duplicate"))
-        })
-        .any(|l| scrubber.any_hit(l))
+    text.lines().enumerate().any(|(i, l)| {
+        if body && i == 0 && is_fingerprint_marker(l) {
+            return false;
+        }
+        l.contains("icereport:fingerprint")
+            || l.contains("icereport:duplicate")
+            || scrubber.any_hit(l)
+    })
 }
 
 impl Job {
     /// The first step.
     #[must_use]
     pub fn start(&self) -> Step {
-        let request = match &self.state {
-            State::Searching => self
-                .github
-                .search_request(self.fingerprint_search.as_deref().unwrap_or_default()),
-            State::Creating(Route::Advisory) => {
-                self.github.advisory_request(&self.title, &self.body)
-            }
-            State::Creating(_) => self
-                .github
-                .issue_request(&self.title, &self.body, &self.labels),
-            State::Withdrawing(route, number) => {
-                let receipt = Receipt {
-                    receipt_id: String::new(),
-                    destination: format!("github:{}", self.repo),
-                    route: *route,
-                    number: Some(*number),
-                    ghsa: None,
-                    url: None,
-                    withdraw_token: None,
-                };
-                match self.github.withdraw(&receipt) {
-                    Some(r) => r,
-                    None => return Step::Done(refuse(400, "RELAY_SHAPE")),
-                }
-            }
-        };
-        Step::Call {
-            installation_id: self.installation_id,
-            request,
+        match &self.first {
+            Some(request) => Step::Call {
+                installation_id: self.installation_id,
+                repo: self.repo.clone(),
+                advisories: self.advisories,
+                request: request.clone(),
+            },
+            None => Step::Done(refuse(400, "RELAY_SHAPE")),
         }
     }
 
     /// The step after a response to the last request.
     #[must_use]
     pub fn next(&mut self, relay: &Relay, status: u16, body: &str) -> Step {
+        let (installation_id, repo, advisories) =
+            (self.installation_id, self.repo.clone(), self.advisories);
         let call = |request| Step::Call {
-            installation_id: self.installation_id,
+            installation_id,
+            repo,
+            advisories,
             request,
         };
-        match self.state.clone() {
-            State::Searching => match self.github.read_search(status, body) {
-                Ok(Some(n)) => {
-                    self.state = State::Creating(Route::Comment);
-                    call(self.github.comment_request(n, &self.body))
+        match std::mem::replace(&mut self.state, State::Finished) {
+            State::Searching => {
+                let Some(report) = &self.report else {
+                    return Step::Done(refuse(502, "RELAY_UPSTREAM"));
+                };
+                // A failed search files a new issue: the app's consent is already spent, so the
+                // report must not be lost to dedupe.
+                match relay_read_search(status, body, &self.bot_login) {
+                    Ok(Some(n)) => {
+                        self.state = State::Creating(Route::Comment);
+                        call(self.github.relay_comment(n, report))
+                    }
+                    _ => {
+                        self.state = State::Creating(Route::Issue);
+                        call(self.github.relay_create(report))
+                    }
                 }
-                Ok(None) => {
-                    self.state = State::Creating(Route::Issue);
-                    call(
-                        self.github
-                            .issue_request(&self.title, &self.body, &self.labels),
-                    )
-                }
-                Err(e) => Step::Done(upstream(e)),
-            },
+            }
             State::Creating(route) => match self.github.receipt("", route, status, body) {
                 Ok(r) => {
                     let mut m = vec![
@@ -469,6 +469,15 @@ impl Job {
                 }
                 Err(e) => Step::Done(upstream(e)),
             },
+            State::Inspecting(route, number, inspect) => {
+                match relay_inspect(*inspect, status, body) {
+                    Ok(patch) => {
+                        self.state = State::Withdrawing(route, number);
+                        call(patch)
+                    }
+                    Err(e) => Step::Done(upstream(e)),
+                }
+            }
             State::Withdrawing(route, number) => {
                 if (200..300).contains(&status) {
                     Step::Done(Answer {
@@ -488,6 +497,7 @@ impl Job {
                     Step::Done(upstream(ResponseError::Status(status)))
                 }
             }
+            State::Finished => Step::Done(refuse(502, "RELAY_UPSTREAM")),
         }
     }
 }

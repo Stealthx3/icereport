@@ -1,6 +1,6 @@
 # icereport relay
 
-A small, stateless server that lets a shipped app file GitHub issues without carrying a credential. The app's connector sends the rendered report to the relay (`icereport.relay/1`); the relay checks it, re-runs the scrubber over it, rate-limits, finds an open duplicate by fingerprint, and posts with a GitHub App installation token. Each app owner runs their own. The protocol is in [`spec/relay.md`](../spec/relay.md).
+A small, stateless server that lets a shipped app file GitHub issues without carrying a credential. The app's connector sends the relay the report's scrubbed values (`icereport.relay/1`), never markdown; the relay rate-limits, renders the issue itself with its own app name and labels, re-runs the scrubber over it, finds an open duplicate its own App filed, and posts with a GitHub App installation token. Each app owner runs their own. The protocol is in [`spec/relay.md`](../spec/relay.md).
 
 ## Set up
 
@@ -12,8 +12,12 @@ A small, stateless server that lets a shipped app file GitHub issues without car
 {
   "listen": "0.0.0.0:8080",
   "app_id": 123456,
+  "app_slug": "example-relay",
+  "workers": 8,
+  "trusted_proxies": ["127.0.0.1", "::1"],
   "repos": [
-    { "full_name": "example-org/example-app", "installation_id": 7654321, "private": false, "private_vulnerability_reporting": true }
+    { "full_name": "example-org/example-app", "installation_id": 7654321, "private": false, "private_vulnerability_reporting": true,
+      "app": "Example App", "labels": ["from-relay"] }
   ],
   "limits": { "per_client": 10, "global": 500 }
 }
@@ -31,13 +35,18 @@ A small, stateless server that lets a shipped app file GitHub issues without car
 docker build -f relay/Dockerfile -t icereport-relay .
 ```
 
-Put it behind your TLS reverse proxy: the server speaks plain HTTP and expects the proxy to terminate TLS. Point the app's connector at `https://<your relay>/v1/report`.
+`app_slug` is the GitHub App's slug (from its URL): dedupe only matches issues that App opened. `app` and `labels` are what the relay puts in titles and labels; the app can't choose them.
+
+Put it behind your TLS reverse proxy: the server speaks plain HTTP and expects the proxy to terminate TLS. List the proxy's address in `trusted_proxies` so rate limits key on the client the proxy saw (the rightmost `X-Forwarded-For` hop); from any other peer the header is ignored. Without it, every user shares the proxy's bucket. Point the app's connector at `https://<your relay>/v1/report`.
 
 ## What it does and doesn't do
 
 - Posts only to the repositories in its config; the app can't redirect it.
-- Refuses a report whose title, body or labels still trip a detector (422), a `security` report to a public issue, and anything malformed.
-- Rate-limits per client (a salted hash of the address, salt replaced daily; addresses are never stored or logged) and globally.
+- Never posts markdown a client wrote: it renders reports itself, with values inside fences where mentions, links and images don't render.
+- Refuses a report whose rendered text still trips a detector or carries a planted icereport marker (422), a `security` report to a public issue, and anything malformed.
+- Rate-limits per client (a salted hash of the address, or of the /64 for IPv6; salt replaced daily; addresses are never stored or logged) and globally, counting refused requests too.
+- Reads each request under a 5-second per-read and 15-second total deadline in a fixed worker pool, so a slow client can't stall it; when every worker is busy and the queue is full it answers 503.
+- Asks GitHub for installation tokens scoped to one repository and `issues: write` (plus `repository_advisories: write` for private reports).
 - Logs status and error codes, never a report.
 - Has no database: dedupe uses GitHub's search, and withdraw tokens are HMACs it can check without storing them.
 - Doesn't yet check App Attest or Play Integrity; that's on the roadmap.

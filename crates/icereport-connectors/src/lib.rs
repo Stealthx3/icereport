@@ -10,6 +10,8 @@ pub mod github;
 pub mod github_flow;
 pub mod http;
 pub mod markdown;
+#[cfg(feature = "relay")]
+pub mod relay;
 
 pub use github::GitHub;
 pub use github_flow::{Dedupe, Inspect, Plan, Receipt, ResponseError, Route, Withdrawal};

@@ -8,19 +8,39 @@ use std::path::Path;
 
 const NOW: i64 = 1_798_365_600_000;
 
-fn relay(pvr: bool, private: bool) -> Relay {
+fn relay_with(pvr: bool, private: bool, per_client: u32) -> Relay {
     Relay::new(
         vec![RepoConfig {
             full_name: "example-org/example-app".into(),
             installation_id: 7,
             private,
             private_vulnerability_reporting: pvr,
+            app: "Example App".into(),
+            labels: vec!["from-relay".into()],
         }],
         WithdrawKey::new([9; 32]),
         Limits {
-            per_client: 3,
+            per_client,
             global: 100,
         },
+        "example-relay",
+    )
+}
+
+fn relay(pvr: bool, private: bool) -> Relay {
+    relay_with(pvr, private, 50)
+}
+
+/// A relay request carrying `draft` (JSON text).
+fn report_body(draft: &str) -> String {
+    format!(r#"{{"draft":{draft},"repo":"example-org/example-app","schema":"icereport.relay/1"}}"#)
+}
+
+/// A crash draft whose stack trace (and so whose fingerprint) is `stack`.
+fn crash_draft(stack: &str) -> String {
+    format!(
+        r#"{{"category":"crash","fields":[{{"id":"error.stacktrace","status":"kept","value":{}}}],"schema":"icereport.draft/1","summary":[]}}"#,
+        json::to_canonical(&Value::string(stack)).unwrap()
     )
 }
 
@@ -42,8 +62,13 @@ fn call(step: Step) -> (u64, icereport_connectors::HttpRequest) {
     match step {
         Step::Call {
             installation_id,
+            repo,
             request,
-        } => (installation_id, request),
+            ..
+        } => {
+            assert_eq!(repo, "example-org/example-app");
+            (installation_id, request)
+        }
         Step::Done(a) => panic!("expected a call, got {a:?}"),
     }
 }
@@ -57,7 +82,7 @@ fn done(step: Step) -> (u16, Value) {
 
 #[test]
 fn new_issue_then_withdraw() {
-    let mut r = relay(false, false);
+    let r = relay(false, false);
     let mut job = r
         .accept(relay_body("render-relay-issue").as_bytes(), "c1", NOW)
         .unwrap();
@@ -70,6 +95,16 @@ fn new_issue_then_withdraw() {
         create
             .url
             .ends_with("/repos/example-org/example-app/issues")
+    );
+    // The relay rendered the issue with its own title and labels.
+    let posted = json::parse(create.body.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        posted.get("title").and_then(Value::as_str),
+        Some("Example App: crash report (2.0.1)")
+    );
+    assert_eq!(
+        json::to_canonical(posted.get("labels").unwrap()).unwrap(),
+        r#"["icereport","category:crash","from-relay"]"#
     );
     let (status, answer) = done(job.next(
         &r,
@@ -88,9 +123,17 @@ fn new_issue_then_withdraw() {
         r#"{{"schema":"icereport.relay/1","action":"withdraw","repo":"example-org/example-app","route":"issue","number":5,"withdraw_token":"{token}"}}"#
     );
     let mut w = r.accept(withdraw.as_bytes(), "c1", NOW).unwrap();
-    let (_, patch) = call(w.start());
+    // The issue is read first: it has duplicate comments, so only its body is replaced.
+    let (_, get) = call(w.start());
+    assert_eq!(get.method, Method::Get);
+    assert!(get.url.ends_with("/issues/5"));
+    let (_, patch) = call(w.next(&r, 200, r#"{"number":5,"comments":2}"#));
     assert_eq!(patch.method, Method::Patch);
     assert!(patch.url.ends_with("/issues/5"));
+    assert_eq!(
+        patch.body.as_deref(),
+        Some(r#"{"body":"The reporter withdrew this report, and its content was removed."}"#)
+    );
     let (status, answer) = done(w.next(&r, 200, "{}"));
     assert_eq!(
         (status, answer.get("withdrawn")),
@@ -107,16 +150,16 @@ fn new_issue_then_withdraw() {
 
 #[test]
 fn duplicate_becomes_a_comment() {
-    let mut r = relay(false, false);
+    let r = relay(false, false);
     let mut job = r
-        .accept(
-            relay_body("render-fingerprint-stable").as_bytes(),
-            "c1",
-            NOW,
-        )
+        .accept(relay_body("render-relay-issue").as_bytes(), "c1", NOW)
         .unwrap();
     let _ = job.start();
-    let (_, comment) = call(job.next(&r, 200, r#"{"total_count":1,"items":[{"number":5}]}"#));
+    let (_, comment) = call(job.next(
+        &r,
+        200,
+        r#"{"total_count":1,"items":[{"number":5,"user":{"login":"example-relay[bot]"}}]}"#,
+    ));
     assert!(comment.url.ends_with("/issues/5/comments"));
     let (status, answer) = done(job.next(&r, 201, r#"{"id":444}"#));
     assert_eq!(status, 201);
@@ -130,7 +173,7 @@ fn duplicate_becomes_a_comment() {
 #[test]
 fn security_routes() {
     let body = relay_body("render-security-advisory-relay");
-    let mut with_pvr = relay(true, false);
+    let with_pvr = relay(true, false);
     let job = with_pvr.accept(body.as_bytes(), "c1", NOW).unwrap();
     assert!(
         call(job.start())
@@ -138,8 +181,8 @@ fn security_routes() {
             .url
             .ends_with("/security-advisories/reports")
     );
-    // A relay whose repository has no private vulnerability reporting refuses that route, and a
-    // security issue to a public repository.
+    // The relay decides the route from its own config: without private vulnerability reporting
+    // a security report to a public repository is refused, and a private one takes an issue.
     assert_eq!(
         relay(false, false)
             .accept(body.as_bytes(), "c1", NOW)
@@ -147,25 +190,101 @@ fn security_routes() {
             .status,
         403
     );
-    let as_issue = body.replace("\"private_vulnerability_report\"", "\"issue\"");
-    assert_eq!(
-        relay(false, false)
-            .accept(as_issue.as_bytes(), "c1", NOW)
-            .unwrap_err()
-            .status,
-        403
-    );
+    let job = relay(false, true)
+        .accept(body.as_bytes(), "c1", NOW)
+        .unwrap();
+    assert!(call(job.start()).1.url.ends_with("/issues"));
+}
+
+#[test]
+fn a_planted_issue_never_collects_relay_reports() {
+    // An attacker opens an issue with `icereport:fingerprint=<F>` for a predicted fingerprint.
+    // The relay's search asks only for issues its own App opened...
+    let r = relay(false, false);
+    let mut job = r
+        .accept(relay_body("render-relay-issue").as_bytes(), "c1", NOW)
+        .unwrap();
+    let (_, search) = call(job.start());
     assert!(
-        relay(false, true)
-            .accept(as_issue.as_bytes(), "c1", NOW)
-            .is_ok()
+        search.url.contains("author%3Aapp%2Fexample-relay"),
+        "{}",
+        search.url
     );
+    // ...and even if a search answered with someone else's issue, the relay checks the author
+    // and files a new issue instead of commenting there.
+    let (_, create) = call(job.next(
+        &r,
+        200,
+        r#"{"total_count":1,"items":[{"number":66,"user":{"login":"attacker"}}]}"#,
+    ));
+    assert!(
+        create
+            .url
+            .ends_with("/repos/example-org/example-app/issues")
+    );
+}
+
+#[test]
+fn client_markdown_is_refused() {
+    let r = relay(false, false);
+    // The old shape, with a client-rendered title, body and labels: refused before anything.
+    let rendered = r#"{"body":"@team ![x](https://evil.example/b.png)","category":"crash","labels":["icereport"],"repo":"example-org/example-app","route":"issue","schema":"icereport.relay/1","title":"x"}"#;
+    assert_eq!(
+        r.accept(rendered.as_bytes(), "c1", NOW).unwrap_err().status,
+        400
+    );
+    // Extra members on the draft or its fields, or a field that isn't kept: refused.
+    for draft in [
+        r#"{"body":"x","category":"crash","fields":[],"schema":"icereport.draft/1","summary":[]}"#,
+        r#"{"category":"crash","fields":[{"id":"log.tail","markdown":"x","status":"kept","value":"x"}],"schema":"icereport.draft/1","summary":[]}"#,
+        r#"{"category":"crash","fields":[{"id":"log.tail","status":"dropped","value":"x"}],"schema":"icereport.draft/1","summary":[]}"#,
+    ] {
+        assert_eq!(
+            r.accept(report_body(draft).as_bytes(), "c1", NOW)
+                .unwrap_err()
+                .status,
+            400,
+            "{draft}"
+        );
+    }
+    // Mentions, images and HTML in a value are posted inside a fence, where none renders.
+    let hostile = report_body(&crash_draft(
+        "@team <img src=x onerror=alert(1)> [x](https://evil.example)\n```",
+    ));
+    let mut job = r.accept(hostile.as_bytes(), "c1", NOW).unwrap();
+    let _ = job.start();
+    let (_, create) = call(job.next(&r, 200, r#"{"total_count":0,"items":[]}"#));
+    let posted = json::parse(create.body.as_deref().unwrap()).unwrap();
+    let body = posted.get("body").and_then(Value::as_str).unwrap();
+    assert!(
+        body.contains("\n````text\n@team <img"),
+        "the value sits inside a fence longer than its backtick run"
+    );
+    assert_eq!(body.matches("@team").count(), 1);
+}
+
+#[test]
+fn marker_prefixes_do_not_skip_the_rescrub() {
+    let r = relay(false, false);
+    // A value line that starts like the fingerprint marker but carries an address.
+    for value in [
+        "<!-- icereport:fingerprint=0 --> someone@example.com",
+        "<!-- icereport:fingerprint=0123456789abcdef -->",
+        "<!-- icereport:duplicate -->",
+    ] {
+        let body = report_body(&crash_draft(&format!("at load (src/app.rs:1)\n{value}")));
+        assert_eq!(
+            r.accept(body.as_bytes(), "c1", NOW).unwrap_err().status,
+            422,
+            "{value}"
+        );
+    }
 }
 
 #[test]
 fn refusals() {
     let body = relay_body("render-relay-issue");
-    let mut r = relay(false, false);
+    let r = relay_with(false, false, 3);
     // Only configured repositories.
     let other = body.replace("example-org/example-app", "example-org/other");
     assert_eq!(
@@ -187,7 +306,12 @@ fn refusals() {
         r.accept(extra.as_bytes(), "c1", NOW).unwrap_err().status,
         400
     );
-    assert_eq!(r.accept(b"not json", "c1", NOW).unwrap_err().status, 400);
+    assert_eq!(r.accept(b"not json", "c4", NOW).unwrap_err().status, 400);
+    // Refused requests count too: c1 spent its three on the refusals above.
+    assert_eq!(
+        r.accept(body.as_bytes(), "c1", NOW).unwrap_err().status,
+        429
+    );
     // Rate limit: three per client per hour, then 429; another client still gets through.
     for _ in 0..3 {
         assert!(r.accept(body.as_bytes(), "c2", NOW).is_ok());
@@ -215,18 +339,15 @@ fn rendered_reports_pass_the_rescrub() {
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        if !name.contains("relay")
-            && name != "render-fingerprint-stable"
-            && name != "render-fingerprint-error-fields"
-        {
+        if !name.contains("relay") {
             continue;
         }
-        let mut r = relay(true, false);
+        let r = relay(true, false);
         assert!(
             r.accept(relay_body(&name).as_bytes(), "c", NOW).is_ok(),
             "{name}"
         );
         seen += 1;
     }
-    assert!(seen >= 4);
+    assert!(seen >= 2);
 }
