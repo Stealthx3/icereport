@@ -10,7 +10,7 @@
 //! repository), `ICEREPORT_E2E_TOKEN` (token mode), `ICEREPORT_E2E_RELAY_URL` (relay mode, default
 //! `http://127.0.0.1:8080/v1/report`), `GITHUB_STEP_SUMMARY` (optional, for the job summary).
 
-use icereport_connectors::{GitHub, HttpRequest, Method, Route};
+use icereport_connectors::{GitHub, HttpRequest, Method, Plan, Route};
 use icereport_consent::{
     Claims, Context, Keys, Ledger, PackSet, Scope, TokenKey, draft_digest, mint, submit,
 };
@@ -19,6 +19,7 @@ use icereport_core::prepare::FieldStatus;
 use icereport_core::{Catalog, ReportKey, prepare_input};
 use ring::rand::{SecureRandom, SystemRandom};
 use std::io::Write;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn env(k: &str) -> Option<String> {
@@ -43,6 +44,16 @@ fn random(rng: &SystemRandom, n: usize) -> Vec<u8> {
 fn run(agent: &ureq::Agent, req: &HttpRequest, token: Option<&str>) -> (u16, String) {
     let auth = token.map(|t| format!("Bearer {t}"));
     let mut res = match req.method {
+        Method::Get => {
+            let mut r = agent.get(req.url.as_str());
+            for (k, v) in &req.headers {
+                r = r.header(k.as_str(), v.as_str());
+            }
+            if let Some(a) = &auth {
+                r = r.header("authorization", a.as_str());
+            }
+            r.call()
+        }
         Method::Post => {
             let mut r = agent.post(req.url.as_str());
             for (k, v) in &req.headers {
@@ -78,9 +89,17 @@ fn main() {
     let private = env("ICEREPORT_E2E_PRIVATE").as_deref() == Some("true");
     let catalog = Catalog::standard().expect("catalog");
     let rng = SystemRandom::new();
+    // rustls on ring, as in the relay (its ring provider lacks post-quantum key exchange).
+    #[allow(deprecated)]
+    let ring_provider = rustls::crypto::ring::default_provider();
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(ring_provider))
+        .build();
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(30)))
+        .tls_config(tls)
         .build()
         .into();
 
@@ -180,9 +199,12 @@ fn main() {
         };
         let (req, _) = submit(&draft, Some(&token), &mut ledger, &ctx, &github)
             .unwrap_or_else(|e| panic!("{mode}: gate refused: {e:?}"));
-        let req = req.unwrap_or_else(|e| panic!("{mode}: render refused: {e:?}"));
+        let plan = req.unwrap_or_else(|e| panic!("{mode}: render refused: {e:?}"));
         match mode.as_str() {
             "url" => {
+                let Plan::Send { request: req, .. } = plan else {
+                    panic!("url: a prefilled URL is one step")
+                };
                 assert_eq!(req.method, Method::Open);
                 summary(&format!(
                     "- **url**: open this link signed in as a test account and submit it: {}",
@@ -191,16 +213,28 @@ fn main() {
             }
             "token" => {
                 let tok = env("ICEREPORT_E2E_TOKEN").expect("ICEREPORT_E2E_TOKEN");
+                // With a fingerprint, the plan searches the token's own open issues first.
+                let (req, route) = match plan {
+                    Plan::Send { request, route } => (request, route),
+                    Plan::Dedupe(d) => {
+                        let (status, body) = run(&agent, d.search(), Some(&tok));
+                        d.resolve(status, &body)
+                    }
+                };
                 let (status, body) = run(&agent, &req, Some(&tok));
                 let r = github
-                    .receipt(&receipt_id, Route::Issue, status, &body)
+                    .receipt(&receipt_id, route, status, &body)
                     .unwrap_or_else(|e| panic!("token: {e}"));
                 summary(&format!(
-                    "- **token**: HTTP {status}, {}",
+                    "- **token**: HTTP {status}, {:?} {}",
+                    r.route,
                     r.url.unwrap_or_default()
                 ));
             }
             "relay" => {
+                let Plan::Send { request: req, .. } = plan else {
+                    panic!("relay: the relay dedupes, the app sends once")
+                };
                 let (status, body) = run(&agent, &req, None);
                 let r = github
                     .receipt(&receipt_id, Route::Issue, status, &body)

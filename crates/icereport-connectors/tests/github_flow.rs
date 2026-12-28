@@ -7,6 +7,7 @@ mod common;
 use common::{Setup, crash_with_stack, gh};
 use icereport_connectors::{Method, Plan, Receipt, ResponseError, Route, Withdrawal};
 use icereport_core::json::{self, Value};
+use std::path::Path;
 
 fn dedupe_plan(extra: &str) -> Plan {
     let draft = crash_with_stack();
@@ -314,7 +315,7 @@ fn prefilled_urls_use_only_documented_parameters() {
         let p = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(format!("../../spec/vectors/render/{vector}.json"));
         let v = json::parse(&std::fs::read_to_string(p).unwrap()).unwrap();
-        let req = icereport_connectors::render_input(v.get("input").unwrap()).unwrap();
+        let req = icereport_connectors::conformance::render_input(v.get("input").unwrap()).unwrap();
         assert_eq!(req.method, Method::Open);
         assert!(req.url.len() <= icereport_connectors::github::URL_LIMIT);
         let query = req

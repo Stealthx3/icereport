@@ -42,7 +42,7 @@ jobs:
           umask 077
           d="$RUNNER_TEMP/relay"; mkdir -p "$d"
           printf '%s\n' "$APP_KEY" > "$d/key.pem"
-          python3 -I -c 'import json, os, sys; json.dump({"listen": "127.0.0.1:8080", "app_id": int(os.environ["APP_ID"]), "repos": [{"full_name": os.environ["ICEREPORT_E2E_REPO"], "installation_id": int(os.environ["INSTALLATION_ID"]), "private": os.environ.get("ICEREPORT_E2E_PRIVATE") == "true", "private_vulnerability_reporting": True}]}, sys.stdout)' > "$d/config.json"
+          python3 -I -c 'import json, os, sys; json.dump({"listen": "127.0.0.1:8080", "app_id": int(os.environ["APP_ID"]), "repos": [{"full_name": os.environ["ICEREPORT_E2E_REPO"], "installation_id": int(os.environ["INSTALLATION_ID"]), "private": os.environ.get("ICEREPORT_E2E_PRIVATE") == "true", "private_vulnerability_reporting": True, "app": "icereport e2e"}]}, sys.stdout)' > "$d/config.json"
           ICEREPORT_RELAY_CONFIG="$d/config.json" ICEREPORT_RELAY_APP_KEY_FILE="$d/key.pem" ICEREPORT_RELAY_WITHDRAW_KEY="$(openssl rand -hex 32)" \
             nohup relay/target/debug/icereport-relay-server > "$d/relay.log" 2>&1 &
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8080/healthz >/dev/null && exit 0; sleep 1; done
