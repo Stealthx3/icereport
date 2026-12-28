@@ -35,7 +35,7 @@ A small, stateless server that lets a shipped app file GitHub issues without car
 docker build -f relay/Dockerfile -t icereport-relay .
 ```
 
-`app_slug` is the GitHub App's slug (from its URL): dedupe only matches issues that App opened. `app` and `labels` are what the relay puts in titles and labels; the app can't choose them.
+`app_slug` is the GitHub App's slug (from its URL); leave it out and the relay asks GitHub at startup. Dedupe only matches issues that App opened. `app` and `labels` are what the relay puts in titles and labels; the app can't choose them.
 
 Put it behind your TLS reverse proxy: the server speaks plain HTTP and expects the proxy to terminate TLS. List the proxy's address in `trusted_proxies` so rate limits key on the client the proxy saw (the rightmost `X-Forwarded-For` hop); from any other peer the header is ignored. Without it, every user shares the proxy's bucket. Point the app's connector at `https://<your relay>/v1/report`.
 
