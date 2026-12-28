@@ -30,6 +30,16 @@ pub enum Mode {
 }
 
 /// A configured GitHub connector. The destination comes only from here (threat T44).
+///
+/// A draft becomes a request only through the consent gate (`icereport_consent::submit`); there
+/// is no public way to render one without a [`Consented`]:
+///
+/// ```compile_fail
+/// # use icereport_connectors::GitHub;
+/// # use icereport_core::json::{self, Value};
+/// let github = GitHub::from_config(&json::parse(r#"{"owner":"o","repo":"r","mode":"token"}"#).unwrap()).unwrap();
+/// let _ = github.render_json(&Value::Null); // private: refused at compile time
+/// ```
 #[derive(Debug, Clone)]
 pub struct GitHub {
     owner: String,
@@ -254,7 +264,8 @@ impl GitHub {
     /// # Errors
     /// `RENDER_DRAFT_SHAPE` for a draft that isn't one; `RENDER_PRIVATE_ONLY` for a `security`
     /// report when the repository is public and private vulnerability reporting is off.
-    pub fn render_json(&self, draft: &Value) -> Result<HttpRequest, Vec<RenderError>> {
+    /// Crate-private: hosts reach it only through the consent gate.
+    pub(crate) fn render_json(&self, draft: &Value) -> Result<HttpRequest, Vec<RenderError>> {
         let Issue {
             category,
             advisory,

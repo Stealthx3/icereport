@@ -104,6 +104,7 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2026-12-27** · decision · Transport requests: token mode posts to `/issues` (or `/security-advisories/reports` for `security` with private vulnerability reporting) and names the `github_token` secret; relay mode posts `icereport.relay/1` to the configured `https://` relay with no secret; URL mode opens `issues/new` with at most 8,000 characters and puts the whole body on the clipboard when cut, or opens the private advisory form with the report on the clipboard. A `security` report to a public repository without private vulnerability reporting is `RENDER_PRIVATE_ONLY` — _by claude_, veto open
 - **2026-12-27** · action · Gate 3 needs owner-only setup (a test repository, a GitHub App and a fine-grained token, all as repo secrets); asked the coordinator to queue it, since credentials never pass through this session
 - **2026-12-27** · action · Render step built (PLAN 3.1, 3.2): 16 `render` vectors from `tools/gen_render_vectors.py`, a second (Python) implementation of the renderer, all byte-identical; an end-to-end test from `prepare()` through `submit()` to the GitHub request
+- **2026-12-27** · action · Coordinator review, blocker 1 (#16): `GitHub::render_json` is crate-private and the vector runner moved to `conformance::render_input` behind a non-default `conformance` feature, as for `decide_input`; a `compile_fail` doctest pins that a host can't render a draft without a `Consented` from `submit()`
 
 ## Open questions
 
