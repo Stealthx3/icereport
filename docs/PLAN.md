@@ -78,6 +78,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 - [ ] **4.3** Kotlin, Swift, Python, .NET, Go, Flutter, React Native
 - [ ] **4.4** Platform matrix CI
 - [ ] **4.5** Gate: conformance suite byte-identical on every binding and platform
+- [ ] **4.6** Caps intake: icereport censors everything the Caps libraries return before it leaves the machine, whatever the library already redacted (owner's rule, 30 Dec). Allowlisted captures, per-report numbering of addresses, serials and library hashes, DisplayID serials cleared, Bluetooth and CEC names dropped; requirements CAPS-1 to CAPS-6 in [`CAPS-INTAKE.md`](CAPS-INTAKE.md). In the 0.x scope, beside 4.2
 
 ### Phase 5 — Hardening and v1.0
 
