@@ -543,10 +543,7 @@ fn numbers_from_replayed_captures_stay_inside_their_report() {
         let gamepad = r#"{"state":"known","value":"gamepad","confidence":"measured"}"#;
         let input = report("inputcaps-report-v1", "devices", gamepad);
         let display = report("displaycaps-report-v1", "endpoints", r#""external""#);
-        let values = vec![
-            ("attach.inputcaps", input),
-            ("attach.displaycaps", display),
-        ];
+        let values = vec![("attach.inputcaps", input), ("attach.displaycaps", display)];
         let draft = prepare_all(values, 60_000, 65_536, "warn", 9);
         ["attach.inputcaps", "attach.displaycaps"].map(|field| {
             let list = if field == "attach.inputcaps" {

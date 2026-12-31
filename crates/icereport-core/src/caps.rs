@@ -1201,7 +1201,11 @@ mod tests {
             Some(Value::string("DISPLAY1"))
         );
         assert_eq!(
-            leaf(&Rule::ConnectorName, &Value::string(r"\\canary\DISPLAY1"), false),
+            leaf(
+                &Rule::ConnectorName,
+                &Value::string(r"\\canary\DISPLAY1"),
+                false
+            ),
             None
         );
     }
