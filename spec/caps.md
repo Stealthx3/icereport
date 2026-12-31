@@ -11,14 +11,21 @@ Every `attachment` format in the catalog has an allowlist (`tools/check_spec.py`
 
 ## Where it runs
 
-In `prepare()`, for an `attachment` field, after the format check, the depth check and the raw size check:
+In `prepare()`, for an `attachment` field, after the format check, the depth check and a 1 MiB cap on the raw report:
 
-1. **Rebuild.** A new value is built from the allowlist's `root` rule. Only members the allowlist names are copied; everything else, including members a later library version adds, is left behind. If the value doesn't fit the root rule, the field is dropped (`type`).
-2. **Re-key.** Members under an `id` rule are replaced by per-report pseudonyms (below), each with a ledger entry (detector `caps.id`, confidence 100, offset 0).
-3. **Scrub.** The full JSON scrub runs over the rebuilt value, as for any `json` field: every string, keys included.
-4. **Size.** The field's `max_bytes` applies to the result, as before.
+1. **Version.** The report's `schema_version`, and its snapshot's, must have the allowlist's `schema_major`. Another major version, or none, drops the whole field (`unsupported`, with a `MIN-004` finding).
+2. **Rebuild.** A new value is built from the allowlist's `root` rule. Only members the allowlist names are copied, **at every depth**; no rule keeps a subtree it doesn't list. If the value doesn't fit the root rule, the field is dropped (`type`).
+3. **Re-key.** Members under an `id` rule are replaced by per-report pseudonyms (below), each with a ledger entry (detector `caps.id`, confidence 100, offset 0).
+4. **Scrub.** The full JSON scrub runs over the rebuilt value, as for any `json` field: every string, keys included.
+5. **Size.** The field's `max_bytes` applies to the result, not to the raw report, so provenance doesn't count. A result still over it keeps its summary: `snapshot` becomes `null`, `truncated` becomes `true`, and the ledger entries inside the snapshot go. If the summary alone is over, the field is dropped (`size`).
 
-The rebuilt value holds raw text until step 3; it is wiped with the input.
+The rebuilt value holds raw text until step 4; it is wiped with the input.
+
+## What was left out {#omitted}
+
+A kept attachment's draft field carries `omitted`, the number of members and array elements left out because the allowlist doesn't know them or refused their value (and one for a snapshot given up for size). It never says which: an unknown member's name can itself be personal. The member is absent when the count is 0. The draft is the preview the user sees and the consent token covers, so a host shows the count with the field ("4 details were left out").
+
+Members the allowlist knows and never keeps (rule `drop`: provenance, paths, free text) aren't counted. They are listed in the allowlist, the same for every report.
 
 ## Pseudonyms {#pseudonyms}
 
@@ -36,31 +43,55 @@ An allowlist document:
 
 ```json
 { "schema": "icereport.caps-allowlist/1", "format": "<format id>", "producer": "<text>",
-  "defs": { "<name>": <rule>, ... }, "root": <rule> }
+  "generated_from": "<the library's schema id and version>", "schema_major": 1,
+  "device_index": ["snapshot", "devices"],
+  "wrapper": { "confidence": ["..."], "reason": ["..."] },
+  "defs": { "<name>": "<rule>" }, "root": "<rule>" }
 ```
 
-`null` passes every rule unchanged. A rule that doesn't fit its value omits the member (in an object), the element (in an array), or fails the enclosing rule where noted.
+`tools/gen_caps_allowlists.py` writes both documents from the libraries' own snapshot schemas: every member the schema names gets an explicit rule, closed string sets become `enum`, and a reviewed override table in the script covers identifiers, names, paths and free text. A member a later library version adds is unknown, so left out and counted, until the script is run on the new schema and the result reviewed.
+
+`null` passes every rule but `drop`. A value that doesn't fit its rule is left out and counted.
 
 | Rule | Keeps |
 | --- | --- |
+| `"drop"` | Nothing. A member that is known and never kept; not counted |
 | `"scalar"` | A number or boolean |
-| `"token"` | A number, boolean, or a string matching the catalog's token pattern (no spaces, at most 128 bytes) |
-| `"text"` | A number, boolean or any string. Used only for model names, vendor names and CEC on-screen names (CAPS-5); the full scrub still runs over it |
-| `"tech"` | A technical subtree, recursively: numbers, booleans, and strings that are tokens of at most 64 bytes with no run of 12 or more hex digits. Members named `provenance`, `detail`, `evidence`, `description`, `text`, `reference`, `raw`, `label`, `path` or `syspath` are dropped, and so is any object holding `clear` or `redacted` (a library's sensitive value) |
+| `"token"` | A string matching the catalog's token pattern (no spaces, at most 128 bytes) |
+| `"label"` | A string of 1 to 64 printable ASCII characters without `/` or `\`: `--device=input`, `RANDR 1.6`, `Limited 16:235`, `us,de` |
+| `"text"` | Any string. Used only for CEC on-screen names (CAPS-5) |
+| `"param"` | A kernel module parameter's value: a decimal or `0x` number of at most 10 digits, `Y` or `N`. A firmware file name (`drm.edid_firmware`) isn't one |
 | `"cec_address"` | A CEC physical address as an integer 0–65535: an integer, or the dotted form of four hex digits (`1.0.0.0` → 4096), so no address detector reads it as an IP address (CAPS-2) |
-| `"name"` | A device name: a string, or `{"plain": string}`. Dropped inside a Bluetooth device (CAPS-4); a library's `personal` name is dropped |
+| `"connector_name"` | A connector name the kernel or display server generates (`card1-HDMI-A-1`, `eDP-1`, `Virtual-1`), from a closed list of types. A virtual output's user-chosen name isn't one |
+| `"name"` | A device name, `{"plain": string}`, only for a device known not to be Bluetooth ([below](#names)). A library's `personal` name is refused |
+| `{"enum": [...]}` | A string in the list |
+| `{"phrases": [...]}` | One of the libraries' fixed sentences, or several joined with `; `. `{}` in a template stands for numbers, units and format names only |
 | `{"id": "ID"}`, `{"id": "MAC"}` | An identifier, re-keyed: a string, or a library's sensitive value `{"kind", "clear"}` / `{"kind", "redacted"}` (kind `bluetooth_address` gives `MAC`) |
-| `{"object": {member: rule, ...}, "required": [...]}` | An object with only the listed members; fails if a `required` member didn't survive |
-| `{"device": {member: rule, ...}}` | As `object`, for a device: a device whose transport is `bluetooth` or whose bus type is 5 is a Bluetooth device for the `name` rules inside it |
-| `{"array": rule}` | An array; elements that don't fit are omitted |
-| `{"value": rule}` | A Caps `Value` wrapper: keeps `state`, `confidence` and `reason`; its `value` through the rule (failing the wrapper if it doesn't fit); drops `provenance` and `detail` |
-| `{"tagged": {"tag": key, "variants": {name: members-or-rule}}}` | An object chosen by its `tag` member: an object of member rules (the tag kept), or one rule for the whole object. An unknown variant fails |
-| `{"either": [rule, ...]}` | The first rule that fits. Alternatives must not hold `id` rules |
+| `{"object": {member: rule, ...}, "required": [...]}` | An object with only the listed members; left out if a `required` member didn't survive |
+| `{"device": {member: rule, ...}}` | As `object`, and decides the `name` rules inside it |
+| `{"array": rule}` | An array; elements that don't fit are left out |
+| `{"value": rule}` | A Caps `Value` wrapper: `state` (`known` or `unknown`), `confidence` and `reason` from the document's closed lists, and `value` through the rule (without it, the wrapper goes). `provenance` and `detail` are known and never kept |
+| `{"tagged": {"tag": key, "variants": {name: members}}}` | An object chosen by its `tag` member, with that variant's members; a variant can be `"drop"` |
+| `{"either": [rule, ...]}` | The first rule that fits. An alternative that holds an `id` rule, at any depth, is a document error |
 | `{"ref": name}` | The rule in `defs` |
+
+`token` and `label` refuse a string with 12 or more hex digits in a row or `sha256:` in it: a serial, a hash or raw bytes, never a capability. The full scrub still runs over everything these rules keep.
+
+### Names fail closed {#names}
+
+A Bluetooth device's name is often its owner's (CAPS-4), and the libraries don't always say that a device is Bluetooth: BlueZ makes Bluetooth LE keyboards and pads through uhid, which InputCaps reports as `virtual`, sometimes with a USB bus type. So a name is kept only when the device is **known not to be Bluetooth**:
+
+- its `origin` is `physical` (uhid and uinput devices are virtual), and
+- its bus type isn't Bluetooth (5) or virtual (6), and
+- its transport is `usb`, `dongle`, `i2c`, `infrared` or `cec`; or `platform` with a known bus type, because `platform` is also InputCaps' answer for a bus it doesn't recognize.
+
+A summary entry carries no bus type, so it needs the snapshot's verdict as well: the device with the same id under `device_index` must pass the same test, and an id the snapshot doesn't have fails. A report without a snapshot is judged on the summary entry alone, where `platform` fails.
+
+SDL's GUID (`sdl_guid`) is never kept: it holds a checksum of the device's name, or the name's first 11 bytes when the vendor or product is 0. The mapping string starts with the same GUID, and its name can come from the user's own mapping file, so both go too.
 
 ## What each allowlist keeps
 
-Both keep the report envelope (`format`, versions, `generation`, the library's `redaction` policy, `truncated`), the summary, and the snapshot's technical content: capabilities, drivers, modes, links, layers and their availability, paths and losses (codes and kinds), findings (code, severity, confidence, the entities they name, re-keyed, and evidence labels with scalar values). They never keep: timestamps (`taken_at_ms`, `read_at_ms`), provenance, file and device paths, hop labels, `detail` and hint text, quirk descriptions and origins, sandbox fix commands (they hold the app's own id), the probe scope, LIRC sockets, devices and remote names, virtual-device creators, the session's seat, DDC capability strings, decode render nodes, or Windows endpoint names.
+Both keep the report envelope (`format`, versions, `generation`, the library's `redaction` policy, `truncated`), the summary, and the snapshot's technical content: capabilities, drivers, modes, links, layers and their availability, paths and losses, link rejection reasons, sandbox permissions, findings (code, severity, confidence, the entities they name, re-keyed, and evidence labels with scalar values). They never keep: timestamps (`taken_at_ms`, `read_at_ms`), provenance, file and device paths, hop labels, `detail` and hint text, quirk descriptions and origins, sandbox fix commands (they hold the app's own id), the probe scope, LIRC sockets, devices and remote names, what created a virtual device, the session's seat, DDC capability strings, decode device names and render nodes, or Windows endpoint names.
 
 | Allowlist | Re-keyed |
 | --- | --- |

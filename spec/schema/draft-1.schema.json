@@ -68,12 +68,13 @@
         "status": { "enum": ["kept", "dropped", "absent"] },
         "value": {},
         "reason": { "$ref": "#/$defs/dropReason" },
-        "level": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" }
+        "level": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+        "omitted": { "description": "Kept attachments: how many members the allowlist left out (spec/caps.md#omitted).", "type": "integer", "minimum": 1 }
       },
       "allOf": [
         { "if": { "properties": { "status": { "const": "kept" } } }, "then": { "required": ["value"], "not": { "required": ["reason"] } } },
-        { "if": { "properties": { "status": { "const": "dropped" } } }, "then": { "required": ["reason"], "not": { "anyOf": [{ "required": ["value"] }, { "required": ["level"] }] } } },
-        { "if": { "properties": { "status": { "const": "absent" } } }, "then": { "not": { "anyOf": [{ "required": ["value"] }, { "required": ["reason"] }, { "required": ["level"] }] } } }
+        { "if": { "properties": { "status": { "const": "dropped" } } }, "then": { "required": ["reason"], "not": { "anyOf": [{ "required": ["value"] }, { "required": ["level"] }, { "required": ["omitted"] }] } } },
+        { "if": { "properties": { "status": { "const": "absent" } } }, "then": { "not": { "anyOf": [{ "required": ["value"] }, { "required": ["reason"] }, { "required": ["level"] }, { "required": ["omitted"] }] } } }
       ]
     },
     "dropReason": { "enum": ["type", "detector", "size", "depth", "format", "unsupported", "trimmed"] },

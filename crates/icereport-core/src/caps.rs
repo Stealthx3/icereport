@@ -2,13 +2,14 @@
 //! Caps intake (spec/caps.md): the allowlists for attachments from the Caps libraries.
 //!
 //! Everything a Caps library returns is raw, its own redaction included (owner's rule, 30 Dec
-//! 2026). An attachment is rebuilt from its allowlist: only listed members are copied, so a
-//! member the allowlist doesn't name never reaches the scrubber's output. Identifiers (device
-//! ids, serials, Bluetooth addresses, container ids, sink keys, and the libraries' own hashes of
-//! them) are replaced by per-report pseudonyms. The full JSON scrub then runs over what is left.
+//! 2026). An attachment is rebuilt from its allowlist: only members the allowlist names are
+//! copied, at every depth, and what is left behind is counted. Identifiers (device ids, serials,
+//! Bluetooth addresses, container ids, sink keys, and the libraries' own hashes of them) are
+//! replaced by per-report pseudonyms. The full JSON scrub then runs over what is left.
 
 use crate::detect::PiiType;
 use crate::json::{self, Value};
+use crate::prepare::{DropReason, wipe};
 use crate::scrub::Scrubber;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -19,52 +20,44 @@ pub const ALLOWLIST_SCHEMA_ID: &str = "icereport.caps-allowlist/1";
 /// The ledger detector name for an identifier the allowlist replaced.
 pub const DETECTOR: &str = "caps.id";
 
-/// Members a technical subtree never keeps: where a value came from, and free text.
-const TECH_STRIP: [&str; 10] = [
-    "provenance",
-    "detail",
-    "evidence",
-    "description",
-    "text",
-    "reference",
-    "raw",
-    "label",
-    "path",
-    "syspath",
-];
+/// Largest raw attachment read, in bytes of JSON. The field's own `max_bytes` applies after the
+/// rebuild: provenance is about a quarter of a report, and it is never kept.
+pub const MAX_RAW_BYTES: usize = 1_048_576;
 
-/// Longest string a technical subtree keeps.
-const TECH_MAX_STRING: usize = 64;
+/// Longest `label`.
+const LABEL_MAX: usize = 64;
 
-/// A technical string with this many hex digits in a row is dropped: it may be a serial, a
-/// hash or raw bytes (raw EDID as hex, CAPS-3), never a capability.
-const TECH_MAX_HEX: usize = 12;
+/// A `token` or `label` with this many hex digits in a row is refused: it may be a serial, a
+/// hash or raw bytes, never a capability.
+const HEX_RUN_MAX: usize = 12;
 
-/// The longest run of ASCII hex digits in `s`.
-fn hex_run(s: &str) -> usize {
-    let (mut best, mut run) = (0, 0);
-    for b in s.bytes() {
-        run = if b.is_ascii_hexdigit() { run + 1 } else { 0 };
-        best = best.max(run);
-    }
-    best
-}
+/// Deepest nesting the interpreter follows, `ref` steps included (inputs are capped at 32).
+const MAX_DEPTH: usize = 128;
 
-/// Deepest nesting the interpreter follows (inputs are already capped at 32).
-const MAX_DEPTH: usize = 64;
+/// Transports that can't be Bluetooth. `platform` is InputCaps' fallback for a bus it doesn't
+/// recognize, so it counts only with a known bus type; anything else is unknown.
+const WIRED: [&str; 5] = ["usb", "dongle", "i2c", "infrared", "cec"];
+
+/// Member rules, by member name.
+type Members = Vec<(String, Rule)>;
 
 /// One allowlist rule (spec/caps.md#rules).
 #[derive(Debug)]
 enum Rule {
+    Drop,
     Scalar,
     Token,
+    Label,
     Text,
-    Tech,
+    Param,
     CecAddress,
+    ConnectorName,
     Name,
     Id(PiiType),
+    Enum(Vec<String>),
+    Phrases(Vec<String>),
     Object {
-        members: Vec<(String, Rule)>,
+        members: Members,
         required: Vec<String>,
         device: bool,
     },
@@ -72,22 +65,23 @@ enum Rule {
     Value(Box<Rule>),
     Tagged {
         tag: String,
-        variants: Vec<(String, Variant)>,
+        /// `None`: a variant that is known and never kept.
+        variants: Vec<(String, Option<Members>)>,
     },
     Either(Vec<Rule>),
     Ref(String),
-}
-
-#[derive(Debug)]
-enum Variant {
-    Members(Vec<(String, Rule)>),
-    Whole(Rule),
 }
 
 /// A parsed allowlist for one attachment format.
 #[derive(Debug)]
 pub struct Allowlist {
     format: String,
+    schema_major: String,
+    /// Where the snapshot's devices are, for the Bluetooth verdicts (`["snapshot", "devices"]`).
+    device_index: Vec<String>,
+    /// Closed lists for a `value` wrapper's own members.
+    confidence: Vec<String>,
+    reason: Vec<String>,
     defs: BTreeMap<String, Rule>,
     root: Rule,
 }
@@ -100,7 +94,20 @@ fn err<T>(msg: impl Into<String>) -> Result<T, AllowlistError> {
     Err(AllowlistError(msg.into()))
 }
 
-fn parse_members(v: &Value, at: &str) -> Result<Vec<(String, Rule)>, AllowlistError> {
+fn parse_strings(v: Option<&Value>, at: &str) -> Result<Vec<String>, AllowlistError> {
+    let Some(items) = v.and_then(Value::as_array) else {
+        return err(format!("{at}: a list of strings"));
+    };
+    items
+        .iter()
+        .map(|i| match i.as_str() {
+            Some(s) if !s.is_empty() => Ok(s.to_owned()),
+            _ => err(format!("{at}: a list of non-empty strings")),
+        })
+        .collect()
+}
+
+fn parse_members(v: &Value, at: &str) -> Result<Members, AllowlistError> {
     let Some(members) = v.as_object() else {
         return err(format!("{at}: members must be an object"));
     };
@@ -110,14 +117,58 @@ fn parse_members(v: &Value, at: &str) -> Result<Vec<(String, Rule)>, AllowlistEr
         .collect()
 }
 
+fn parse_object(v: &Value, body: &Value, device: bool, at: &str) -> Result<Rule, AllowlistError> {
+    let required = match v.get("required") {
+        None => Vec::new(),
+        r => parse_strings(r, at)?,
+    };
+    let members = parse_members(body, at)?;
+    if let Some(m) = required
+        .iter()
+        .find(|r| !members.iter().any(|(k, _)| k == *r))
+    {
+        return err(format!("{at}: required member {m:?} has no rule"));
+    }
+    Ok(Rule::Object {
+        members,
+        required,
+        device,
+    })
+}
+
+fn parse_tagged(body: &Value, at: &str) -> Result<Rule, AllowlistError> {
+    let Some(tag) = body.get("tag").and_then(Value::as_str) else {
+        return err(format!("{at}: tagged needs a tag"));
+    };
+    let Some(vs) = body.get("variants").and_then(Value::as_object) else {
+        return err(format!("{at}: tagged needs variants"));
+    };
+    let mut variants = Vec::with_capacity(vs.len());
+    for (name, r) in vs {
+        let members = if r.as_str() == Some("drop") {
+            None
+        } else {
+            Some(parse_members(r, &format!("{at}/{name}"))?)
+        };
+        variants.push((name.clone(), members));
+    }
+    Ok(Rule::Tagged {
+        tag: tag.to_owned(),
+        variants,
+    })
+}
+
 fn parse_rule(v: &Value, at: &str) -> Result<Rule, AllowlistError> {
     if let Some(s) = v.as_str() {
         return Ok(match s {
+            "drop" => Rule::Drop,
             "scalar" => Rule::Scalar,
             "token" => Rule::Token,
+            "label" => Rule::Label,
             "text" => Rule::Text,
-            "tech" => Rule::Tech,
+            "param" => Rule::Param,
             "cec_address" => Rule::CecAddress,
+            "connector_name" => Rule::ConnectorName,
             "name" => Rule::Name,
             _ => return err(format!("{at}: unknown rule {s:?}")),
         });
@@ -125,7 +176,6 @@ fn parse_rule(v: &Value, at: &str) -> Result<Rule, AllowlistError> {
     let Some(obj) = v.as_object() else {
         return err(format!("{at}: a rule is a string or an object"));
     };
-    let keys: Vec<&str> = obj.iter().map(|(k, _)| k.as_str()).collect();
     let Some((main, body)) = obj
         .iter()
         .find(|(k, _)| k != "required")
@@ -133,36 +183,20 @@ fn parse_rule(v: &Value, at: &str) -> Result<Rule, AllowlistError> {
     else {
         return err(format!("{at}: an empty rule"));
     };
+    let is_object = matches!(main, "object" | "device");
+    if obj
+        .iter()
+        .any(|(k, _)| k != main && !(is_object && k == "required"))
+    {
+        return err(format!("{at}: unexpected members beside {main:?}"));
+    }
     match main {
-        "object" | "device" => {
-            let mut required = Vec::new();
-            if let Some(r) = v.get("required") {
-                for item in r.as_array().unwrap_or_default() {
-                    let Some(s) = item.as_str() else {
-                        return err(format!("{at}: required lists member names"));
-                    };
-                    required.push(s.to_owned());
-                }
-            }
-            if keys.iter().any(|k| *k != main && *k != "required") {
-                return err(format!("{at}: unexpected members {keys:?}"));
-            }
-            let members = parse_members(body, at)?;
-            if let Some(missing) = required
-                .iter()
-                .find(|r| !members.iter().any(|(k, _)| k == *r))
-            {
-                return err(format!("{at}: required member {missing:?} has no rule"));
-            }
-            Ok(Rule::Object {
-                members,
-                required,
-                device: main == "device",
-            })
-        }
-        _ if keys.len() != 1 => err(format!("{at}: unexpected members {keys:?}")),
+        "object" | "device" => parse_object(v, body, main == "device", at),
         "array" => Ok(Rule::Array(Box::new(parse_rule(body, at)?))),
         "value" => Ok(Rule::Value(Box::new(parse_rule(body, at)?))),
+        "enum" => Ok(Rule::Enum(parse_strings(Some(body), at)?)),
+        "phrases" => Ok(Rule::Phrases(parse_strings(Some(body), at)?)),
+        "tagged" => parse_tagged(body, at),
         "ref" => match body.as_str() {
             Some(name) => Ok(Rule::Ref(name.to_owned())),
             None => err(format!("{at}: ref names a definition")),
@@ -183,29 +217,25 @@ fn parse_rule(v: &Value, at: &str) -> Result<Rule, AllowlistError> {
                 .collect::<Result<_, _>>()
                 .map(Rule::Either)
         }
-        "tagged" => {
-            let Some(tag) = body.get("tag").and_then(Value::as_str) else {
-                return err(format!("{at}: tagged needs a tag"));
-            };
-            let Some(vs) = body.get("variants").and_then(Value::as_object) else {
-                return err(format!("{at}: tagged needs variants"));
-            };
-            let mut variants = Vec::with_capacity(vs.len());
-            for (name, r) in vs {
-                let vat = format!("{at}/{name}");
-                let variant = if r.as_object().is_some() {
-                    Variant::Members(parse_members(r, &vat)?)
-                } else {
-                    Variant::Whole(parse_rule(r, &vat)?)
-                };
-                variants.push((name.clone(), variant));
-            }
-            Ok(Rule::Tagged {
-                tag: tag.to_owned(),
-                variants,
-            })
-        }
         _ => err(format!("{at}: unknown rule {main:?}")),
+    }
+}
+
+impl Rule {
+    /// The rules directly inside this one (a `ref`'s target not included).
+    fn children(&self) -> Vec<&Rule> {
+        match self {
+            Rule::Object { members, .. } => members.iter().map(|(_, r)| r).collect(),
+            Rule::Array(r) | Rule::Value(r) => vec![r],
+            Rule::Either(rs) => rs.iter().collect(),
+            Rule::Tagged { variants, .. } => variants
+                .iter()
+                .filter_map(|(_, ms)| ms.as_ref())
+                .flatten()
+                .map(|(_, r)| r)
+                .collect(),
+            _ => Vec::new(),
+        }
     }
 }
 
@@ -213,8 +243,9 @@ impl Allowlist {
     /// Parses an allowlist document.
     ///
     /// # Errors
-    /// When the document isn't a valid `icereport.caps-allowlist/1` or a `ref` names no
-    /// definition.
+    /// When the document isn't a valid `icereport.caps-allowlist/1`, a `ref` names no
+    /// definition, or an `either` alternative holds an `id` rule at any depth (a failed
+    /// alternative would use up a pseudonym number).
     pub fn parse(text: &str) -> Result<Self, AllowlistError> {
         let doc = json::parse(text).map_err(|e| AllowlistError(format!("{e:?}")))?;
         if doc.get("schema").and_then(Value::as_str) != Some(ALLOWLIST_SCHEMA_ID) {
@@ -223,46 +254,58 @@ impl Allowlist {
         let Some(format) = doc.get("format").and_then(Value::as_str) else {
             return err("format is missing");
         };
+        let Some(major) = doc.get("schema_major").and_then(Value::as_safe_integer) else {
+            return err("schema_major is missing");
+        };
         let mut defs = BTreeMap::new();
-        if let Some(d) = doc.get("defs") {
-            let Some(d) = d.as_object() else {
-                return err("defs must be an object");
-            };
-            for (name, r) in d {
-                defs.insert(name.clone(), parse_rule(r, &format!("/defs/{name}"))?);
-            }
+        for (name, r) in doc.get("defs").and_then(Value::as_object).unwrap_or(&[]) {
+            defs.insert(name.clone(), parse_rule(r, &format!("/defs/{name}"))?);
         }
         let Some(root) = doc.get("root") else {
             return err("root is missing");
         };
-        let root = parse_rule(root, "/root")?;
+        let wrapper = doc.get("wrapper");
         let list = Self {
             format: format.to_owned(),
+            schema_major: major.to_string(),
+            device_index: match doc.get("device_index") {
+                None => Vec::new(),
+                v => parse_strings(v, "/device_index")?,
+            },
+            confidence: parse_strings(wrapper.and_then(|w| w.get("confidence")), "/wrapper")?,
+            reason: parse_strings(wrapper.and_then(|w| w.get("reason")), "/wrapper")?,
+            root: parse_rule(root, "/root")?,
             defs,
-            root,
         };
-        list.check_refs(&list.root)?;
-        for r in list.defs.values() {
-            list.check_refs(r)?;
+        for r in std::iter::once(&list.root).chain(list.defs.values()) {
+            list.check(r)?;
         }
         Ok(list)
     }
 
-    fn check_refs(&self, r: &Rule) -> Result<(), AllowlistError> {
+    fn check(&self, r: &Rule) -> Result<(), AllowlistError> {
+        if let Rule::Ref(name) = r
+            && !self.defs.contains_key(name)
+        {
+            return err(format!("ref {name:?} names no definition"));
+        }
+        if let Rule::Either(alts) = r
+            && alts.iter().any(|a| self.holds_id(a, &mut Vec::new()))
+        {
+            return err("an either alternative holds an id rule");
+        }
+        r.children().into_iter().try_for_each(|c| self.check(c))
+    }
+
+    fn holds_id<'a>(&'a self, r: &'a Rule, seen: &mut Vec<&'a str>) -> bool {
         match r {
-            Rule::Ref(name) if !self.defs.contains_key(name) => {
-                err(format!("ref {name:?} names no definition"))
+            Rule::Id(_) => true,
+            Rule::Ref(name) if seen.contains(&name.as_str()) => false,
+            Rule::Ref(name) => {
+                seen.push(name);
+                self.defs.get(name).is_some_and(|d| self.holds_id(d, seen))
             }
-            Rule::Object { members, .. } => {
-                members.iter().try_for_each(|(_, r)| self.check_refs(r))
-            }
-            Rule::Array(r) | Rule::Value(r) => self.check_refs(r),
-            Rule::Either(rs) => rs.iter().try_for_each(|r| self.check_refs(r)),
-            Rule::Tagged { variants, .. } => variants.iter().try_for_each(|(_, v)| match v {
-                Variant::Members(ms) => ms.iter().try_for_each(|(_, r)| self.check_refs(r)),
-                Variant::Whole(r) => self.check_refs(r),
-            }),
-            _ => Ok(()),
+            _ => r.children().into_iter().any(|c| self.holds_id(c, seen)),
         }
     }
 
@@ -284,11 +327,6 @@ const DOCUMENTS: [(&str, &str); 2] = [
         icereport_spec::CAPS_DISPLAYCAPS_REPORT_V1,
     ),
 ];
-
-/// The formats that have an allowlist.
-pub fn formats() -> impl Iterator<Item = &'static str> {
-    DOCUMENTS.iter().map(|(f, _)| *f)
-}
 
 /// The allowlist for `format`; `None` when the spec has none (or, never in a tested build, when
 /// it didn't parse: the attachment is then dropped, never passed through).
@@ -318,25 +356,119 @@ pub struct Replaced {
     pub length: usize,
 }
 
+/// A report rebuilt from its allowlist.
+#[derive(Debug)]
+pub struct Rebuilt {
+    /// The rebuilt value, still to be scrubbed.
+    pub value: Value,
+    /// The identifiers replaced in it.
+    pub replaced: Vec<Replaced>,
+    /// How many members and elements were left out because the allowlist doesn't know them or
+    /// refused their value. Members it names as never kept (`drop`) don't count.
+    pub omitted: usize,
+}
+
 struct Cx<'s, 'k> {
     list: &'static Allowlist,
     scrubber: &'s mut Scrubber<'k>,
     replaced: Vec<Replaced>,
+    omitted: usize,
+    /// Per raw device id, whether the snapshot shows it isn't Bluetooth; `None` without a
+    /// snapshot.
+    verdicts: Option<BTreeMap<String, bool>>,
 }
 
-/// Rebuilds `v` from `list`; `None` when the value doesn't fit the allowlist's root.
+impl Cx<'_, '_> {
+    /// Counts one refused member or element.
+    fn refuse<T>(&mut self) -> Option<T> {
+        self.omitted += 1;
+        None
+    }
+}
+
+/// Rebuilds `v` from `list`.
+///
+/// # Errors
+/// [`DropReason::Unsupported`] when the report's (or its snapshot's) schema major version isn't
+/// the one the allowlist was written for; [`DropReason::Type`] when the value doesn't fit the
+/// allowlist's root.
 pub fn intake(
     list: &'static Allowlist,
     v: &Value,
     scrubber: &mut Scrubber<'_>,
-) -> Option<(Value, Vec<Replaced>)> {
+) -> Result<Rebuilt, DropReason> {
+    let major_ok = |o: &Value| {
+        o.get("schema_version")
+            .and_then(Value::as_str)
+            .and_then(|s| s.split('.').next())
+            == Some(list.schema_major.as_str())
+    };
+    let snapshot_ok = match v.get("snapshot") {
+        None | Some(Value::Null) => true,
+        Some(s) => major_ok(s),
+    };
+    if !major_ok(v) || !snapshot_ok {
+        return Err(DropReason::Unsupported);
+    }
     let mut cx = Cx {
         list,
         scrubber,
         replaced: Vec::new(),
+        omitted: 0,
+        verdicts: verdicts(list, v),
     };
-    let out = apply(&list.root, v, "", false, 0, &mut cx)?;
-    Some((out, cx.replaced))
+    let out = apply(&list.root, v, "", false, 0, &mut cx);
+    let Cx {
+        replaced,
+        omitted,
+        verdicts,
+        ..
+    } = cx;
+    for (id, _) in verdicts.into_iter().flatten() {
+        wipe(&mut Value::String(id));
+    }
+    match out {
+        Some(value) => Ok(Rebuilt {
+            value,
+            replaced,
+            omitted,
+        }),
+        None => Err(DropReason::Type),
+    }
+}
+
+/// Replaces an oversized report's snapshot with `null` and marks it truncated, as the libraries
+/// do for their own size cap. `false` when there is no snapshot to give up.
+pub fn drop_snapshot(report: &mut Value) -> bool {
+    let Value::Object(members) = report else {
+        return false;
+    };
+    let mut dropped = false;
+    for (k, v) in members {
+        if k == "snapshot" && !matches!(v, Value::Null) {
+            wipe(v);
+            *v = Value::Null;
+            dropped = true;
+        } else if k == "truncated" {
+            *v = Value::Bool(true);
+        }
+    }
+    dropped
+}
+
+/// The longest run of ASCII hex digits in `s`.
+fn hex_run(s: &str) -> usize {
+    let (mut best, mut run) = (0, 0);
+    for b in s.bytes() {
+        run = if b.is_ascii_hexdigit() { run + 1 } else { 0 };
+        best = best.max(run);
+    }
+    best
+}
+
+/// Whether `s` could be a library hash, a serial or raw bytes.
+fn looks_hashed(s: &str) -> bool {
+    hex_run(s) >= HEX_RUN_MAX || s.to_ascii_lowercase().contains("sha256:")
 }
 
 fn is_token(s: &str) -> bool {
@@ -346,13 +478,113 @@ fn is_token(s: &str) -> bool {
         && b.iter().all(|c| {
             c.is_ascii_alphanumeric() || matches!(c, b'.' | b'/' | b':' | b'+' | b'_' | b'-')
         })
+        && !looks_hashed(s)
+}
+
+/// Short printable ASCII with no path separator: `--device=input`, `RANDR 1.6`, `us,de`.
+fn is_label(s: &str) -> bool {
+    (1..=LABEL_MAX).contains(&s.len())
+        && s.bytes()
+            .all(|b| (0x20..0x7F).contains(&b) && b != b'/' && b != b'\\')
+        && !looks_hashed(s)
+}
+
+/// A module parameter's value: a decimal or hex number, `Y` or `N`. Anything else (a firmware
+/// file name, say) can be the user's own text.
+fn is_param(s: &str) -> bool {
+    let n = s.strip_prefix('-').unwrap_or(s);
+    let digits = |d: &str, hex: bool| {
+        (1..=10).contains(&d.len())
+            && d.bytes()
+                .all(|b| b.is_ascii_digit() || (hex && b.is_ascii_hexdigit()))
+    };
+    matches!(s, "Y" | "N")
+        || digits(n, false)
+        || n.strip_prefix("0x").is_some_and(|h| digits(h, true))
+}
+
+/// A connector name the kernel or display server generates: `card1-HDMI-A-1`, `eDP-1`,
+/// `Virtual-1`. A virtual output's user-chosen name isn't one.
+fn is_connector_name(s: &str) -> bool {
+    const TYPES: [&str; 22] = [
+        "HDMI-A",
+        "HDMI-B",
+        "HDMI",
+        "DP",
+        "DisplayPort",
+        "eDP",
+        "DVI-I",
+        "DVI-D",
+        "DVI-A",
+        "DVI",
+        "VGA",
+        "LVDS",
+        "DSI",
+        "DPI",
+        "USB",
+        "USB-C",
+        "Virtual",
+        "Writeback",
+        "Composite",
+        "SVIDEO",
+        "TV",
+        "SPI",
+    ];
+    let number = |n: &str| (1..=3).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit());
+    let name = match s.strip_prefix("card").and_then(|r| r.split_once('-')) {
+        Some((card, rest)) if number(card) => rest,
+        _ => s,
+    };
+    name.rsplit_once('-')
+        .is_some_and(|(kind, n)| TYPES.contains(&kind) && number(n))
+}
+
+/// Whether `s` is one of the libraries' fixed sentences. `{}` in a template stands for numbers,
+/// units and format names only.
+fn is_phrase(templates: &[String], s: &str) -> bool {
+    const WORDS: [&str; 15] = [
+        "RGB", "YCbCr", "Gbit/s", "MHz", "FRL", "yes", "no", "unknown", "Rbr", "Hbr", "Hbr2",
+        "Hbr3", "Uhbr10", "Uhbr13_5", "Uhbr20",
+    ];
+    let filler = |f: &str| {
+        !f.is_empty()
+            && f.split(' ').all(|w| {
+                WORDS.contains(&w)
+                    || (w.chars().count() <= 8
+                        && w.starts_with(|c: char| c.is_ascii_digit())
+                        && w.chars()
+                            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ':' | '×')))
+            })
+    };
+    templates.iter().any(|t| {
+        let mut parts = t.split("{}");
+        let Some(mut rest) = parts.next().and_then(|first| s.strip_prefix(first)) else {
+            return false;
+        };
+        let mut parts = parts.peekable();
+        while let Some(literal) = parts.next() {
+            let cut = if parts.peek().is_none() {
+                rest.len()
+                    .checked_sub(literal.len())
+                    .filter(|_| rest.ends_with(literal))
+            } else {
+                rest.find(literal)
+            };
+            let Some(cut) = cut else { return false };
+            if !filler(&rest[..cut]) {
+                return false;
+            }
+            rest = &rest[cut + literal.len()..];
+        }
+        rest.is_empty()
+    })
 }
 
 fn pointer(path: &str, key: &str) -> String {
     format!("{path}/{}", key.replace('~', "~0").replace('/', "~1"))
 }
 
-/// A device's transport, read as a plain value or inside a `Value` wrapper.
+/// A member read as a plain value or inside a known `Value` wrapper.
 fn unwrapped(v: Option<&Value>) -> Option<&Value> {
     let v = v?;
     match v.get("state") {
@@ -361,13 +593,53 @@ fn unwrapped(v: Option<&Value>) -> Option<&Value> {
     }
 }
 
-/// Whether a device object describes a Bluetooth device (CAPS-4): its transport is
-/// `bluetooth`, or its bus type is 5 (BUS_BLUETOOTH).
-fn is_bluetooth(v: &Value) -> bool {
-    let transport = unwrapped(v.get("transport")).and_then(Value::as_str);
+/// Whether a device object shows by itself that the device isn't Bluetooth (CAPS-4). It fails
+/// closed: a virtual device (BlueZ makes Bluetooth LE devices through uhid, which InputCaps
+/// calls virtual), an unknown transport or a missing fact is "may be Bluetooth".
+fn shows_not_bluetooth(v: &Value) -> bool {
+    if v.get("origin").and_then(Value::as_str) != Some("physical") {
+        return false;
+    }
     let bus = unwrapped(v.get("identity").and_then(|i| i.get("bustype")))
         .and_then(Value::as_safe_integer);
-    transport == Some("bluetooth") || bus == Some(5)
+    // BUS_BLUETOOTH, BUS_VIRTUAL
+    if matches!(bus, Some(5 | 6)) {
+        return false;
+    }
+    match unwrapped(v.get("transport")).and_then(Value::as_str) {
+        Some("platform") => bus.is_some(),
+        Some(t) => WIRED.contains(&t),
+        None => false,
+    }
+}
+
+/// The snapshot's verdict per raw device id. Two devices with one id must both show it.
+fn verdicts(list: &Allowlist, report: &Value) -> Option<BTreeMap<String, bool>> {
+    let mut at = report;
+    for step in &list.device_index {
+        at = at.get(step)?;
+    }
+    let mut out = BTreeMap::new();
+    for d in at.as_array()? {
+        if let Some(id) = d.get("id").and_then(Value::as_str) {
+            let ok = shows_not_bluetooth(d);
+            out.entry(id.to_owned())
+                .and_modify(|v| *v &= ok)
+                .or_insert(ok);
+        }
+    }
+    Some(out)
+}
+
+/// Whether a device's name may be kept: the device object shows it isn't Bluetooth, and so does
+/// the snapshot's entry for the same id (summary entries carry no bus type).
+fn may_name(v: &Value, cx: &Cx<'_, '_>) -> bool {
+    let id = v.get("id").and_then(Value::as_str);
+    let snapshot = match &cx.verdicts {
+        None => true,
+        Some(map) => id.and_then(|i| map.get(i)).copied().unwrap_or(false),
+    };
+    snapshot && shows_not_bluetooth(v)
 }
 
 /// A CEC physical address as a number: an integer, or the dotted form `a.b.c.d` of four hex
@@ -392,134 +664,171 @@ fn cec_address(v: &Value) -> Option<Value> {
     Some(Value::integer(n))
 }
 
-/// A copy of a scalar or string; `None` for arrays and objects. (`Value` is deliberately not
-/// `Clone`: raw values are copied only where an allowlist rule keeps them.)
-fn leaf(v: &Value) -> Option<Value> {
-    match v {
-        Value::Null => Some(Value::Null),
-        Value::Bool(b) => Some(Value::Bool(*b)),
-        Value::Number(n) => Some(Value::Number(*n)),
-        Value::String(s) => Some(Value::String(s.clone())),
-        Value::Array(_) | Value::Object(_) => None,
+/// A leaf rule's result; `None` refuses the value.
+fn leaf(rule: &Rule, v: &Value, name_ok: bool) -> Option<Value> {
+    let string = |ok: &dyn Fn(&str) -> bool| {
+        v.as_str()
+            .filter(|s| ok(s))
+            .map(|s| Value::String(s.to_owned()))
+    };
+    match rule {
+        // `Value` is deliberately not `Clone`: raw values are copied only where a rule keeps them.
+        Rule::Scalar => match v {
+            Value::Bool(b) => Some(Value::Bool(*b)),
+            Value::Number(n) => Some(Value::Number(*n)),
+            _ => None,
+        },
+        Rule::Token => string(&is_token),
+        Rule::Label => string(&is_label),
+        Rule::Text => string(&|_| true),
+        Rule::Param => string(&is_param),
+        Rule::ConnectorName => string(&is_connector_name),
+        Rule::Enum(list) => string(&|s| list.iter().any(|e| e == s)),
+        // The libraries join several reasons with "; ".
+        Rule::Phrases(list) => string(&|s| s.split("; ").all(|p| is_phrase(list, p))),
+        Rule::CecAddress => cec_address(v),
+        Rule::Name if name_ok && v.get("personal").is_none() => {
+            let name = v.get("plain")?.as_str()?;
+            Some(Value::Object(vec![(
+                "plain".to_owned(),
+                Value::string(name),
+            )]))
+        }
+        _ => None,
     }
 }
 
-fn tech(v: &Value, depth: usize) -> Option<Value> {
-    if depth > MAX_DEPTH {
-        return None;
-    }
-    match v {
-        Value::Null | Value::Bool(_) | Value::Number(_) => leaf(v),
-        Value::String(s) => {
-            (s.len() <= TECH_MAX_STRING && is_token(s) && hex_run(s) < TECH_MAX_HEX)
-                .then(|| Value::String(s.clone()))
-        }
-        Value::Array(items) => Some(Value::Array(
-            items.iter().filter_map(|i| tech(i, depth + 1)).collect(),
-        )),
-        Value::Object(members) => {
-            // A library's sensitive value never passes as a technical one.
-            if v.get("clear").is_some() || v.get("redacted").is_some() {
-                return None;
+/// An identifier's type and raw text: a string, or a library's sensitive value, in the clear or
+/// hashed. A masked value (`"redacted": "redacted"`) says nothing to re-key.
+fn identifier(kind: PiiType, v: &Value) -> Option<(PiiType, &str)> {
+    let (kind, raw) = match v {
+        Value::String(s) => (kind, s.as_str()),
+        Value::Object(_) => {
+            let kind = match v.get("kind").and_then(Value::as_str) {
+                Some("bluetooth_address") => PiiType::Mac,
+                _ => kind,
+            };
+            match (v.get("clear"), v.get("redacted")) {
+                (Some(Value::String(s)), None) => (kind, s.as_str()),
+                (None, Some(Value::String(s))) if s != "redacted" => (kind, s.as_str()),
+                _ => return None,
             }
-            Some(Value::Object(
-                members
-                    .iter()
-                    .filter(|(k, _)| !TECH_STRIP.contains(&k.as_str()))
-                    .filter_map(|(k, val)| Some((k.clone(), tech(val, depth + 1)?)))
-                    .collect(),
-            ))
         }
-    }
+        _ => return None,
+    };
+    (!raw.is_empty()).then_some((kind, raw))
 }
 
+/// The listed members of an object, rebuilt; the rest is counted, its keys included.
 fn object(
     members: &[(String, Rule)],
-    v: &Value,
+    input: &[(String, Value)],
+    tag: Option<&str>,
     path: &str,
-    bluetooth: bool,
+    name_ok: bool,
     depth: usize,
     cx: &mut Cx<'_, '_>,
-    keep_tag: Option<&str>,
-) -> Option<Vec<(String, Value)>> {
-    let input = v.as_object()?;
+) -> Vec<(String, Value)> {
     let mut out = Vec::new();
-    for (k, val) in input {
-        if keep_tag == Some(k.as_str()) {
-            out.push((k.clone(), leaf(val)?));
+    for (k, v) in input {
+        if let (true, Value::String(name)) = (tag == Some(k.as_str()), v) {
+            // Already matched against the variant names.
+            out.push((k.clone(), Value::string(name.as_str())));
             continue;
         }
         let Some((_, rule)) = members.iter().find(|(m, _)| m == k) else {
+            cx.omitted += 1;
             continue;
         };
-        if let Some(kept) = apply(rule, val, &pointer(path, k), bluetooth, depth + 1, cx) {
+        if let Some(kept) = apply(rule, v, &pointer(path, k), name_ok, depth + 1, cx) {
             out.push((k.clone(), kept));
         }
     }
-    Some(out)
+    out
 }
 
+/// A Caps `Value` wrapper: `state`, `confidence`, `reason`, and `value` through `inner`.
+fn wrapper(
+    inner: &Rule,
+    v: &Value,
+    path: &str,
+    name_ok: bool,
+    depth: usize,
+    cx: &mut Cx<'_, '_>,
+) -> Option<Value> {
+    let list = cx.list;
+    let Some(state) = v
+        .get("state")
+        .and_then(Value::as_str)
+        .filter(|s| matches!(*s, "known" | "unknown"))
+    else {
+        return cx.refuse();
+    };
+    let mut out = vec![("state".to_owned(), Value::string(state))];
+    for (k, val) in v.as_object()? {
+        let closed = match k.as_str() {
+            "state" | "provenance" | "detail" => continue,
+            "confidence" => &list.confidence,
+            "reason" => &list.reason,
+            "value" => {
+                let at = pointer(path, "value");
+                out.push((k.clone(), apply(inner, val, &at, name_ok, depth + 1, cx)?));
+                continue;
+            }
+            _ => {
+                cx.omitted += 1;
+                continue;
+            }
+        };
+        match val.as_str().filter(|s| closed.iter().any(|c| c == s)) {
+            Some(s) => out.push((k.clone(), Value::string(s))),
+            None => cx.omitted += 1,
+        }
+    }
+    Some(Value::Object(out))
+}
+
+/// Applies `rule`; `None` leaves the value out. Refusals are counted where they happen, so a
+/// parent that falls with its child isn't counted twice.
 fn apply(
     rule: &Rule,
     v: &Value,
     path: &str,
-    bluetooth: bool,
+    name_ok: bool,
     depth: usize,
     cx: &mut Cx<'_, '_>,
 ) -> Option<Value> {
-    if depth > MAX_DEPTH {
+    let mark = cx.replaced.len();
+    let out = apply_inner(rule, v, path, name_ok, depth, cx);
+    if out.is_none() {
+        // Nothing under `path` was kept, so no ledger entry may point into it.
+        cx.replaced.truncate(mark);
+    }
+    out
+}
+
+fn apply_inner(
+    rule: &Rule,
+    v: &Value,
+    path: &str,
+    name_ok: bool,
+    depth: usize,
+    cx: &mut Cx<'_, '_>,
+) -> Option<Value> {
+    if matches!(rule, Rule::Drop) {
         return None;
+    }
+    if depth > MAX_DEPTH {
+        return cx.refuse();
     }
     if matches!(v, Value::Null) {
         return Some(Value::Null);
     }
     match rule {
-        Rule::Scalar => matches!(v, Value::Bool(_) | Value::Number(_))
-            .then(|| leaf(v))
-            .flatten(),
-        Rule::Token => match v {
-            Value::Bool(_) | Value::Number(_) => leaf(v),
-            Value::String(s) if is_token(s) => leaf(v),
-            _ => None,
-        },
-        Rule::Text => leaf(v),
-        Rule::Tech => tech(v, depth),
-        Rule::CecAddress => cec_address(v),
-        Rule::Name => {
-            if bluetooth {
-                return None;
-            }
-            match v {
-                Value::String(_) => leaf(v),
-                Value::Object(m) if m.len() == 1 && m[0].0 == "plain" => {
-                    let s = m[0].1.as_str()?;
-                    Some(Value::Object(vec![("plain".to_owned(), Value::string(s))]))
-                }
-                _ => None,
-            }
-        }
         Rule::Id(kind) => {
-            let (kind, raw) = match v {
-                Value::String(s) => (*kind, s.as_str()),
-                Value::Object(_) => {
-                    let kind = if v.get("kind").and_then(Value::as_str) == Some("bluetooth_address")
-                    {
-                        PiiType::Mac
-                    } else {
-                        *kind
-                    };
-                    match (v.get("clear"), v.get("redacted")) {
-                        (Some(Value::String(s)), None) => (kind, s.as_str()),
-                        // A masked value says nothing to re-key.
-                        (None, Some(Value::String(s))) if s != "redacted" => (kind, s.as_str()),
-                        _ => return None,
-                    }
-                }
-                _ => return None,
+            let Some((kind, raw)) = identifier(*kind, v) else {
+                return cx.refuse();
             };
-            if raw.is_empty() {
-                return None;
-            }
             let placeholder = cx.scrubber.pseudonym(kind, raw);
             cx.replaced.push(Replaced {
                 path: path.to_owned(),
@@ -533,66 +842,73 @@ fn apply(
             required,
             device,
         } => {
-            let bluetooth = if *device { is_bluetooth(v) } else { bluetooth };
-            let out = object(members, v, path, bluetooth, depth, cx, None)?;
-            let mut out = Value::Object(out);
+            let Some(input) = v.as_object() else {
+                return cx.refuse();
+            };
+            let name_ok = if *device { may_name(v, cx) } else { name_ok };
+            let mut out = Value::Object(object(members, input, None, path, name_ok, depth, cx));
             if required.iter().all(|r| out.get(r).is_some()) {
-                Some(out)
-            } else {
-                crate::prepare::wipe(&mut out);
-                None
+                return Some(out);
             }
+            wipe(&mut out);
+            if required.iter().any(|r| v.get(r).is_none()) {
+                cx.omitted += 1;
+            }
+            None
         }
         Rule::Array(item) => {
-            let items = v.as_array()?;
+            let Some(items) = v.as_array() else {
+                return cx.refuse();
+            };
             let mut out = Vec::with_capacity(items.len());
             for i in items {
                 let at = format!("{path}/{}", out.len());
-                if let Some(kept) = apply(item, i, &at, bluetooth, depth + 1, cx) {
+                if let Some(kept) = apply(item, i, &at, name_ok, depth + 1, cx) {
                     out.push(kept);
                 }
             }
             Some(Value::Array(out))
         }
-        Rule::Value(inner) => {
-            let state = v.get("state")?.as_str().filter(|s| is_token(s))?;
-            let mut out = vec![("state".to_owned(), Value::string(state))];
-            for key in ["confidence", "reason"] {
-                if let Some(s) = v.get(key).and_then(Value::as_str).filter(|s| is_token(s)) {
-                    out.push((key.to_owned(), Value::string(s)));
-                }
-            }
-            if let Some(val) = v.get("value") {
-                let kept = apply(
-                    inner,
-                    val,
-                    &pointer(path, "value"),
-                    bluetooth,
-                    depth + 1,
-                    cx,
-                )?;
-                out.push(("value".to_owned(), kept));
-            }
-            Some(Value::Object(out))
-        }
+        Rule::Value(inner) => wrapper(inner, v, path, name_ok, depth, cx),
         Rule::Tagged { tag, variants } => {
-            let name = v.get(tag)?.as_str()?;
-            let (_, variant) = variants.iter().find(|(n, _)| n == name)?;
-            match variant {
-                Variant::Members(ms) => {
-                    object(ms, v, path, bluetooth, depth, cx, Some(tag)).map(Value::Object)
-                }
-                Variant::Whole(r) => apply(r, v, path, bluetooth, depth + 1, cx),
+            let name = v.get(tag).and_then(Value::as_str);
+            let variant = variants.iter().find(|(n, _)| Some(n.as_str()) == name);
+            match (v.as_object(), variant) {
+                (_, Some((_, None))) => None,
+                (Some(input), Some((_, Some(ms)))) => Some(Value::Object(object(
+                    ms,
+                    input,
+                    Some(tag),
+                    path,
+                    name_ok,
+                    depth,
+                    cx,
+                ))),
+                _ => cx.refuse(),
             }
         }
-        Rule::Either(alts) => alts
-            .iter()
-            .find_map(|r| apply(r, v, path, bluetooth, depth + 1, cx)),
+        Rule::Either(alts) => {
+            let before = cx.omitted;
+            for r in alts {
+                cx.omitted = before;
+                if let Some(kept) = apply(r, v, path, name_ok, depth + 1, cx) {
+                    return Some(kept);
+                }
+            }
+            cx.omitted = before;
+            cx.refuse()
+        }
         Rule::Ref(name) => {
             let list = cx.list;
-            let r = list.defs.get(name)?;
-            apply(r, v, path, bluetooth, depth + 1, cx)
+            match list.defs.get(name) {
+                Some(r) => apply(r, v, path, name_ok, depth + 1, cx),
+                None => cx.refuse(),
+            }
         }
+        _ => match leaf(rule, v, name_ok) {
+            Some(kept) => Some(kept),
+            None => cx.refuse(),
+        },
     }
 }
 
@@ -611,55 +927,145 @@ mod tests {
 
     #[test]
     fn cec_addresses_become_numbers() {
-        assert_eq!(
-            cec_address(&Value::string("1.0.0.0")),
-            Some(Value::integer(0x1000))
-        );
-        assert_eq!(
-            cec_address(&Value::string("2.1.f.0")),
-            Some(Value::integer(0x21F0))
-        );
-        assert_eq!(
-            cec_address(&Value::integer(4096)),
-            Some(Value::integer(4096))
-        );
+        let ok = |v: &Value, n| assert_eq!(cec_address(v), Some(Value::integer(n)));
+        ok(&Value::string("1.0.0.0"), 0x1000);
+        ok(&Value::string("0.0.f.0"), 0xF0);
+        ok(&Value::integer(4096), 4096);
         assert_eq!(cec_address(&Value::string("192.0.2.1")), None);
         assert_eq!(cec_address(&Value::integer(70_000)), None);
     }
 
     #[test]
-    fn tech_drops_sensitive_values_and_free_text() {
-        let v = json::parse(
-            r#"{"a":1,"s":{"kind":"serial","redacted":"sha256:0123456789abcdef"},
-                "provenance":{"source":{"kind":"file","path":"/sys/x"}},
-                "name":"two words","ok":"hdmi","p":"/dev/input/event3"}"#,
-        )
-        .expect("json");
-        let out = tech(&v, 0).expect("object");
-        assert_eq!(
-            json::to_canonical(&out).expect("canonical"),
-            r#"{"a":1,"ok":"hdmi"}"#
-        );
+    fn only_a_device_known_not_to_be_bluetooth_shows_it() {
+        const PHYSICAL: &str = r#""physical""#;
+        const UHID: &str = r#"{"virtual":{"via":"uhid","creator":null}}"#;
+        let known = |v: &str| format!(r#"{{"state":"known","value":{v}}}"#);
+        let unknown = || r#"{"state":"unknown","reason":"read_error"}"#.to_owned();
+        for (origin, transport, bus, want) in [
+            (PHYSICAL, known(r#""usb""#), known("3"), true),
+            (PHYSICAL, known(r#""usb""#), unknown(), true),
+            (PHYSICAL, known(r#""platform""#), known("17"), true),
+            (PHYSICAL, known(r#""platform""#), unknown(), false),
+            (PHYSICAL, known(r#""bluetooth""#), known("5"), false),
+            (PHYSICAL, known(r#""usb""#), known("5"), false),
+            (PHYSICAL, known(r#""usb""#), known("6"), false),
+            (PHYSICAL, known(r#"{"other":"usb"}"#), known("3"), false),
+            (PHYSICAL, known(r#""virtual""#), known("3"), false),
+            (PHYSICAL, unknown(), known("3"), false),
+            (UHID, known(r#""virtual""#), known("3"), false),
+            // The origin alone is enough, whatever the transport says.
+            (UHID, known(r#""usb""#), known("3"), false),
+        ] {
+            let text = format!(
+                r#"{{"origin":{origin},"transport":{transport},"identity":{{"bustype":{bus}}}}}"#
+            );
+            let v = json::parse(&text).expect("json");
+            assert_eq!(shows_not_bluetooth(&v), want, "{text}");
+        }
+        assert!(!shows_not_bluetooth(&Value::Object(Vec::new())));
+    }
+
+    #[test]
+    fn labels_keep_useful_facts_and_refuse_paths_and_hashes() {
+        for s in [
+            "--device=input",
+            "--device=dri",
+            "wp_color_manager_v1@1",
+            "RANDR 1.6",
+            "Limited 16:235",
+            "us,de",
+            "Red Hat (virtio)",
+        ] {
+            assert!(is_label(s), "{s}");
+        }
+        for s in [
+            "",
+            "edid/canary.bin",
+            "a\\b",
+            "sha256:0123",
+            "0123456789ab",
+            "tab\there",
+            &"x".repeat(65),
+        ] {
+            assert!(!is_label(s), "{s:?}");
+        }
+        assert!(!is_token("sha256:0123456789abcdef"));
+        assert!(!is_token("SHA256:01"));
+    }
+
+    #[test]
+    fn params_and_connector_names_are_closed_forms() {
+        for s in ["1", "-1", "0xffff", "Y", "N"] {
+            assert!(is_param(s), "{s}");
+        }
+        for s in ["HDMI-A-1:edid/canary.bin", "canary", "", "-", "0x"] {
+            assert!(!is_param(s), "{s:?}");
+        }
+        for s in ["card1-HDMI-A-1", "HDMI-1", "eDP-1", "Virtual-1", "DP-2"] {
+            assert!(is_connector_name(s), "{s}");
+        }
+        for s in [
+            "Canary-1",
+            "canary desk",
+            "HDMI",
+            "card1-Canary-1",
+            "HDMI-A-1234",
+        ] {
+            assert!(!is_connector_name(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn phrases_take_only_numbers_units_and_formats() {
+        let t = [
+            "the sink doesn't take {} for this mode".to_owned(),
+            "TMDS needs {} (limit {})".to_owned(),
+            "the sink has no FRL".to_owned(),
+        ];
+        for s in [
+            "the sink doesn't take YCbCr 4:2:0 for this mode",
+            "TMDS needs 742.5 MHz (limit 600.0 MHz)",
+            "the sink has no FRL",
+        ] {
+            assert!(is_phrase(&t, s), "{s}");
+        }
+        for s in [
+            "the sink doesn't take Canary for this mode",
+            "the sink has no FRL, says Canary",
+            "TMDS needs 1 MHz (limit canary)",
+            "the sink doesn't take 123456789 for this mode",
+            "Canary",
+        ] {
+            assert!(!is_phrase(&t, s), "{s}");
+        }
     }
 
     #[test]
     fn bad_documents_are_refused() {
-        for (doc, why) in [
-            (r#"{"schema":"x","format":"f","root":"tech"}"#, "schema"),
+        let doc = |defs: &str, root: &str| {
+            format!(
+                r#"{{"schema":"icereport.caps-allowlist/1","format":"f","schema_major":1,"wrapper":{{"confidence":["measured"],"reason":["busy"]}},"defs":{{{defs}}},"root":{root}}}"#
+            )
+        };
+        assert!(Allowlist::parse(&doc("", r#""scalar""#)).is_ok());
+        assert!(Allowlist::parse(r#"{"schema":"x","format":"f","root":"scalar"}"#).is_err());
+        for (defs, root, why) in [
+            ("", r#""nope""#, "unknown rule"),
+            ("", r#""tech""#, "no rule keeps a subtree it doesn't list"),
+            ("", r#"{"ref":"x"}"#, "dangling ref"),
             (
-                r#"{"schema":"icereport.caps-allowlist/1","format":"f","root":"nope"}"#,
-                "rule",
-            ),
-            (
-                r#"{"schema":"icereport.caps-allowlist/1","format":"f","root":{"ref":"x"}}"#,
-                "ref",
-            ),
-            (
-                r#"{"schema":"icereport.caps-allowlist/1","format":"f","root":{"object":{"a":"tech"},"required":["b"]}}"#,
+                "",
+                r#"{"object":{"a":"scalar"},"required":["b"]}"#,
                 "required",
             ),
+            ("", r#"{"either":["scalar",{"id":"ID"}]}"#, "id in either"),
+            (
+                r#""x":{"array":{"ref":"y"}},"y":{"object":{"a":{"id":"MAC"}}}"#,
+                r#"{"either":["scalar",{"ref":"x"}]}"#,
+                "id in either, through refs",
+            ),
         ] {
-            assert!(Allowlist::parse(doc).is_err(), "{why}");
+            assert!(Allowlist::parse(&doc(defs, root)).is_err(), "{why}");
         }
     }
 }

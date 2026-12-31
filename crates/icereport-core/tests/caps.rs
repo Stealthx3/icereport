@@ -42,6 +42,10 @@ fn obj(m: Vec<(&str, Value)>) -> Value {
 
 /// Prepares `report` as the only value of `field`; returns the draft as JSON.
 fn prepare_report(field: &str, report: Value) -> Value {
+    prepare_with(field, report, 60_000, 9)
+}
+
+fn prepare_with(field: &str, report: Value, max_bytes: i64, key: u8) -> Value {
     let request = obj(vec![
         ("schema", s("icereport.request/1")),
         ("category", s("ui")),
@@ -53,7 +57,10 @@ fn prepare_report(field: &str, report: Value) -> Value {
                     "purpose",
                     s("which devices are connected and how the app sees them"),
                 ),
-                ("params", obj(vec![("max_bytes", Value::integer(60_000))])),
+                (
+                    "params",
+                    obj(vec![("max_bytes", Value::integer(max_bytes))]),
+                ),
             ])]),
         ),
         ("budget", obj(vec![("max_bytes", Value::integer(65_536))])),
@@ -64,7 +71,7 @@ fn prepare_report(field: &str, report: Value) -> Value {
         ("values", obj(vec![(field, report)])),
     ]);
     let catalog = Catalog::standard().expect("catalog");
-    let draft = prepare_input(input, &ReportKey::new([9; 32]), &catalog).expect("prepare");
+    let draft = prepare_input(input, &ReportKey::new([key; 32]), &catalog).expect("prepare");
     draft.to_json()
 }
 
@@ -149,7 +156,7 @@ fn heuristics(value: &Value) -> Vec<(String, &'static str)> {
         {
             hits.push((path.clone(), "path"));
         }
-        if hex_run(&text) >= 12 && !path.ends_with("/sdl_guid") {
+        if hex_run(&text) >= 12 {
             hits.push((path.clone(), "hex run"));
         }
         if lower.contains("sha256:") {
@@ -265,72 +272,186 @@ fn synthetic_caps_reports_leak_nothing() {
     assert!(failures.is_empty(), "caps intake:\n{}", failures.join("\n"));
 }
 
-#[test]
-fn placeholders_carry_nothing_from_the_key_or_device() {
+fn case(name: &str) -> Value {
     let path = case_files()
         .into_iter()
-        .find(|p| p.ends_with("inputcaps-linux.json"))
+        .find(|p| p.ends_with(name))
         .expect("case");
-    let case = load(&path);
-    let report = copy(case.get("report").expect("report"));
-    let catalog = Catalog::standard().expect("catalog");
-    let run = |key: u8| {
-        let input = obj(vec![
-            (
-                "request",
-                obj(vec![
-                    ("schema", s("icereport.request/1")),
-                    ("category", s("ui")),
-                    (
-                        "fields",
-                        Value::Array(vec![obj(vec![
-                            ("id", s("attach.inputcaps")),
-                            ("purpose", s("which controllers are connected")),
-                            ("params", obj(vec![("max_bytes", Value::integer(60_000))])),
-                        ])]),
-                    ),
-                    ("budget", obj(vec![("max_bytes", Value::integer(65_536))])),
-                ]),
-            ),
-            ("values", obj(vec![("attach.inputcaps", copy(&report))])),
-        ]);
-        prepare_input(input, &ReportKey::new([key; 32]), &catalog)
-            .expect("prepare")
-            .to_json()
+    load(&path)
+}
+
+fn omitted(draft: &Value, field: &str) -> i64 {
+    draft
+        .get("fields")
+        .and_then(Value::as_array)
+        .and_then(|fs| {
+            fs.iter()
+                .find(|f| f.get("id").and_then(Value::as_str) == Some(field))
+        })
+        .and_then(|f| f.get("omitted"))
+        .and_then(Value::as_safe_integer)
+        .unwrap_or(0)
+}
+
+/// Plants members no schema has into every object, at every depth: a string, a number array and
+/// a nested object, each under a telling key.
+fn plant(v: &mut Value) {
+    match v {
+        Value::Array(items) => items.iter_mut().for_each(plant),
+        Value::Object(members) => {
+            members.iter_mut().for_each(|(_, m)| plant(m));
+            let bytes = || Value::Array(vec![Value::integer(8_675_309), Value::integer(67)]);
+            members.push(("zz_planted_host".to_owned(), s("planted-host")));
+            members.push(("zz_planted_edid".to_owned(), bytes()));
+            members.push((
+                "zz_planted_section".to_owned(),
+                obj(vec![("planted_key", obj(vec![("deeper", bytes())]))]),
+            ));
+        }
+        _ => {}
+    }
+}
+
+/// The allowlists hold at every depth: with unknown members planted in every object of every
+/// case, exactly the same value is kept, and the draft says more was left out.
+#[test]
+fn unknown_members_never_pass_at_any_depth() {
+    for path in case_files() {
+        let case = load(&path);
+        let name = path.display();
+        let field = case.get("field").and_then(Value::as_str).expect("field");
+        let clean = prepare_report(field, copy(case.get("report").expect("report")));
+        let mut report = copy(case.get("report").expect("report"));
+        plant(&mut report);
+        let planted = prepare_report(field, report);
+        assert_eq!(
+            json::to_canonical(kept_value(&planted, field)),
+            json::to_canonical(kept_value(&clean, field)),
+            "{name}"
+        );
+        let text = json::to_canonical(&planted).expect("canonical");
+        assert!(
+            !text.contains("planted") && !text.contains("8675309"),
+            "{name}"
+        );
+        assert!(omitted(&planted, field) > omitted(&clean, field), "{name}");
+    }
+}
+
+/// The draft counts what was left out, member by member, and nothing else about it.
+#[test]
+fn the_draft_counts_left_out_members() {
+    for (base, planted) in [
+        ("inputcaps-linux.json", "inputcaps-planted.json"),
+        ("displaycaps.json", "displaycaps-planted.json"),
+    ] {
+        let (base, planted) = (case(base), case(planted));
+        let field = base.get("field").and_then(Value::as_str).expect("field");
+        let count = |c: &Value| {
+            omitted(
+                &prepare_report(field, copy(c.get("report").expect("report"))),
+                field,
+            )
+        };
+        let n = planted.get("planted").and_then(Value::as_safe_integer);
+        assert_eq!(Some(count(&planted) - count(&base)), n, "{field}");
+    }
+}
+
+/// Placeholders are positional: the same report under two pseudonym keys gives the same draft,
+/// so no placeholder carries material from the key or the device.
+#[test]
+fn placeholders_do_not_depend_on_the_key() {
+    let case = case("inputcaps-linux.json");
+    let run = |key| {
+        let report = copy(case.get("report").expect("report"));
+        json::to_canonical(&prepare_with("attach.inputcaps", report, 60_000, key))
     };
-    // Numbers are positional within a report, so two reports of the same devices give the same
-    // placeholders; what differs is that nothing in them derives from the device. The canary test
-    // shows no identifier survives; here, the same report under two keys is byte-identical, so
-    // no placeholder carries key- or device-derived material.
-    let a = json::to_canonical(&run(1)).expect("canonical");
-    let b = json::to_canonical(&run(2)).expect("canonical");
-    assert_eq!(a, b);
+    assert_eq!(run(1), run(2));
+}
+
+fn dropped_reason(draft: &Value) -> Option<&str> {
+    let f = &draft.get("fields")?.as_array()?[0];
+    assert!(f.get("value").is_none());
+    f.get("reason")?.as_str()
 }
 
 #[test]
-fn unknown_members_never_pass() {
-    // A future library version adds a member the allowlist doesn't name: it is dropped.
+fn an_unknown_schema_major_drops_the_field() {
+    for (report, want) in [
+        (
+            r#"{"format":"inputcaps-report-v1","schema_version":"2.0.0"}"#,
+            "unsupported",
+        ),
+        (
+            r#"{"format":"inputcaps-report-v1","schema_version":"10.0.0"}"#,
+            "unsupported",
+        ),
+        (r#"{"format":"inputcaps-report-v1"}"#, "unsupported"),
+        (
+            r#"{"format":"inputcaps-report-v1","schema_version":"1.2.0","snapshot":{"schema_version":"2.0.0"}}"#,
+            "unsupported",
+        ),
+        (
+            r#"{"format":"inputcaps-report-v2","schema_version":"1.2.0"}"#,
+            "format",
+        ),
+    ] {
+        let draft = prepare_report("attach.inputcaps", json::parse(report).expect("json"));
+        assert_eq!(dropped_reason(&draft), Some(want), "{report}");
+        let text = json::to_canonical(&draft).expect("canonical");
+        assert!(
+            text.contains("MIN-004"),
+            "the drop raises a finding: {text}"
+        );
+    }
+}
+
+#[test]
+fn a_member_that_does_not_fit_is_left_out_and_counted() {
     let report = json::parse(
-        r#"{"format":"inputcaps-report-v1","library_version":"9.0.0","schema_version":"9.0.0",
-            "generation":1,"truncated":true,"snapshot":null,
-            "owner_full_name":"Canary Person","summary":{"devices":[],"findings":[],
-            "location":"Canary Street 1"}}"#,
+        r#"{"format":"displaycaps-report-v1","schema_version":"1.2.0","generation":"three","summary":[1,2,3]}"#,
     )
     .expect("json");
-    let draft = prepare_report("attach.inputcaps", report);
-    let text = json::to_canonical(&draft).expect("canonical");
-    assert!(!text.contains("Canary"), "{text}");
-    assert!(text.contains("\"truncated\":true"));
+    let draft = prepare_report("attach.displaycaps", report);
+    assert_eq!(
+        json::to_canonical(kept_value(&draft, "attach.displaycaps")).expect("canonical"),
+        r#"{"format":"displaycaps-report-v1","schema_version":"1.2.0"}"#
+    );
+    assert_eq!(omitted(&draft, "attach.displaycaps"), 2);
 }
 
+/// Size is measured on what is kept: provenance can't push a report over. A report still over
+/// keeps its summary, with no ledger entry left pointing into the snapshot.
 #[test]
-fn a_report_that_does_not_fit_is_dropped() {
-    let report =
-        json::parse(r#"{"format":"displaycaps-report-v1","summary":[1,2,3]}"#).expect("json");
-    let draft = prepare_report("attach.displaycaps", report);
-    let text = json::to_canonical(&draft).expect("canonical");
-    // The summary member doesn't fit its rule and is omitted; the format alone remains.
-    assert!(!text.contains("[1,2,3]"), "{text}");
+fn size_applies_after_the_rebuild_and_falls_back_to_the_summary() {
+    let field = "attach.displaycaps";
+    let case = case("displaycaps.json");
+    let report = || copy(case.get("report").expect("report"));
+    let raw = json::to_canonical(&report()).expect("canonical").len();
+    let full = prepare_report(field, report());
+    let kept = json::to_canonical(kept_value(&full, field))
+        .expect("canonical")
+        .len();
+    assert!(kept < raw);
+    let at_size = prepare_with(field, report(), i64::try_from(kept).expect("size"), 9);
+    assert_eq!(kept_value(&at_size, field), kept_value(&full, field));
+
+    let cut = prepare_with(field, report(), i64::try_from(kept - 1).expect("size"), 9);
+    let value = kept_value(&cut, field);
+    assert_eq!(value.get("snapshot"), Some(&Value::Null));
+    assert_eq!(value.get("truncated"), Some(&Value::Bool(true)));
+    assert_eq!(omitted(&cut, field), omitted(&full, field) + 1);
+    let ledger = cut.get("ledger").and_then(Value::as_array).expect("ledger");
+    assert!(!ledger.is_empty());
+    for e in ledger {
+        let p = e.get("path").and_then(Value::as_str).expect("path");
+        assert!(
+            resolve(value, p)
+                .and_then(Value::as_str)
+                .is_some_and(is_placeholder)
+        );
+    }
 }
 
 /// Counts-only check of real library output (inside the lab guest only): every report in the

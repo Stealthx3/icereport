@@ -167,6 +167,9 @@ pub struct DraftField {
     pub status: FieldStatus,
     /// For a kept field with a granularity ladder: the level its value is at.
     pub level: Option<String>,
+    /// For a kept attachment: how many members its allowlist didn't know or refused, so the
+    /// preview can say that something was left out (never what). 0 for every other field.
+    pub omitted: usize,
 }
 
 /// Which part of a JSON member a replacement is in.
@@ -394,6 +397,7 @@ pub fn prepare(
     for f in &request.fields {
         let spec = field_spec(&request, catalog, &f.id, f.params.granularity.as_deref());
         let max_bytes = f.params.max_bytes.unwrap_or(u32::MAX) as usize;
+        let mut omitted = 0;
         let status = match values.take(&f.id) {
             None => FieldStatus::Absent,
             Some(v) => {
@@ -405,6 +409,7 @@ pub fn prepare(
                     f.params.lines.map(|l| l as usize),
                     &mut scrubber,
                     &mut field_ledger,
+                    &mut omitted,
                 );
                 if matches!(st, FieldStatus::Kept(_)) {
                     field_ledger.sort_by(|a: &Pending, b: &Pending| {
@@ -437,6 +442,7 @@ pub fn prepare(
             class: spec.class,
             status,
             level,
+            omitted,
         });
     }
 
@@ -601,11 +607,12 @@ fn process(
     lines: Option<usize>,
     scrubber: &mut Scrubber<'_>,
     ledger: &mut Vec<Pending>,
+    omitted: &mut usize,
 ) -> FieldStatus {
     let status = match spec.scrub {
         ScrubMode::Binary => FieldStatus::Dropped(DropReason::Unsupported),
         ScrubMode::Validate => validate(&v, spec, max_bytes, scrubber),
-        ScrubMode::Full => full(&v, spec, max_bytes, lines, scrubber, ledger),
+        ScrubMode::Full => full(&v, spec, max_bytes, lines, scrubber, ledger, omitted),
     };
     // A kept validated value is the host's value itself; move it out, wipe the rest.
     if let FieldStatus::Kept(Value::Null) = status
@@ -720,6 +727,7 @@ fn full(
     lines: Option<usize>,
     scrubber: &mut Scrubber<'_>,
     ledger: &mut Vec<Pending>,
+    omitted: &mut usize,
 ) -> FieldStatus {
     match spec.value_type {
         ValueType::Text | ValueType::Stacktrace => {
@@ -742,23 +750,7 @@ fn full(
             };
             log(s, max_bytes, lines, scrubber, ledger)
         }
-        ValueType::Json | ValueType::Attachment => {
-            let mut allowlist = None;
-            if spec.value_type == ValueType::Attachment {
-                let Value::Object(_) = v else {
-                    return FieldStatus::Dropped(DropReason::Type);
-                };
-                let format = v.get("format").and_then(Value::as_str);
-                if !format.is_some_and(|f| spec.formats.iter().any(|a| a == f)) {
-                    return FieldStatus::Dropped(DropReason::Format);
-                }
-                // Every attachment format is rebuilt from its allowlist (spec/caps.md); a format
-                // without one is never passed through.
-                allowlist = format.and_then(caps::allowlist);
-                if allowlist.is_none() {
-                    return FieldStatus::Dropped(DropReason::Format);
-                }
-            }
+        ValueType::Json => {
             if depth(v) > MAX_JSON_DEPTH {
                 return FieldStatus::Dropped(DropReason::Depth);
             }
@@ -766,45 +758,85 @@ fn full(
                 return FieldStatus::Dropped(DropReason::Size);
             }
             let mut pending = Vec::new();
-            let mut rebuilt = None;
-            let v = match allowlist {
-                None => v,
-                Some(list) => {
-                    let Some((out, replaced)) = caps::intake(list, v, scrubber) else {
-                        return FieldStatus::Dropped(DropReason::Type);
-                    };
-                    for r in replaced {
-                        pending.push(Pending {
-                            path: r.path,
-                            part: Part::Value,
-                            rep: crate::scrub::Replacement {
-                                offset: 0,
-                                length: r.length,
-                                kind: r.kind,
-                                detector: caps::DETECTOR,
-                                confidence: 100,
-                            },
-                        });
-                    }
-                    &*rebuilt.insert(out)
-                }
-            };
-            let scrubbed = scrub_json(v, "", scrubber, &mut pending);
-            // The rebuilt value still holds raw (unscrubbed) text: wipe it like the input.
-            if let Some(r) = rebuilt.as_mut() {
-                wipe(r);
-            }
-            let Some(out) = scrubbed else {
+            let Some(out) = scrub_json(v, "", scrubber, &mut pending) else {
                 return FieldStatus::Dropped(DropReason::Type);
             };
-            if json::to_canonical(&out).map_or(usize::MAX, |c| c.len()) > max_bytes {
+            if canonical_len(&out) > max_bytes {
                 return FieldStatus::Dropped(DropReason::Size);
             }
             ledger.extend(pending);
             FieldStatus::Kept(out)
         }
+        ValueType::Attachment => match attachment(v, spec, max_bytes, scrubber, ledger, omitted) {
+            Ok(out) => FieldStatus::Kept(out),
+            Err(reason) => FieldStatus::Dropped(reason),
+        },
         _ => FieldStatus::Dropped(DropReason::Type),
     }
+}
+
+fn canonical_len(v: &Value) -> usize {
+    json::to_canonical(v).map_or(usize::MAX, |c| c.len())
+}
+
+/// An attachment: rebuilt from its format's allowlist (spec/caps.md), then scrubbed as JSON.
+fn attachment(
+    v: &Value,
+    spec: &Spec<'_>,
+    max_bytes: usize,
+    scrubber: &mut Scrubber<'_>,
+    ledger: &mut Vec<Pending>,
+    omitted: &mut usize,
+) -> Result<Value, DropReason> {
+    let Value::Object(_) = v else {
+        return Err(DropReason::Type);
+    };
+    // A format the field doesn't take, or one without an allowlist, is never passed through.
+    let list = v
+        .get("format")
+        .and_then(Value::as_str)
+        .filter(|f| spec.formats.iter().any(|a| a == f))
+        .and_then(caps::allowlist)
+        .ok_or(DropReason::Format)?;
+    if depth(v) > MAX_JSON_DEPTH {
+        return Err(DropReason::Depth);
+    }
+    // The field's own cap applies to what is kept; this one only bounds the work.
+    if lenient_len(v) > caps::MAX_RAW_BYTES {
+        return Err(DropReason::Size);
+    }
+    let mut rebuilt = caps::intake(list, v, scrubber)?;
+    let mut pending: Vec<Pending> = rebuilt
+        .replaced
+        .into_iter()
+        .map(|r| Pending {
+            path: r.path,
+            part: Part::Value,
+            rep: crate::scrub::Replacement {
+                offset: 0,
+                length: r.length,
+                kind: r.kind,
+                detector: caps::DETECTOR,
+                confidence: 100,
+            },
+        })
+        .collect();
+    let scrubbed = scrub_json(&rebuilt.value, "", scrubber, &mut pending);
+    // The rebuilt value still holds raw (unscrubbed) text: wipe it like the input.
+    wipe(&mut rebuilt.value);
+    let mut out = scrubbed.ok_or(DropReason::Type)?;
+    let mut left_out = rebuilt.omitted;
+    if canonical_len(&out) > max_bytes {
+        // Keep the summary rather than nothing, as the libraries do for their own cap.
+        if !caps::drop_snapshot(&mut out) || canonical_len(&out) > max_bytes {
+            return Err(DropReason::Size);
+        }
+        left_out += 1;
+        pending.retain(|p| !p.path.starts_with("/snapshot/"));
+    }
+    *omitted = left_out;
+    ledger.extend(pending);
+    Ok(out)
 }
 
 fn push_reps(
@@ -1002,6 +1034,9 @@ impl Draft {
                         m.push(("value", shallow(v)));
                         if let Some(l) = &f.level {
                             m.push(("level", s(l)));
+                        }
+                        if f.omitted > 0 {
+                            m.push(("omitted", i(f.omitted)));
                         }
                     }
                     FieldStatus::Dropped(r) => {
