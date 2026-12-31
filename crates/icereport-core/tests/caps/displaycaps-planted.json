@@ -37,6 +37,7 @@
   "cta-861",
   "the sink has no FRL",
   "FRL is off in the driver (amdgpu on Linux 7.2 turns",
+  "FRL is off in the driver (amdgpu on Linux 7.3 turns",
   "the GPU's TMDS limit is not known",
   "0x8"
  ],
@@ -836,7 +837,8 @@
          }
         },
         "limited_by": [
-         "the GPU's TMDS limit is not known: the sink's is used"
+         "the GPU's TMDS limit is not known: the sink's is used",
+         "FRL is off in the driver (amdgpu on Linux 7.3 turns FRL on only with dcfeaturemask bit 0x400)"
         ],
         "rejected": [
          {
