@@ -411,7 +411,7 @@ fn tech(v: &Value, depth: usize) -> Option<Value> {
     match v {
         Value::Null | Value::Bool(_) | Value::Number(_) => leaf(v),
         Value::String(s) => {
-            (s.len() <= TECH_MAX_STRING && is_token(s))
+            (s.len() <= TECH_MAX_STRING && is_token(s) && hex_run(s) < TECH_MAX_HEX)
                 .then(|| Value::String(s.clone()))
         }
         Value::Array(items) => Some(Value::Array(
