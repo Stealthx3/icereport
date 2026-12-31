@@ -6,7 +6,9 @@
 
 use icereport_consent::notice::{self, NoticeInfo, Strings};
 use icereport_consent::{ConnectorCaps, PackSet};
+use icereport_core::catalog::Class;
 use icereport_core::json::{self, Value};
+use icereport_core::prepare::{DraftField, FieldStatus};
 use icereport_core::{Catalog, Request};
 use std::path::Path;
 
@@ -166,6 +168,32 @@ fn refuses_a_notice_that_lacks_an_element() {
         [
             ("NOTICE_ELEMENT", "/controller_contact"),
             ("NOTICE_RETENTION", "/retention_days")
+        ]
+    );
+}
+
+#[test]
+fn a_preview_says_what_an_attachment_left_out() {
+    let field = |value: &str, omitted| DraftField {
+        id: "attach.inputcaps".into(),
+        class: Class::S2,
+        status: FieldStatus::Kept(json::parse(value).unwrap()),
+        level: None,
+        omitted,
+    };
+    let en = Strings::english();
+    let whole = r#"{"format":"inputcaps-report-v1","snapshot":{},"truncated":false}"#;
+    let cut = r#"{"format":"inputcaps-report-v1","snapshot":null,"truncated":true}"#;
+    assert!(en.attachment_notes(&field(whole, 0)).is_empty());
+    assert_eq!(
+        en.attachment_notes(&field(whole, 4)),
+        ["Details left out: at least 4."]
+    );
+    assert_eq!(
+        en.attachment_notes(&field(cut, 1)),
+        [
+            "Details left out: at least 1.",
+            "The full report was too large, so only its summary is included."
         ]
     );
 }

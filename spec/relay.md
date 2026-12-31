@@ -6,7 +6,7 @@ The relay lets a shipped app send reports to GitHub without holding a credential
 
 `POST /v1/report` with the JSON the GitHub connector sends in relay mode ([render.md](render.md#modes)):
 
-`{ schema: "icereport.relay/1", repo, draft: { schema: "icereport.draft/1", category, fields: [{ id, status: "kept", value }], summary } }`
+`{ schema: "icereport.relay/1", repo, draft: { schema: "icereport.draft/1", category, fields: [{ id, status: "kept", value, omitted? }], summary } }`
 
 or a withdrawal: `{ schema, action: "withdraw", repo, route: "issue" | "comment", number, withdraw_token }`.
 

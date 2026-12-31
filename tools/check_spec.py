@@ -7,6 +7,7 @@ Usage: python3 -I tools/check_spec.py        (needs the `jsonschema` package, dr
 """
 import json
 import pathlib
+import re
 import sys
 
 from jsonschema import Draft202012Validator
@@ -90,6 +91,8 @@ for f in catalog["fields"]:
         doc = json.loads(path.read_text())
         if doc.get("schema") != "icereport.caps-allowlist/1" or doc.get("format") != fmt:
             problems.append(f"spec/caps/{fmt}.json: schema or format member is wrong")
+        if not re.fullmatch(r"[0-9a-f]{40}", str((doc.get("generated_from") or {}).get("commit"))):
+            problems.append(f"spec/caps/{fmt}.json: generated_from.commit must be a full commit id")
 
 # Profiles
 profiles = check(PRO, SPEC / "catalog/profiles.json") or {"profiles": []}

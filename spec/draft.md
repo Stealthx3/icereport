@@ -52,7 +52,7 @@ A value of the wrong type is **not** an input error: that field is dropped with 
 }
 ```
 
-- **`fields`**: one entry per requested field, in request order. `status` is `kept` (with `value`, `level` for a laddered field, and `omitted` for an attachment whose allowlist left members out: how many, never which; the preview shows it, [caps.md](caps.md#omitted)), `dropped` (with `reason`) or `absent` (no value given).
+- **`fields`**: one entry per requested field, in request order. `status` is `kept` (with `value`, `level` for a laddered field, and `omitted` for an attachment whose allowlist left members out: at least how many, never which; the preview shows it, [caps.md](caps.md#omitted)), `dropped` (with `reason`) or `absent` (no value given).
 - **`reason`** for a dropped field: `type` (doesn't match its type, or a number with no exact form), `detector` (a validated S0/S1 value hit a detector, catalog.md), `size` (over the field's `max_bytes` after the line cap and after scrubbing), `depth` (JSON nested deeper than 32), `format` (an attachment format the field doesn't accept), `unsupported` (this build can't scrub the field with confidence: binaries, until metadata stripping lands, and attachments whose schema has a major version the allowlist wasn't written for), `trimmed` (dropped by `auto-trim` to fit the budget).
 - **`level`**: on a kept field with a granularity ladder, the level its value is at; values at a coarser level than the finest were generalized ([catalog.md](catalog.md#generalization)).
 - **`ledger`**: every replacement, never the original. `path` is a JSON Pointer to the string inside the field's scrubbed value (`""` for a string value), `part` is `value` or `key` (a JSON object key), `offset` and `length` are the placeholder's position in that scrubbed string in **UTF-8 bytes**. Ordered by field (request order), then path (bytewise), then `key` before `value`, then offset.
@@ -90,7 +90,8 @@ Each finding has a `code`, the `field` it is about (absent for a report-wide fin
   2. `lines`: a baseline log field is cut to the baseline's `lines` (`from`, `to`: counts);
   3. `budget`: a budget above the profile's `max_bytes` is lowered to it (`from`, `to`: bytes);
   4. `coarsen` again, while the fingerprint is above the threshold: the S1 field with the most bits at its level that can still move down goes one level coarser (request order breaks ties). One `coarsen` entry per field keeps its first `from` and its last `to`;
-  5. after scrubbing, while the payload is over the budget: kept fields outside the baseline are dropped, last first (`drop`, reason `trimmed`, no finding of their own).
+  5. after scrubbing, while the payload is over the budget: kept attachments outside the baseline keep only their summary, last first (`summary`: `snapshot` becomes `null` and `truncated` `true`, [caps.md](caps.md#where-it-runs));
+  6. while it is still over: kept fields outside the baseline are dropped, last first (`drop`, reason `trimmed`, no finding of their own).
 
   What can't be fixed this way (MIN-001, a fingerprint with nothing left to coarsen) stays as a finding.
 

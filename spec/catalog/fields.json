@@ -857,7 +857,7 @@
       "params": [
         "max_bytes"
       ],
-      "max_bytes": 120000
+      "max_bytes": 60000
     },
     {
       "id": "attach.screenshot",

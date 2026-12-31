@@ -17,6 +17,8 @@ pub struct Section {
     pub lang: &'static str,
     /// The value, verbatim.
     pub content: String,
+    /// At least how many details the Caps intake left out (spec/caps.md#omitted); 0 for none.
+    pub omitted: i64,
 }
 
 /// Length in UTF-16 code units, as GitHub's character limits count.
@@ -73,8 +75,13 @@ fn section(s: &Section, content: &str, truncated: bool) -> String {
     if truncated {
         body.push_str("\n[truncated]");
     }
+    let note = if s.omitted > 0 {
+        format!("_Details left out: at least {}._\n\n", s.omitted)
+    } else {
+        String::new()
+    };
     format!(
-        "\n<details><summary>{} (<code>{}</code>)</summary>\n\n{fence}{}\n{body}\n{fence}\n\n</details>\n",
+        "\n<details><summary>{} (<code>{}</code>)</summary>\n\n{note}{fence}{}\n{body}\n{fence}\n\n</details>\n",
         inline_safe(&s.title),
         // Field ids are `[a-z0-9._]` only (the draft reader refuses others), so they need no
         // escaping, and escaping `_` would show a backslash inside <code>.
@@ -150,6 +157,7 @@ mod tests {
             id: "log.tail".into(),
             lang: "text",
             content: "x".repeat(500) + "```\n@here",
+            omitted: 0,
         };
         let fits = |b: &str| utf16_len(b) <= 300;
         let (b, cut) = body("H\n", &[s], &fits, &|n| format!("\n_{n} cut_\n"));

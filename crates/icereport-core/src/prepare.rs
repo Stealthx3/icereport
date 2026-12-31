@@ -167,8 +167,8 @@ pub struct DraftField {
     pub status: FieldStatus,
     /// For a kept field with a granularity ladder: the level its value is at.
     pub level: Option<String>,
-    /// For a kept attachment: how many members its allowlist didn't know or refused, so the
-    /// preview can say that something was left out (never what). 0 for every other field.
+    /// For a kept attachment: at least how many members its allowlist didn't know or refused, so
+    /// the preview can say that something was left out (never what). 0 for every other field.
     pub omitted: usize,
 }
 
@@ -448,7 +448,31 @@ pub fn prepare(
 
     let mut payload_bytes = payload_size(&fields);
     if request.policy == Policy::AutoTrim {
-        // Over budget: drop kept fields outside the baseline, last first, until it fits.
+        // Over budget: first give up attachments' snapshots (their summaries stay), then drop
+        // kept fields outside the baseline, each last first, until it fits.
+        for i in (0..fields.len()).rev() {
+            if payload_bytes <= request.budget_max_bytes as usize {
+                break;
+            }
+            let id = fields[i].id.clone();
+            let attachment = catalog
+                .get(&id)
+                .is_some_and(|e| e.value_type == ValueType::Attachment);
+            if attachment
+                && profile.is_none_or(|p| p.baseline_field(&id).is_none())
+                && let FieldStatus::Kept(v) = &mut fields[i].status
+                && caps::drop_snapshot(v)
+            {
+                ledger.retain(|e| e.field != id || !e.path.starts_with("/snapshot/"));
+                trimmed.push(Trim {
+                    action: "summary",
+                    field: id,
+                    from: None,
+                    to: None,
+                });
+                payload_bytes = payload_size(&fields);
+            }
+        }
         for i in (0..fields.len()).rev() {
             if payload_bytes <= request.budget_max_bytes as usize {
                 break;
@@ -805,7 +829,7 @@ fn attachment(
     if lenient_len(v) > caps::MAX_RAW_BYTES {
         return Err(DropReason::Size);
     }
-    let mut rebuilt = caps::intake(list, v, scrubber)?;
+    let mut rebuilt = caps::intake(list, v, spec.id, scrubber)?;
     let mut pending: Vec<Pending> = rebuilt
         .replaced
         .into_iter()
@@ -825,16 +849,14 @@ fn attachment(
     // The rebuilt value still holds raw (unscrubbed) text: wipe it like the input.
     wipe(&mut rebuilt.value);
     let mut out = scrubbed.ok_or(DropReason::Type)?;
-    let mut left_out = rebuilt.omitted;
     if canonical_len(&out) > max_bytes {
         // Keep the summary rather than nothing, as the libraries do for their own cap.
         if !caps::drop_snapshot(&mut out) || canonical_len(&out) > max_bytes {
             return Err(DropReason::Size);
         }
-        left_out += 1;
         pending.retain(|p| !p.path.starts_with("/snapshot/"));
     }
-    *omitted = left_out;
+    *omitted = rebuilt.omitted;
     ledger.extend(pending);
     Ok(out)
 }

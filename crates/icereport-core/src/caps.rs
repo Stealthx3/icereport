@@ -46,10 +46,13 @@ type Members = Vec<(String, Rule)>;
 enum Rule {
     Drop,
     Scalar,
+    Fact,
     Token,
     Label,
     Text,
     Param,
+    Kernel,
+    Layout,
     CecAddress,
     ConnectorName,
     Name,
@@ -163,10 +166,13 @@ fn parse_rule(v: &Value, at: &str) -> Result<Rule, AllowlistError> {
         return Ok(match s {
             "drop" => Rule::Drop,
             "scalar" => Rule::Scalar,
+            "fact" => Rule::Fact,
             "token" => Rule::Token,
             "label" => Rule::Label,
             "text" => Rule::Text,
             "param" => Rule::Param,
+            "kernel" => Rule::Kernel,
+            "layout" => Rule::Layout,
             "cec_address" => Rule::CecAddress,
             "connector_name" => Rule::ConnectorName,
             "name" => Rule::Name,
@@ -363,16 +369,22 @@ pub struct Rebuilt {
     pub value: Value,
     /// The identifiers replaced in it.
     pub replaced: Vec<Replaced>,
-    /// How many members and elements were left out because the allowlist doesn't know them or
-    /// refused their value. Members it names as never kept (`drop`) don't count.
+    /// At least how many members and elements were left out because the allowlist doesn't know
+    /// them or refused their value. A lower bound: an unknown subtree counts once whatever its
+    /// size, and the summary's copy of a snapshot fact isn't counted again. Members it names as
+    /// never kept (`drop`) don't count.
     pub omitted: usize,
 }
 
 struct Cx<'s, 'k> {
     list: &'static Allowlist,
     scrubber: &'s mut Scrubber<'k>,
+    /// The attachment's field id, for [`is_numbered`] identifiers.
+    field: &'s str,
     replaced: Vec<Replaced>,
     omitted: usize,
+    /// What was left out of the summary and of the snapshot, which say the same things twice.
+    copies: Vec<usize>,
     /// Per raw device id, whether the snapshot shows it isn't Bluetooth; `None` without a
     /// snapshot.
     verdicts: Option<BTreeMap<String, bool>>,
@@ -386,7 +398,7 @@ impl Cx<'_, '_> {
     }
 }
 
-/// Rebuilds `v` from `list`.
+/// Rebuilds `v`, the value of `field`, from `list`.
 ///
 /// # Errors
 /// [`DropReason::Unsupported`] when the report's (or its snapshot's) schema major version isn't
@@ -395,6 +407,7 @@ impl Cx<'_, '_> {
 pub fn intake(
     list: &'static Allowlist,
     v: &Value,
+    field: &str,
     scrubber: &mut Scrubber<'_>,
 ) -> Result<Rebuilt, DropReason> {
     let major_ok = |o: &Value| {
@@ -413,17 +426,24 @@ pub fn intake(
     let mut cx = Cx {
         list,
         scrubber,
+        field,
         replaced: Vec::new(),
         omitted: 0,
+        copies: Vec::new(),
         verdicts: verdicts(list, v),
     };
     let out = apply(&list.root, v, "", false, 0, &mut cx);
     let Cx {
         replaced,
         omitted,
+        copies,
         verdicts,
         ..
     } = cx;
+    let omitted = match copies[..] {
+        [a, b] => omitted - a.min(b),
+        _ => omitted,
+    };
     for (id, _) in verdicts.into_iter().flatten() {
         wipe(&mut Value::String(id));
     }
@@ -444,14 +464,19 @@ pub fn drop_snapshot(report: &mut Value) -> bool {
         return false;
     };
     let mut dropped = false;
-    for (k, v) in members {
+    let mut marked = false;
+    for (k, v) in members.iter_mut() {
         if k == "snapshot" && !matches!(v, Value::Null) {
             wipe(v);
             *v = Value::Null;
             dropped = true;
         } else if k == "truncated" {
             *v = Value::Bool(true);
+            marked = true;
         }
+    }
+    if dropped && !marked {
+        members.push(("truncated".to_owned(), Value::Bool(true)));
     }
     dropped
 }
@@ -503,10 +528,96 @@ fn is_param(s: &str) -> bool {
         || n.strip_prefix("0x").is_some_and(|h| digits(h, true))
 }
 
-/// A connector name the kernel or display server generates: `card1-HDMI-A-1`, `eDP-1`,
-/// `Virtual-1`. A virtual output's user-chosen name isn't one.
+/// The part of a kernel release that isn't the builder's own text: the version and a known
+/// distribution suffix, up to the first part that is neither. `6.12.48+deb13-amd64` stays whole,
+/// `6.12.48-my-pc` becomes `6.12.48`. `None` when it doesn't start with a number.
+fn kernel_version(s: &str) -> Option<&str> {
+    /// Words distributions put in a release, without their trailing number (`fc41`, `x86_64`).
+    const WORDS: [&str; 46] = [
+        "aarch",
+        "amd",
+        "amzn",
+        "arch",
+        "arm",
+        "armv7l",
+        "asahi",
+        "aws",
+        "azure",
+        "bazzite",
+        "bpo",
+        "cachyos",
+        "cloud",
+        "deb",
+        "default",
+        "el",
+        "fc",
+        "gcp",
+        "generic",
+        "gentoo",
+        "hardened",
+        "hwe",
+        "i",
+        "kvm",
+        "liquorix",
+        "lowlatency",
+        "lts",
+        "manjaro",
+        "microsoft",
+        "neptune",
+        "nvidia",
+        "oem",
+        "ppc64le",
+        "pve",
+        "raspi",
+        "rc",
+        "riscv",
+        "rpi",
+        "rt",
+        "standard",
+        "v",
+        "valve",
+        "wsl",
+        "x",
+        "xanmod",
+        "zen",
+    ];
+    let digits =
+        |t: &str, max| (1..=max).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit());
+    let word = |t: &str| {
+        let t = t.to_ascii_lowercase();
+        let bare = t.trim_end_matches(|c: char| c.is_ascii_digit());
+        WORDS.contains(&t.as_str()) || (t.len() - bare.len() <= 3 && WORDS.contains(&bare))
+    };
+    let mut kept = 0;
+    let mut start = 0;
+    for part in s.split(['.', '-', '+', '_', '~']) {
+        let known = if start == 0 {
+            digits(part, 3)
+        } else {
+            digits(part, 5) || word(part)
+        };
+        if !known {
+            break;
+        }
+        kept = start + part.len();
+        start = kept + 1;
+    }
+    (kept > 0).then(|| &s[..kept])
+}
+
+/// Keyboard layouts as short codes: `us`, `us,de`, `latam`. A layout of the user's own can have
+/// any name.
+fn is_layout(s: &str) -> bool {
+    s.len() <= LABEL_MAX
+        && s.split(',')
+            .all(|c| (2..=8).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_lowercase()))
+}
+
+/// A connector name the kernel or display server generates: `card1-HDMI-A-1`, `eDP-1`, `DP-1-2`
+/// (behind a hub), `Virtual-1`, `XWAYLAND0`, `DISPLAY1`. A virtual output's user-chosen name
+/// isn't one.
 fn is_connector_name(s: &str) -> bool {
-    const TYPES: [&str; 22] = [
+    const TYPES: [&str; 24] = [
         "HDMI-A",
         "HDMI-B",
         "HDMI",
@@ -529,14 +640,28 @@ fn is_connector_name(s: &str) -> bool {
         "SVIDEO",
         "TV",
         "SPI",
+        "HEADLESS",
+        "Unknown",
     ];
     let number = |n: &str| (1..=3).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit());
     let name = match s.strip_prefix("card").and_then(|r| r.split_once('-')) {
         Some((card, rest)) if number(card) => rest,
         _ => s,
     };
-    name.rsplit_once('-')
-        .is_some_and(|(kind, n)| TYPES.contains(&kind) && number(n))
+    if ["XWAYLAND", "DISPLAY"]
+        .iter()
+        .any(|p| name.strip_prefix(p).is_some_and(number))
+    {
+        return true;
+    }
+    let (mut kind, mut numbers) = (name, 0);
+    while let Some((k, n)) = kind.rsplit_once('-')
+        && number(n)
+    {
+        kind = k;
+        numbers += 1;
+    }
+    (1..=3).contains(&numbers) && TYPES.contains(&kind)
 }
 
 /// Whether `s` is one of the libraries' fixed sentences. `{}` in a template stands for numbers,
@@ -673,7 +798,7 @@ fn leaf(rule: &Rule, v: &Value, name_ok: bool) -> Option<Value> {
     };
     match rule {
         // `Value` is deliberately not `Clone`: raw values are copied only where a rule keeps them.
-        Rule::Scalar => match v {
+        Rule::Scalar | Rule::Fact => match v {
             Value::Bool(b) => Some(Value::Bool(*b)),
             Value::Number(n) => Some(Value::Number(*n)),
             _ => None,
@@ -682,13 +807,19 @@ fn leaf(rule: &Rule, v: &Value, name_ok: bool) -> Option<Value> {
         Rule::Label => string(&is_label),
         Rule::Text => string(&|_| true),
         Rule::Param => string(&is_param),
-        Rule::ConnectorName => string(&is_connector_name),
+        Rule::Layout => string(&is_layout),
+        // Windows' `\\.\DISPLAY1` without its device prefix, which reads as a network path.
+        Rule::ConnectorName => v
+            .as_str()
+            .map(|s| s.strip_prefix(r"\\.\").unwrap_or(s))
+            .filter(|s| is_connector_name(s))
+            .map(Value::string),
         Rule::Enum(list) => string(&|s| list.iter().any(|e| e == s)),
         // The libraries join several reasons with "; ".
         Rule::Phrases(list) => string(&|s| s.split("; ").all(|p| is_phrase(list, p))),
         Rule::CecAddress => cec_address(v),
         Rule::Name if name_ok && v.get("personal").is_none() => {
-            let name = v.get("plain")?.as_str()?;
+            let name = v.get("plain")?.as_str().filter(|n| !looks_hashed(n))?;
             Some(Value::Object(vec![(
                 "plain".to_owned(),
                 Value::string(name),
@@ -696,6 +827,21 @@ fn leaf(rule: &Rule, v: &Value, name_ok: bool) -> Option<Value> {
         }
         _ => None,
     }
+}
+
+/// Whether a library already masked `v`: nothing is left in it, so nothing is left out.
+fn is_masked(v: &Value) -> bool {
+    let v = v.get("personal").unwrap_or(v);
+    v.get("redacted").and_then(Value::as_str) == Some("redacted")
+}
+
+/// A number a replayed capture has in place of an identifier (`redacted-serial-1`,
+/// `container1`). It means something only inside its own report.
+fn is_numbered(s: &str) -> bool {
+    ["redacted-serial-", "container"].iter().any(|p| {
+        s.strip_prefix(p)
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    })
 }
 
 /// An identifier's type and raw text: a string, or a library's sensitive value, in the clear or
@@ -740,8 +886,12 @@ fn object(
             cx.omitted += 1;
             continue;
         };
+        let before = cx.omitted;
         if let Some(kept) = apply(rule, v, &pointer(path, k), name_ok, depth + 1, cx) {
             out.push((k.clone(), kept));
+        }
+        if path.is_empty() && matches!(k.as_str(), "summary" | "snapshot") {
+            cx.copies.push(cx.omitted - before);
         }
     }
     out
@@ -825,11 +975,16 @@ fn apply_inner(
         return Some(Value::Null);
     }
     match rule {
+        Rule::Id(_) | Rule::Name if is_masked(v) => None,
         Rule::Id(kind) => {
             let Some((kind, raw)) = identifier(*kind, v) else {
                 return cx.refuse();
             };
-            let placeholder = cx.scrubber.pseudonym(kind, raw);
+            let placeholder = if is_numbered(raw) {
+                cx.scrubber.pseudonym(kind, &format!("{} {raw}", cx.field))
+            } else {
+                cx.scrubber.pseudonym(kind, raw)
+            };
             cx.replaced.push(Replaced {
                 path: path.to_owned(),
                 kind,
@@ -905,8 +1060,20 @@ fn apply_inner(
                 None => cx.refuse(),
             }
         }
+        Rule::Kernel => {
+            let raw = v.as_str().unwrap_or_default();
+            let Some(kept) = kernel_version(raw) else {
+                return cx.refuse();
+            };
+            if kept.len() < raw.len() {
+                cx.omitted += 1;
+            }
+            Some(Value::string(kept))
+        }
         _ => match leaf(rule, v, name_ok) {
             Some(kept) => Some(kept),
+            // Evidence that is text is known and never kept, like `drop`.
+            None if matches!(rule, Rule::Fact) => None,
             None => cx.refuse(),
         },
     }
@@ -1001,7 +1168,19 @@ mod tests {
         for s in ["HDMI-A-1:edid/canary.bin", "canary", "", "-", "0x"] {
             assert!(!is_param(s), "{s:?}");
         }
-        for s in ["card1-HDMI-A-1", "HDMI-1", "eDP-1", "Virtual-1", "DP-2"] {
+        for s in [
+            "card1-HDMI-A-1",
+            "HDMI-1",
+            "eDP-1",
+            "Virtual-1",
+            "DP-2",
+            "DP-1-2",
+            "HDMI-1-0",
+            "XWAYLAND0",
+            "HEADLESS-1",
+            "Unknown-1",
+            "DISPLAY1",
+        ] {
             assert!(is_connector_name(s), "{s}");
         }
         for s in [
@@ -1010,8 +1189,71 @@ mod tests {
             "HDMI",
             "card1-Canary-1",
             "HDMI-A-1234",
+            "DP-1-2-3-4",
+            "DP-Canary-1",
+            "XWAYLAND",
+            "DISPLAY-canary",
         ] {
             assert!(!is_connector_name(s), "{s}");
+        }
+        assert_eq!(
+            leaf(&Rule::ConnectorName, &Value::string(r"\\.\DISPLAY1"), false),
+            Some(Value::string("DISPLAY1"))
+        );
+        assert_eq!(
+            leaf(&Rule::ConnectorName, &Value::string(r"\\canary\DISPLAY1"), false),
+            None
+        );
+    }
+
+    #[test]
+    fn kernels_keep_the_version_and_known_suffixes_only() {
+        for s in [
+            "6.12.48+deb13-amd64",
+            "6.12.48+deb13+1-amd64",
+            "6.8.0-45-generic",
+            "6.11.4-301.fc41.x86_64",
+            "5.14.0-503.11.1.el9_5.x86_64",
+            "6.11.5-arch1-1",
+            "6.5.0-valve22-1-neptune-65",
+            "5.15.167-microsoft-standard-WSL2",
+            "6.12.0-rc3",
+            "10.0.26100",
+        ] {
+            assert_eq!(kernel_version(s), Some(s));
+        }
+        for (s, want) in [
+            ("6.12.48-canary-pc", Some("6.12.48")),
+            ("6.12.48-amd64-canary", Some("6.12.48-amd64")),
+            ("6.12.48canary", Some("6.12")),
+            ("6.12.48-arch1987", Some("6.12.48")),
+            ("6.12.48-5550100", Some("6.12.48")),
+            ("6.12.48-gc0ffee", Some("6.12.48")),
+            ("canary-6.12", None),
+            ("5550100", None),
+            ("", None),
+        ] {
+            assert_eq!(kernel_version(s), want, "{s}");
+        }
+    }
+
+    #[test]
+    fn layouts_are_short_codes() {
+        for s in ["us", "us,de", "latam"] {
+            assert!(is_layout(s), "{s}");
+        }
+        for s in ["", "us,", "canary-dvorak", "canarylayout", "Canary", "u5"] {
+            assert!(!is_layout(s), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_captures_own_numbers_are_numbered() {
+        for s in ["redacted-serial-1", "container12"] {
+            assert!(is_numbered(s), "{s}");
+        }
+        for s in ["container", "container1a", "redacted-serial-", "1"] {
+            assert!(!is_numbered(s), "{s:?}");
         }
     }
 

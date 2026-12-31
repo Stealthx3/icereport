@@ -120,4 +120,5 @@ Development and testing run inside a libvirt/KVM guest per the VM Lab Standard v
 
 - **Host-specific baselines** (Phase 1): may a host add its own profile baselines in `icereport.toml`? Recommended no: a host-written baseline silences the warning meant for the host. IceFin's playback reports then carry MIN-001 for `media.playback` under `crash`, justified by the purpose.
 - **Caps report size** (for the libraries' consumer guides, through the coordinating session): hosts should ask InputCaps and DisplayCaps for reports of up to 1 MiB. icereport measures size after its rebuild, so the libraries' provenance doesn't count, and falls back to the summary itself.
+- **Release check: Caps allowlists** (every release, 0.x included): `python3 -I tools/gen_caps_allowlists.py --check` must be clean, so no list is older than its library's schema. In CI it is only a warning, because a library's change must not turn icereport's pull requests red. InputCaps 1.2 may still change.
 - **Phase 1 dependencies for the core**: a linear-time regex engine, Unicode normalization, HMAC/SHA-256 and zeroize are expected; each goes into `scripts/core-deps.allow` as a logged decision.

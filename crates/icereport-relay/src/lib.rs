@@ -399,7 +399,7 @@ impl Relay {
             .and_then(Value::as_array)
             .is_some_and(|fs| {
                 fs.iter().all(|f| {
-                    members_within(f, &["id", "status", "value"])
+                    members_within(f, &["id", "status", "value", "omitted"])
                         && f.get("status").and_then(Value::as_str) == Some("kept")
                 })
             });

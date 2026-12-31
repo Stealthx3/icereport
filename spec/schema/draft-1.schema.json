@@ -48,7 +48,7 @@
         "additionalProperties": false,
         "required": ["action"],
         "properties": {
-          "action": { "enum": ["coarsen", "lines", "budget", "drop"] },
+          "action": { "enum": ["coarsen", "lines", "budget", "summary", "drop"] },
           "field": { "$ref": "#/$defs/fieldId" },
           "from": { "type": ["string", "integer"] },
           "to": { "type": ["string", "integer"] }
@@ -69,7 +69,7 @@
         "value": {},
         "reason": { "$ref": "#/$defs/dropReason" },
         "level": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
-        "omitted": { "description": "Kept attachments: how many members the allowlist left out (spec/caps.md#omitted).", "type": "integer", "minimum": 1 }
+        "omitted": { "description": "Kept attachments: at least how many members the allowlist left out (spec/caps.md#omitted).", "type": "integer", "minimum": 1 }
       },
       "allOf": [
         { "if": { "properties": { "status": { "const": "kept" } } }, "then": { "required": ["value"], "not": { "required": ["reason"] } } },

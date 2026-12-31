@@ -271,6 +271,27 @@ fn client_markdown_is_refused() {
     assert_eq!(body.matches("@team").count(), 1);
 }
 
+/// The count of left-out details travels to the relay, which prints it; anything but a positive
+/// number is refused.
+#[test]
+fn left_out_details_are_printed_by_the_relay() {
+    let r = relay(false, false);
+    let body = relay_body("render-attachment-omitted-relay");
+    let mut job = r.accept(body.as_bytes(), "c1", NOW).unwrap();
+    let (_, create) = call(job.start());
+    let posted = json::parse(create.body.as_deref().unwrap()).unwrap();
+    let text = posted.get("body").and_then(Value::as_str).unwrap();
+    assert_eq!(text.matches("_Details left out: at least 3._").count(), 1);
+    for bad in ["0", "-1", r#""@team""#] {
+        let body = body.replace(r#""omitted":3"#, &format!(r#""omitted":{bad}"#));
+        assert_eq!(
+            r.accept(body.as_bytes(), "c1", NOW).unwrap_err().status,
+            400,
+            "{bad}"
+        );
+    }
+}
+
 #[test]
 fn marker_prefixes_do_not_skip_the_rescrub() {
     let r = relay(false, false);

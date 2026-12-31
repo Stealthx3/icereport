@@ -9,38 +9,38 @@ member a later schema adds isn't listed until this is run again and reviewed.
 The override table is the reviewed part: it re-keys identifiers, drops paths, free text,
 timestamps and provenance, and fixes the rules for names and CEC addresses.
 
-The schemas live in the libraries' repositories (LGPL), so they are read, never copied here:
+The schemas and rule packs live in the libraries' repositories (LGPL), so they are fetched at a
+pinned commit and read, never copied here. The pin is each document's `generated_from.commit`:
 
-  python3 tools/gen_caps_allowlists.py <inputcaps schema file> <displaycaps schema file>
+  python3 -I tools/gen_caps_allowlists.py                                  # from the pinned commits
+  python3 -I tools/gen_caps_allowlists.py --pin displaycaps=<full commit>  # move a pin, then review
+  python3 -I tools/gen_caps_allowlists.py --check                          # is any list out of date?
 
-Take them from each library's main branch (`git show main:schema/<library>-snapshot-v1.schema.json`).
+`--check` fails when a committed list isn't what its pinned commit gives, or when the library's main
+branch would give another list. A schema can change without a new version number, so the version
+alone doesn't show it. CI runs it as a warning; a release needs it clean (docs/PLAN.md).
 
 The output is committed; `tools/check_spec.py` checks every catalog attachment format has one.
 """
 
 import json
 import pathlib
+import re
 import sys
+import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DROP = "drop"
 ID = {"id": "ID"}
 
-# Finding codes from the libraries' core rule packs (rules-core.json); a code outside the list
-# is dropped (and counted), never passed.
-INPUTCAPS_CODES = ["CEC_KEYS_NOT_FORWARDED", "DUPLICATE_INPUT", "FALLBACK_DRIVER", "GRABBED_DEVICE",
-                   "HIDDEN_BY_REMAPPER", "IR_PROTOCOL_OFF", "LOW_BATTERY", "NODE_NO_ACCESS",
-                   "SANDBOX_PERMISSION_MISSING", "SLOW_LINK", "STICK_DRIFT", "UNMAPPED_CONTROLLER"]
-DISPLAYCAPS_CODES = ["ADAPTER_IN_PATH", "ALLM_AVAILABLE", "APP_FORMAT_BELOW_PATH", "BIT_DEPTH_REDUCED",
-                     "CHROMA_SUBSAMPLED", "CLIENT_PROTOCOL_SKEW", "CONTENT_EXCEEDS_PATH",
-                     "DECODE_DRIVER_MISSING_IN_SANDBOX", "DECODE_SOFTWARE_ONLY", "DEVICE_PERMISSION_DENIED",
-                     "DYNAMIC_HDR_NO_PATH", "FRL_DISABLED_BY_DRIVER", "HDR_AVAILABLE_NOT_ENABLED",
-                     "HDR_LUMINANCE_UNKNOWN", "HDR_WITHOUT_WIDE_COLOR", "LINK_TMDS_CAPPED", "NO_COLOR_MANAGEMENT",
-                     "RANGE_MISMATCH", "RANGE_SETTING_INEFFECTIVE", "REFRESH_MISMATCH", "SANDBOX_PERMISSION_MISSING",
-                     "SINK_CHAIN_NARROWS", "SINK_CHANGED", "SINK_DATA_SUSPECT", "SINK_EDID_FIXED", "SINK_NOT_PRESENT",
-                     "VRR_CAPABLE_NOT_ENABLED", "VRR_RANGE_NARROW", "X11_NO_HDR"]
+OWNER = "Stealthx3"
 
-EVIDENCE = {"object": {"label": "token", "value": "scalar", "provenance": DROP}, "required": ["label"]}
+# Finding codes come from the library's core rule pack (rules-core.json); a code outside the list is
+# dropped (and counted), never passed. These two are InputCaps 1.0's, retired in 1.1.
+INPUTCAPS_RETIRED_CODES = ["SANDBOX_NO_GAMEPADS", "SANDBOX_NO_INPUT_DEVICES"]
+
+# Evidence that isn't a number or a boolean can be a name, a serial or a path: `fact` leaves it out.
+EVIDENCE = {"object": {"label": "token", "value": "fact", "provenance": DROP}, "required": ["label"]}
 
 # The sentences DisplayCaps' link maths produce (displaycaps-link choose.rs, drm/link.rs). `{}` takes
 # numbers, units and format names only.
@@ -61,6 +61,7 @@ LINK_PHRASES = [
     "the sink has no FRL",
     "the driver has no FRL support",
     "whether the driver has FRL on is unknown",
+    "FRL is off in the driver (amdgpu on Linux {} turns FRL on only with dcfeaturemask bit 0x400)",
     "the GPU's highest FRL rate is unknown",
     "no FRL rate common to both ends",
     "{} carries {}, needs {}",
@@ -75,9 +76,8 @@ COMMON_DEFS = {
     "ProbeScope": DROP,
     "Evidence": EVIDENCE,
 }
-INPUTCAPS_DEFS = {**COMMON_DEFS, "DeviceId": ID, "DeviceName": "name",
-                  "FindingCode": {"enum": INPUTCAPS_CODES}}
-DISPLAYCAPS_DEFS = {**COMMON_DEFS, "EndpointId": ID, "FindingCode": {"enum": DISPLAYCAPS_CODES}}
+INPUTCAPS_DEFS = {**COMMON_DEFS, "DeviceId": ID, "DeviceName": "name"}
+DISPLAYCAPS_DEFS = {**COMMON_DEFS, "EndpointId": ID}
 
 # Members replaced, by (definition, member); "#" is the snapshot root. A dotted member reaches
 # into an inline object; "variant:<name>" removes a tagged variant.
@@ -94,6 +94,7 @@ COMMON_MEMBERS = {
     ("Hop", "label"): DROP,
     ("Loss", "detail"): DROP,
     ("Finding", "hint"): DROP,
+    ("EnvironmentInfo", "kernel"): {"value": "kernel"},
     ("CecDevice", "osd_name"): "text",
     ("CecDevice", "physical_address"): "cec_address",
 }
@@ -111,7 +112,7 @@ INPUTCAPS_MEMBERS = {
     ("IrReceiver", "lirc_node"): DROP,
     ("QuirkEffect", "device"): DROP,
     ("ShadowLink", "evidence"): DROP,
-    ("Origin", "virtual.creator"): DROP,
+    ("KeyboardInfo", "layout"): {"value": "layout"},
     ("ControllerMapping", "name"): DROP,  # the user's own mapping database can name it
     ("ControllerMapping", "mapping"): DROP,  # starts with the SDL GUID
     ("CorrelationId", "cec.physical_address"): "cec_address",
@@ -277,9 +278,27 @@ def envelope(fmt, summary_items_key, policies):
     }}
 
 
-def build(schema_path, fmt, producer, def_overrides, member_overrides, summary_key, policies, extra):
-    schema = json.loads(pathlib.Path(schema_path).read_text())
-    g = Gen(schema, def_overrides, member_overrides)
+def codes(rules):
+    """Every finding code a rule pack can raise."""
+    found = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            if isinstance(v.get("code"), str):
+                found.add(v["code"])
+            v = list(v.values())
+        if isinstance(v, list):
+            for x in v:
+                walk(x)
+
+    walk(rules)
+    return found
+
+
+def build(source, fmt, producer, def_overrides, member_overrides, summary_key, policies, extra, retired=()):
+    schema = source["schema"]
+    finding_codes = {"FindingCode": {"enum": sorted(codes(source["rules"]) | set(retired))}}
+    g = Gen(schema, {**def_overrides, **finding_codes}, member_overrides)
     snap = g.snapshot()
     g.define("Finding")
     g.check_overrides()
@@ -289,7 +308,8 @@ def build(schema_path, fmt, producer, def_overrides, member_overrides, summary_k
         "schema": "icereport.caps-allowlist/1",
         "format": fmt,
         "producer": producer,
-        "generated_from": f"{schema['$id']} {version}",
+        "generated_from": {"schema": schema["$id"], "version": version,
+                           "repository": f"https://github.com/{OWNER}/{source['library']}", "commit": source["commit"]},
         "schema_major": int(version.split(".")[0]),
         **extra,
         "wrapper": {
@@ -301,29 +321,91 @@ def build(schema_path, fmt, producer, def_overrides, member_overrides, summary_k
     }
 
 
-def main():
-    if len(sys.argv) != 3:
-        raise SystemExit(__doc__)
-    inputcaps, displaycaps = map(pathlib.Path, sys.argv[1:])
-    ic = build(inputcaps, "inputcaps-report-v1",
-               "InputCaps inc_snapshot_report_json, report format v1",
-               INPUTCAPS_DEFS, INPUTCAPS_MEMBERS, "devices",
-               ["serials", "bluetooth_addresses", "device_names"], {"device_index": ["snapshot", "devices"]})
-    # Summary entries: the members InputCaps' and DisplayCaps' report builders copy from the
-    # snapshot, under the same rules.
+def inputcaps(source):
+    ic = build(source, "inputcaps-report-v1", "InputCaps inc_snapshot_report_json, report format v1",
+               INPUTCAPS_DEFS, INPUTCAPS_MEMBERS, "devices", ["serials", "bluetooth_addresses", "device_names"],
+               {"device_index": ["snapshot", "devices"]}, INPUTCAPS_RETIRED_CODES)
+    # Summary entries: the members the libraries' report builders copy from the snapshot, under
+    # the same rules.
     dev = ic["defs"]["Device"]["device"]
     ic["root"]["object"]["summary"]["object"]["devices"] = {"array": {"device": {
         k: dev[k] for k in ("id", "class", "transport", "origin")} | {"name": ic["defs"]["DeviceIdentity"]["object"]["name"]}}}
-    dc = build(displaycaps, "displaycaps-report-v1",
-               "DisplayCaps dc_snapshot_report_json, report format v1",
+    return ic
+
+
+def displaycaps(source):
+    dc = build(source, "displaycaps-report-v1", "DisplayCaps dc_snapshot_report_json, report format v1",
                DISPLAYCAPS_DEFS, DISPLAYCAPS_MEMBERS, "endpoints", ["serials", "device_names"], {})
     ep = dc["defs"]["Endpoint"]["object"]
     dc["root"]["object"]["summary"]["object"]["endpoints"] = {"array": {"object": {
         k: ep[k] for k in ("id", "class", "connector", "status")} | {"model": {"value": "label"}}}}
-    for doc in (ic, dc):
-        path = ROOT / "spec/caps" / f"{doc['format']}.json"
-        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
-        print(f"{path.relative_to(ROOT)}: {len(doc['defs'])} definitions")
+    return dc
+
+
+LIBRARIES = {"inputcaps": inputcaps, "displaycaps": displaycaps}
+
+
+def fetch(library, ref):
+    def get(path):
+        url = f"https://raw.githubusercontent.com/{OWNER}/{library}/{ref}/{path}"
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return json.load(r)
+    return {"library": library, "commit": ref,
+            "schema": get(f"schema/{library}-snapshot-v1.schema.json"),
+            "rules": get(f"crates/{library}-rules/packs/rules-core.json")}
+
+
+def path_of(library):
+    return ROOT / "spec/caps" / f"{library}-report-v1.json"
+
+
+def text_of(doc):
+    return json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
+
+
+def pinned(library):
+    return json.loads(path_of(library).read_text())["generated_from"]["commit"]
+
+
+def rules_of(doc):
+    return {k: v for k, v in doc.items() if k != "generated_from"}
+
+
+def check():
+    stale = []
+    for library, make in LIBRARIES.items():
+        committed = path_of(library).read_text()
+        pin = pinned(library)
+        try:
+            if text_of(make(fetch(library, pin))) != committed:
+                stale.append(f"spec/caps/{library}-report-v1.json isn't what {library} {pin[:12]} gives")
+            if rules_of(make(fetch(library, "main"))) != rules_of(json.loads(committed)):
+                stale.append(f"{library}'s main branch has changed its schema or finding codes since {pin[:12]}: "
+                             "move the pin and review the new members")
+        except (SystemExit, KeyError, StopIteration, OSError) as e:
+            stale.append(f"{library}: couldn't be checked: {e!r}")
+    for s in stale:
+        print(f"::warning title=Caps allowlist::{s}")
+    if stale:
+        raise SystemExit(1)
+    print("caps allowlists: up to date with each library's main branch")
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["--check"]:
+        return check()
+    pins = {}
+    while args:
+        m = re.fullmatch(r"([a-z]+)=([0-9a-f]{40})", args[1]) if args[0] == "--pin" and len(args) > 1 else None
+        if not m or m[1] not in LIBRARIES:
+            raise SystemExit(__doc__)
+        pins[m[1]] = m[2]
+        args = args[2:]
+    for library, make in LIBRARIES.items():
+        doc = make(fetch(library, pins.get(library) or pinned(library)))
+        path_of(library).write_text(text_of(doc))
+        print(f"{path_of(library).relative_to(ROOT)}: {len(doc['defs'])} definitions")
 
 
 if __name__ == "__main__":

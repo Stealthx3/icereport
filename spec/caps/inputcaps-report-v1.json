@@ -2,7 +2,12 @@
  "schema": "icereport.caps-allowlist/1",
  "format": "inputcaps-report-v1",
  "producer": "InputCaps inc_snapshot_report_json, report format v1",
- "generated_from": "https://stealthx3.github.io/inputcaps/schema/inputcaps-snapshot-v1.schema.json 1.2.0",
+ "generated_from": {
+  "schema": "https://stealthx3.github.io/inputcaps/schema/inputcaps-snapshot-v1.schema.json",
+  "version": "1.2.0",
+  "repository": "https://github.com/Stealthx3/inputcaps",
+  "commit": "9eeb1acdb9e90428cae863d667448daf00f20d02"
+ },
  "schema_major": 1,
  "device_index": [
   "snapshot",
@@ -92,7 +97,8 @@
     "cec",
     "raw_input",
     "xinput",
-    "gaming_input"
+    "gaming_input",
+    "gameinput"
    ]
   },
   "AppliedQuirk": {
@@ -384,7 +390,8 @@
    "object": {
     "name": "label",
     "module": "label",
-    "fallback": "scalar"
+    "fallback": "scalar",
+    "version": "label"
    }
   },
   "EnvironmentInfo": {
@@ -395,7 +402,7 @@
      }
     },
     "kernel": {
-     "value": "label"
+     "value": "kernel"
     },
     "sandbox": {
      "value": {
@@ -449,10 +456,14 @@
       "IR_PROTOCOL_OFF",
       "LOW_BATTERY",
       "NODE_NO_ACCESS",
+      "SANDBOX_NO_GAMEPADS",
+      "SANDBOX_NO_INPUT_DEVICES",
       "SANDBOX_PERMISSION_MISSING",
+      "SEVERAL_INPUT_APIS",
       "SLOW_LINK",
       "STICK_DRIFT",
-      "UNMAPPED_CONTROLLER"
+      "UNMAPPED_CONTROLLER",
+      "XINPUT_SLOTS_EXCEEDED"
      ]
     },
     "severity": {
@@ -476,7 +487,7 @@
      "array": {
       "object": {
        "label": "token",
-       "value": "scalar",
+       "value": "fact",
        "provenance": "drop"
       },
       "required": [
@@ -585,7 +596,7 @@
   "KeyboardInfo": {
    "object": {
     "layout": {
-     "value": "label"
+     "value": "layout"
     },
     "analogue_switches": {
      "value": "scalar"
@@ -665,10 +676,14 @@
       "IR_PROTOCOL_OFF",
       "LOW_BATTERY",
       "NODE_NO_ACCESS",
+      "SANDBOX_NO_GAMEPADS",
+      "SANDBOX_NO_INPUT_DEVICES",
       "SANDBOX_PERMISSION_MISSING",
+      "SEVERAL_INPUT_APIS",
       "SLOW_LINK",
       "STICK_DRIFT",
-      "UNMAPPED_CONTROLLER"
+      "UNMAPPED_CONTROLLER",
+      "XINPUT_SLOTS_EXCEEDED"
      ]
     }
    }
@@ -748,7 +763,11 @@
         "via": {
          "ref": "VirtualVia"
         },
-        "creator": "drop"
+        "creator": {
+         "value": {
+          "ref": "Remapper"
+         }
+        }
        }
       }
      }

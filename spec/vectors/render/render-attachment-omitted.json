@@ -1,0 +1,85 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-attachment-omitted",
+  "kind": "render",
+  "description": "An attachment some details were left out of says at least how many, above its value; a field with nothing left out says nothing.",
+  "spec": [
+    "render.md#body",
+    "caps.md#omitted"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "ui",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 120
+      },
+      "fields": [
+        {
+          "id": "attach.inputcaps",
+          "class": "S2",
+          "status": "kept",
+          "value": {
+            "format": "inputcaps-report-v1",
+            "schema_version": "1.2.0"
+          },
+          "omitted": 3
+        },
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "The pad does nothing"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "token"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://api.github.com/repos/example-org/example-app/issues",
+        "headers": [
+          [
+            "accept",
+            "application/vnd.github+json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ],
+          [
+            "x-github-api-version",
+            "2022-11-28"
+          ]
+        ],
+        "body": "{\"body\":\"**ui report**, filed with icereport · 2 field(s)\\n\\nNothing was redacted.\\n\\n<details><summary>InputCaps report (<code>attach.inputcaps</code>)</summary>\\n\\n_Details left out: at least 3._\\n\\n```json\\n{\\\"format\\\":\\\"inputcaps-report-v1\\\",\\\"schema_version\\\":\\\"1.2.0\\\"}\\n```\\n\\n</details>\\n\\n<details><summary>User's description (<code>user.description</code>)</summary>\\n\\n```text\\nThe pad does nothing\\n```\\n\\n</details>\\n\",\"labels\":[\"icereport\",\"category:ui\"],\"title\":\"Example App: ui report\"}",
+        "secret": "github_token"
+      }
+    }
+  }
+}

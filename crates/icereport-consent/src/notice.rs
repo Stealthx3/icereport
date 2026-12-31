@@ -7,6 +7,7 @@ use crate::gate::ConnectorCaps;
 use crate::pack::{NOTICE_ELEMENTS, Resolved};
 use crate::util::{digest, obj};
 use icereport_core::json::{self, Value};
+use icereport_core::prepare::{DraftField, FieldStatus};
 use icereport_core::{Catalog, Request};
 use std::collections::BTreeMap;
 
@@ -64,6 +65,8 @@ const KEYS: &[&str] = &[
     "no_sale_or_share",
     "title.automated_decisions",
     "automated_decisions",
+    "attachment.omitted",
+    "attachment.summary_only",
 ];
 
 /// A string table (`icereport.strings/1`).
@@ -154,6 +157,27 @@ impl Strings {
         } else {
             Err(errs)
         }
+    }
+
+    /// What a preview says beside a kept attachment (spec/caps.md#omitted): that details were left
+    /// out, and that only the summary is included. Empty for any other field.
+    #[must_use]
+    pub fn attachment_notes(&self, field: &DraftField) -> Vec<String> {
+        let FieldStatus::Kept(value) = &field.status else {
+            return Vec::new();
+        };
+        let mut notes = Vec::new();
+        if field.omitted > 0 {
+            let n = field.omitted.to_string();
+            notes.push(self.get("attachment.omitted", &[("n", n.as_str())]));
+        }
+        if value.get("format").is_some()
+            && value.get("snapshot") == Some(&Value::Null)
+            && value.get("truncated") == Some(&Value::Bool(true))
+        {
+            notes.push(self.get("attachment.summary_only", &[]));
+        }
+        notes
     }
 
     /// The text for `key` with its `{name}` placeholders filled in one pass: a substituted value

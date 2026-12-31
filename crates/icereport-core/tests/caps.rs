@@ -46,12 +46,21 @@ fn prepare_report(field: &str, report: Value) -> Value {
 }
 
 fn prepare_with(field: &str, report: Value, max_bytes: i64, key: u8) -> Value {
-    let request = obj(vec![
-        ("schema", s("icereport.request/1")),
-        ("category", s("ui")),
-        (
-            "fields",
-            Value::Array(vec![obj(vec![
+    prepare_all(vec![(field, report)], max_bytes, 65_536, "warn", key)
+}
+
+/// Prepares several attachments in one report.
+fn prepare_all(
+    values: Vec<(&str, Value)>,
+    max_bytes: i64,
+    budget: i64,
+    policy: &str,
+    key: u8,
+) -> Value {
+    let fields = values
+        .iter()
+        .map(|(field, _)| {
+            obj(vec![
                 ("id", s(field)),
                 (
                     "purpose",
@@ -61,15 +70,17 @@ fn prepare_with(field: &str, report: Value, max_bytes: i64, key: u8) -> Value {
                     "params",
                     obj(vec![("max_bytes", Value::integer(max_bytes))]),
                 ),
-            ])]),
-        ),
-        ("budget", obj(vec![("max_bytes", Value::integer(65_536))])),
-        ("policy", s("warn")),
+            ])
+        })
+        .collect();
+    let request = obj(vec![
+        ("schema", s("icereport.request/1")),
+        ("category", s("ui")),
+        ("fields", Value::Array(fields)),
+        ("budget", obj(vec![("max_bytes", Value::integer(budget))])),
+        ("policy", s(policy)),
     ]);
-    let input = obj(vec![
-        ("request", request),
-        ("values", obj(vec![(field, report)])),
-    ]);
+    let input = obj(vec![("request", request), ("values", obj(values))]);
     let catalog = Catalog::standard().expect("catalog");
     let draft = prepare_input(input, &ReportKey::new([key; 32]), &catalog).expect("prepare");
     draft.to_json()
@@ -230,6 +241,12 @@ fn synthetic_caps_reports_leak_nothing() {
                 }
             }
         }
+        if let Some(want) = case.get("omitted").and_then(Value::as_safe_integer) {
+            let got = omitted(&draft, field);
+            if got != want {
+                failures.push(format!("{name}: {got} left out, want {want}"));
+            }
+        }
         for (p, rule) in heuristics(value) {
             failures.push(format!("{name}: {rule} at {p}"));
         }
@@ -338,7 +355,8 @@ fn unknown_members_never_pass_at_any_depth() {
     }
 }
 
-/// The draft counts what was left out, member by member, and nothing else about it.
+/// The draft counts what was left out, member by member, and nothing else about it. What the
+/// summary repeats from the snapshot counts once.
 #[test]
 fn the_draft_counts_left_out_members() {
     for (base, planted) in [
@@ -441,7 +459,7 @@ fn size_applies_after_the_rebuild_and_falls_back_to_the_summary() {
     let value = kept_value(&cut, field);
     assert_eq!(value.get("snapshot"), Some(&Value::Null));
     assert_eq!(value.get("truncated"), Some(&Value::Bool(true)));
-    assert_eq!(omitted(&cut, field), omitted(&full, field) + 1);
+    assert_eq!(omitted(&cut, field), omitted(&full, field));
     let ledger = cut.get("ledger").and_then(Value::as_array).expect("ledger");
     assert!(!ledger.is_empty());
     for e in ledger {
@@ -452,6 +470,113 @@ fn size_applies_after_the_rebuild_and_falls_back_to_the_summary() {
                 .is_some_and(is_placeholder)
         );
     }
+}
+
+/// A summary marked by nobody still says it was cut.
+#[test]
+fn a_summary_without_a_truncated_member_gets_one() {
+    let field = "attach.displaycaps";
+    let case = case("displaycaps.json");
+    let mut report = copy(case.get("report").expect("report"));
+    let Value::Object(members) = &mut report else {
+        panic!("a report is an object");
+    };
+    members.retain(|(k, _)| k != "truncated");
+    let draft = prepare_with(field, report, 4_000, 9);
+    let value = kept_value(&draft, field);
+    assert_eq!(value.get("snapshot"), Some(&Value::Null));
+    assert_eq!(value.get("truncated"), Some(&Value::Bool(true)));
+}
+
+/// Over the budget, `auto-trim` gives up snapshots before it drops an attachment.
+#[test]
+fn auto_trim_keeps_the_summary_before_it_drops_the_field() {
+    let field = "attach.displaycaps";
+    let case = case("displaycaps.json");
+    let report = || copy(case.get("report").expect("report"));
+    let run = |budget| prepare_all(vec![(field, report())], 60_000, budget, "auto-trim", 9);
+    let size = |d: &Value| {
+        d.get("budget")
+            .and_then(|b| b.get("payload_bytes"))
+            .and_then(Value::as_safe_integer)
+            .expect("payload_bytes")
+    };
+    let actions = |d: &Value| -> Vec<String> {
+        d.get("trimmed")
+            .and_then(Value::as_array)
+            .expect("trimmed")
+            .iter()
+            .filter_map(|t| t.get("action").and_then(Value::as_str))
+            .filter(|a| matches!(*a, "summary" | "drop"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let full = run(32_768);
+    assert!(actions(&full).is_empty());
+    let cut = run(size(&full) - 1);
+    assert_eq!(actions(&cut), ["summary"]);
+    let value = kept_value(&cut, field);
+    assert_eq!(value.get("snapshot"), Some(&Value::Null));
+    assert_eq!(value.get("truncated"), Some(&Value::Bool(true)));
+    for e in cut.get("ledger").and_then(Value::as_array).expect("ledger") {
+        let p = e.get("path").and_then(Value::as_str).expect("path");
+        assert!(!p.starts_with("/snapshot"), "{p}");
+    }
+    // The smallest budget a request can have; the summary alone is over it.
+    assert!(size(&cut) > 1_024);
+    let gone = run(1_024);
+    assert_eq!(actions(&gone), ["summary", "drop"]);
+    assert_eq!(dropped_reason(&gone), Some("trimmed"));
+}
+
+/// A capture's own numbers (`container1`) mean something only inside its report, so two reports
+/// in one draft don't join on them; a live id joins across both.
+#[test]
+fn numbers_from_replayed_captures_stay_inside_their_report() {
+    let ids = |id: &str| {
+        let report = |format: &str, list: &str, class: &str| {
+            json::parse(&format!(
+                r#"{{"format":"{format}","schema_version":"1.2.0","snapshot":{{"schema_version":"1.2.0","{list}":[{{"class":{class},"correlation":[{{"id":{{"kind":"pnp_container","id":{{"kind":"serial","redacted":"{id}"}}}},"confidence":"measured"}}]}}]}}}}"#
+            ))
+            .expect("json")
+        };
+        let gamepad = r#"{"state":"known","value":"gamepad","confidence":"measured"}"#;
+        let input = report("inputcaps-report-v1", "devices", gamepad);
+        let display = report("displaycaps-report-v1", "endpoints", r#""external""#);
+        let values = vec![
+            ("attach.inputcaps", input),
+            ("attach.displaycaps", display),
+        ];
+        let draft = prepare_all(values, 60_000, 65_536, "warn", 9);
+        ["attach.inputcaps", "attach.displaycaps"].map(|field| {
+            let list = if field == "attach.inputcaps" {
+                "devices"
+            } else {
+                "endpoints"
+            };
+            let at = format!("/snapshot/{list}/0/correlation/0/id/id");
+            let id = resolve(kept_value(&draft, field), &at).and_then(Value::as_str);
+            id.expect("a placeholder").to_owned()
+        })
+    };
+    for id in ["container1", "redacted-serial-1"] {
+        let [a, b] = ids(id);
+        assert!(is_placeholder(&a) && is_placeholder(&b));
+        assert_ne!(a, b, "{id}");
+    }
+    let [a, b] = ids("sha256:0badc0de0badc0de");
+    assert_eq!(a, b);
+}
+
+/// A value the library masked already holds nothing, so it isn't counted as left out.
+#[test]
+fn a_librarys_masked_values_are_not_counted() {
+    let report = json::parse(
+        r#"{"format":"displaycaps-report-v1","schema_version":"1.2.0","snapshot":{"schema_version":"1.2.0","endpoints":[{"class":"external","sink":{"identity":{"serial":{"kind":"serial","redacted":"redacted"}}}}]}}"#,
+    )
+    .expect("json");
+    let draft = prepare_report("attach.displaycaps", report);
+    assert_eq!(omitted(&draft, "attach.displaycaps"), 0);
 }
 
 /// Counts-only check of real library output (inside the lab guest only): every report in the

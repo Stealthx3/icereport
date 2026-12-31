@@ -2,7 +2,12 @@
  "schema": "icereport.caps-allowlist/1",
  "format": "displaycaps-report-v1",
  "producer": "DisplayCaps dc_snapshot_report_json, report format v1",
- "generated_from": "https://stealthx3.github.io/displaycaps/schema/displaycaps-snapshot-v1.schema.json 1.2.0",
+ "generated_from": {
+  "schema": "https://stealthx3.github.io/displaycaps/schema/displaycaps-snapshot-v1.schema.json",
+  "version": "1.2.0",
+  "repository": "https://github.com/Stealthx3/displaycaps",
+  "commit": "bf1661e8b01be0be53fa515fed9544c04a2953da"
+ },
  "schema_major": 1,
  "wrapper": {
   "confidence": [
@@ -247,6 +252,7 @@
     "gamescope",
     "weston",
     "xorg",
+    "dwm",
     "other"
    ]
   },
@@ -340,6 +346,11 @@
       "key": {
        "id": "ID"
       }
+     },
+     "pnp_container": {
+      "id": {
+       "id": "ID"
+      }
      }
     }
    }
@@ -392,7 +403,8 @@
   "DecodeApi": {
    "enum": [
     "va_api",
-    "vulkan_video"
+    "vulkan_video",
+    "d3d11"
    ]
   },
   "DecodeDevice": {
@@ -615,7 +627,7 @@
      }
     },
     "kernel": {
-     "value": "label"
+     "value": "kernel"
     },
     "sandbox": {
      "value": {
@@ -677,6 +689,7 @@
       "DECODE_SOFTWARE_ONLY",
       "DEVICE_PERMISSION_DENIED",
       "DYNAMIC_HDR_NO_PATH",
+      "EDID_MISSING",
       "FRL_DISABLED_BY_DRIVER",
       "HDR_AVAILABLE_NOT_ENABLED",
       "HDR_LUMINANCE_UNKNOWN",
@@ -713,7 +726,7 @@
      "array": {
       "object": {
        "label": "token",
-       "value": "scalar",
+       "value": "fact",
        "provenance": "drop"
       },
       "required": [
@@ -826,6 +839,7 @@
     "renderer",
     "compositor",
     "kms_driver",
+    "display_driver",
     "link",
     "sink",
     "sink_chain",
@@ -898,6 +912,7 @@
         }
        }
       },
+      "fallback": "scalar",
       "features": {
        "array": {
         "ref": "DriverFeature"
@@ -992,6 +1007,7 @@
          "the sink has no FRL",
          "the driver has no FRL support",
          "whether the driver has FRL on is unknown",
+         "FRL is off in the driver (amdgpu on Linux {} turns FRL on only with dcfeaturemask bit 0x400)",
          "the GPU's highest FRL rate is unknown",
          "no FRL rate common to both ends",
          "{} carries {}, needs {}"
@@ -1051,6 +1067,12 @@
        "value": {
         "ref": "HdrCapabilities"
        }
+      },
+      "hdr_available": {
+       "value": "scalar"
+      },
+      "composition_bit_depth": {
+       "value": "scalar"
       }
      },
      "decode": {
@@ -1141,6 +1163,7 @@
       "DECODE_SOFTWARE_ONLY",
       "DEVICE_PERMISSION_DENIED",
       "DYNAMIC_HDR_NO_PATH",
+      "EDID_MISSING",
       "FRL_DISABLED_BY_DRIVER",
       "HDR_AVAILABLE_NOT_ENABLED",
       "HDR_LUMINANCE_UNKNOWN",
@@ -1261,7 +1284,11 @@
     "wayland_color_managed",
     "wayland",
     "x11",
-    "direct_kms"
+    "direct_kms",
+    "dxgi_flip_hdr",
+    "dxgi_flip",
+    "dxgi_exclusive_fullscreen",
+    "gdi"
    ]
   },
   "QuantRange": {
@@ -1343,7 +1370,8 @@
       "ref": "Loss"
      }
     },
-    "unverified": "drop"
+    "unverified": "drop",
+    "changes_desktop_mode": "scalar"
    }
   },
   "RedactionMode": {
@@ -1388,6 +1416,7 @@
       "the sink has no FRL",
       "the driver has no FRL support",
       "whether the driver has FRL on is unknown",
+      "FRL is off in the driver (amdgpu on Linux {} turns FRL on only with dcfeaturemask bit 0x400)",
       "the GPU's highest FRL rate is unknown",
       "no FRL rate common to both ends",
       "{} carries {}, needs {}"

@@ -36,7 +36,7 @@ Each requirement comes from a finding in IceSuite's Caps refinement pass 1 (30 D
 
 ## Implementation {#implementation}
 
-Built 31 Dec 2026 (PLAN 4.6): attachments are rebuilt from per-format allowlists ([`spec/caps.md`](../spec/caps.md)), identifiers are re-keyed per report, and the full JSON scrub runs over what is left. Tested against a synthetic corpus in the shape of InputCaps 1.1 and 1.2 and DisplayCaps 1.2 (`crates/icereport-core/tests/caps.rs`, `tools/gen_caps_corpus.py`).
+Built 31 Dec 2026 (PLAN 4.6): attachments are rebuilt from per-format allowlists ([`spec/caps.md`](../spec/caps.md)), identifiers are re-keyed per report, and the full JSON scrub runs over what is left. Tested against a synthetic corpus in the shape of InputCaps 1.1 and 1.2 and DisplayCaps 1.2, Linux and Windows (`crates/icereport-core/tests/caps.rs`, `tools/gen_caps_corpus.py`).
 
 | Id | How |
 | --- | --- |
