@@ -277,7 +277,7 @@ fn client_markdown_is_refused() {
 fn left_out_details_are_printed_by_the_relay() {
     let r = relay(false, false);
     let body = relay_body("render-attachment-omitted-relay");
-    let mut job = r.accept(body.as_bytes(), "c1", NOW).unwrap();
+    let job = r.accept(body.as_bytes(), "c1", NOW).unwrap();
     let (_, create) = call(job.start());
     let posted = json::parse(create.body.as_deref().unwrap()).unwrap();
     let text = posted.get("body").and_then(Value::as_str).unwrap();
