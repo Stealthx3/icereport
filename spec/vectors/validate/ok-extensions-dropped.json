@@ -7,7 +7,7 @@
     "request.md#normalized-form"
   ],
   "requires": {
-    "catalog": "1.0.0"
+    "catalog": "1.1.0"
   },
   "input": {
     "request": {

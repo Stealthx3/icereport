@@ -1,0 +1,111 @@
+{
+  "schema": "icereport.caps-allowlist/1",
+  "format": "displaycaps-report-v1",
+  "producer": "DisplayCaps dc_snapshot_report_json, report format v1, snapshot schema 1.1 and 1.2",
+  "defs": {
+    "availability": {"object": {"state": "token", "reason": "token"}},
+    "loss": {"object": {"kind": "token", "finding": "token"}},
+    "finding": {"object": {
+      "code": "token", "severity": "token", "confidence": "token",
+      "endpoint": {"id": "ID"}, "presentation_path": "token", "hop": "token",
+      "evidence": {"array": {"object": {"label": "token", "value": "scalar"}, "required": ["label"]}}
+    }},
+    "identity": {"object": {
+      "manufacturer_id": {"value": "token"}, "manufacturer_name": {"value": "text"},
+      "product_code": {"value": "scalar"}, "model_name": {"value": "text"},
+      "serial": {"id": "ID"}, "sink_key": {"value": {"id": "ID"}}
+    }},
+    "correlation": {"object": {
+      "confidence": "token",
+      "id": {"tagged": {"tag": "kind", "variants": {
+        "drm_connector": {"name": "token"},
+        "kms_connector": {"card": "token", "id": "scalar"},
+        "kms_crtc": {"card": "token", "id": "scalar"},
+        "wl_output": {"name": "token"},
+        "randr_output": {"name": "token"},
+        "mutter_monitor": {"connector": "token", "vendor": "token", "product": "text", "serial": {"id": "ID"}},
+        "sink_key": {"key": {"id": "ID"}}
+      }}}
+    }, "required": ["id"]},
+    "cec_bus": {"value": {"object": {
+      "adapter": "token", "physical_address": "cec_address", "own_logical_addresses": "tech",
+      "devices": {"array": {"object": {
+        "logical_address": "scalar", "device_type": "token", "physical_address": "cec_address",
+        "osd_name": "text", "vendor_id": "token", "vendor": "text", "power_status": "token",
+        "cec_version": "token"
+      }}}
+    }}},
+    "ddc": {"value": {"object": {
+      "bus": "token", "bus_matched_by_edid": "scalar", "features": "tech",
+      "capabilities": {"value": {"object": {
+        "model": "text", "display_type": "token", "mccs_version": "token", "commands": "tech", "features": "tech"
+      }}}
+    }}},
+    "layer": {"object": {
+      "layer": "token", "availability": {"ref": "availability"}, "caps": "tech",
+      "detail": {"tagged": {"tag": "layer", "variants": {
+        "host_hardware": "tech", "kernel_driver": "tech", "kms": "tech", "link": "tech",
+        "compositor": "tech", "decode": "tech",
+        "sink_chain": {"ddc": {"ref": "ddc"}, "cec": {"ref": "cec_bus"}}
+      }}}
+    }},
+    "endpoint": {"object": {
+      "id": {"id": "ID"}, "class": "token", "connector": "tech", "status": "tech",
+      "correlation": {"array": {"ref": "correlation"}},
+      "sink": {"object": {
+        "identity": {"ref": "identity"}, "edid": "tech", "video": "tech", "link": "tech",
+        "chain": {"value": {"array": {"object": {
+          "kind": "token", "identity": {"ref": "identity"}, "confidence": "token"
+        }}}},
+        "quirks": {"array": {"object": {"id": "token", "effects": "tech"}, "required": ["id"]}}
+      }},
+      "layers": {"array": {"ref": "layer"}},
+      "effective": "tech",
+      "paths": {"array": {"object": {
+        "presentation_path": "token", "content": "tech", "bottleneck": "scalar",
+        "hops": {"array": {"object": {
+          "kind": "token", "format": "tech", "rate_kbps": "tech", "ceiling_kbps": "tech",
+          "losses": {"array": {"ref": "loss"}}
+        }}}
+      }}}
+    }},
+    "snapshot": {"object": {
+      "schema_version": "token", "generation": "scalar",
+      "source": {"object": {"kind": "token"}},
+      "redaction": "tech",
+      "layers": {"array": {"object": {"layer": "token", "availability": {"ref": "availability"}}}},
+      "environment": {"object": {
+        "os": "tech", "kernel": "tech",
+        "sandbox": {"value": {"object": {
+          "kind": "token", "granted": "tech", "connected": "tech",
+          "missing": {"array": {"object": {"permission": "token", "layers": "tech", "required": "scalar"}}}
+        }}},
+        "session": {"value": {"object": {
+          "kind": "token", "protocols": "tech",
+          "compositor": {"object": {"kind": "token", "name": "token", "version": "token"}}
+        }}},
+        "graphics_driver": {"value": {"object": {"origin": "token"}}}
+      }},
+      "endpoints": {"array": {"ref": "endpoint"}},
+      "content": "tech",
+      "recommendations": {"array": {"object": {
+        "endpoint": {"id": "ID"}, "presentation_path": "token", "mode": "tech", "color_format": "token",
+        "bit_depth": "scalar", "hdr": "token", "target_peak_nits": "scalar",
+        "compromises": {"array": {"ref": "loss"}}
+      }}},
+      "findings": {"array": {"ref": "finding"}}
+    }}
+  },
+  "root": {"object": {
+    "format": "token", "library_version": "token", "schema_version": "token", "generation": "scalar",
+    "redaction": "tech",
+    "summary": {"object": {
+      "endpoints": {"array": {"object": {
+        "id": {"id": "ID"}, "class": "token", "connector": "tech", "status": "tech", "model": {"value": "text"}
+      }}},
+      "findings": {"array": {"ref": "finding"}}
+    }},
+    "snapshot": {"ref": "snapshot"},
+    "truncated": "scalar"
+  }}
+}

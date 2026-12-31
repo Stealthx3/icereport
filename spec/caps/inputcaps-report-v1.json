@@ -1,0 +1,102 @@
+{
+  "schema": "icereport.caps-allowlist/1",
+  "format": "inputcaps-report-v1",
+  "producer": "InputCaps inc_snapshot_report_json, report format v1, snapshot schema 1.1 and 1.2",
+  "defs": {
+    "availability": {"object": {"state": "token", "reason": "token"}},
+    "loss": {"object": {"kind": "token", "finding": "token"}},
+    "finding": {"object": {
+      "code": "token", "severity": "token", "confidence": "token",
+      "device": {"id": "ID"}, "related": {"array": {"id": "ID"}},
+      "app_api": "token", "layer": "token",
+      "evidence": {"array": {"object": {"label": "token", "value": "scalar"}, "required": ["label"]}}
+    }},
+    "origin": {"either": ["token", {"object": {"virtual": {"object": {"via": "token"}}}}]},
+    "cec_device": {"object": {
+      "logical": "tech", "physical_address": "cec_address", "osd_name": "text",
+      "vendor_id": "token", "vendor": "text"
+    }},
+    "cec_adapter": {"object": {
+      "node": "token", "driver": "token", "physical_address": "cec_address",
+      "logical_addresses": "tech", "rc_capable": "scalar", "rc_passthrough": "scalar",
+      "rc_device": "token", "devices": {"array": {"ref": "cec_device"}}
+    }},
+    "correlation": {"object": {
+      "confidence": "token",
+      "id": {"tagged": {"tag": "kind", "variants": {
+        "hid": {"name": "token"},
+        "usb": {"port": "token"},
+        "bluetooth": {"address": {"id": "MAC"}},
+        "cec": {"physical_address": "cec_address"},
+        "pnp_container": {"id": {"id": "ID"}}
+      }}}
+    }, "required": ["id"]},
+    "device": {"device": {
+      "id": {"id": "ID"},
+      "class": "tech", "other_classes": "tech", "origin": {"ref": "origin"}, "transport": "tech",
+      "identity": {"object": {
+        "bustype": "tech", "vendor": "tech", "product": "tech", "version": "tech",
+        "name": {"value": "name"}, "uniq": {"id": "ID"}, "sdl_guid": "token"
+      }},
+      "nodes": {"array": {"object": {
+        "kind": "token", "role": "token", "access": {"ref": "availability"}, "capabilities": "tech"
+      }}},
+      "driver": "tech", "hid": "tech", "mapping": "tech", "leds": "tech", "battery": "tech",
+      "link": "tech", "keyboard": "tech", "drift": "tech",
+      "ir": {"value": {"object": {
+        "rc": "token", "driver": "token", "keymap": "token",
+        "protocols_available": "tech", "protocols_enabled": "tech"
+      }}},
+      "quirks": {"array": {"object": {"id": "token", "effects": "tech"}, "required": ["id"]}},
+      "shadow_of": {"object": {"device": {"id": "ID"}, "confidence": "token"}, "required": ["device"]},
+      "correlation": {"array": {"ref": "correlation"}},
+      "layers": {"array": {"object": {"layer": "token", "availability": {"ref": "availability"}}}},
+      "paths": {"array": {"object": {
+        "app_api": "token",
+        "hops": {"array": {"object": {
+          "layer": "token", "availability": {"ref": "availability"}, "losses": {"array": {"ref": "loss"}}
+        }}},
+        "reaches_app": {"ref": "availability"},
+        "duplicates": {"array": {"id": "ID"}}
+      }}}
+    }},
+    "sandbox": {"value": {"object": {
+      "kind": "token", "granted": "tech", "connected": "tech",
+      "missing": {"array": {"object": {
+        "permission": "token", "layers": "tech", "required": "scalar", "hides": {"array": {"id": "ID"}}
+      }}}
+    }}},
+    "snapshot": {"object": {
+      "schema_version": "token", "library_version": "token", "generation": "scalar",
+      "source": {"object": {"kind": "token"}},
+      "redaction": "tech",
+      "layers": {"array": {"object": {"layer": "token", "availability": {"ref": "availability"}}}},
+      "environment": {"object": {
+        "os": "tech", "kernel": "tech", "sandbox": {"ref": "sandbox"},
+        "session": {"value": {"object": {"session_type": "token", "active": "scalar", "gamescope": "scalar"}}}
+      }},
+      "remappers": "tech",
+      "remotes": {"object": {
+        "lirc": {"value": {"object": {
+          "running": "scalar", "driver": "token", "remotes": {"array": {"object": {"codes": "scalar"}}}
+        }}},
+        "cec": {"value": {"array": {"ref": "cec_adapter"}}}
+      }},
+      "devices": {"array": {"ref": "device"}},
+      "findings": {"array": {"ref": "finding"}}
+    }}
+  },
+  "root": {"object": {
+    "format": "token", "library_version": "token", "schema_version": "token", "generation": "scalar",
+    "redaction": "tech",
+    "summary": {"object": {
+      "devices": {"array": {"device": {
+        "id": {"id": "ID"}, "class": "tech", "name": {"value": "name"}, "transport": "tech",
+        "origin": {"ref": "origin"}
+      }}},
+      "findings": {"array": {"ref": "finding"}}
+    }},
+    "snapshot": {"ref": "snapshot"},
+    "truncated": "scalar"
+  }}
+}

@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""Writes the synthetic Caps intake corpus (crates/icereport-core/tests/caps/*.json).
+
+Each case is a report in the shape InputCaps or DisplayCaps 1.1 and 1.2 export
+(`inc_snapshot_report_json`, `dc_snapshot_report_json`), built from their published
+schemas, with a canary in every place an identifier, a name, a path or free text can
+appear. Every value is synthetic. `canaries` must not survive the intake; `survivors`
+must (the technical facts a report exists for); `joins` lists pairs of paths that must
+carry the same placeholder (one device seen twice in one report).
+
+Run: python3 tools/gen_caps_corpus.py
+"""
+
+import json
+import pathlib
+
+OUT = pathlib.Path(__file__).resolve().parent.parent / "crates/icereport-core/tests/caps"
+T = 1795262765032  # a read time: timestamps must not survive either
+
+
+def prov(layer, source):
+    return {"layer": layer, "source": source, "read_at_ms": T}
+
+
+def known(value, layer="device", source=None, confidence="measured"):
+    return {"state": "known", "value": value, "confidence": confidence,
+            "provenance": prov(layer, source or {"kind": "file", "path": "/sys/class/canaryuser/x"})}
+
+
+def unknown(reason, detail):
+    return {"state": "unknown", "reason": reason, "detail": detail}
+
+
+def avail(state="read"):
+    return {"state": state}
+
+
+# --- InputCaps ---------------------------------------------------------------------------
+
+BT_CLEAR = "00:00:5E:00:53:2A"        # documentation range (RFC 7042)
+BT_HASH = "sha256:c0ffee00c0ffee01"
+BT_ID = "input:bluetooth-c0ffee00c0ffee01/054c:0ce6"
+USB_ID = "input:usb-1-4/045e:0b12"
+WIN_ID = "input:win-0badc0de0badc0de/045e:0b13"
+WIN_BT_ID = "input:win-0badc0de0badc0df/054c:0ce6"
+CONTAINER = "0badc0de-1b4d-4c8e-9a7f-2d3e4f5a6b7c"
+WIN_SERIAL_HASH = "sha256:5e7a10000badc0de"
+BT_NAME = "Canary Controller of Zephyrine"
+APP_ID = "org.example.CanaryApp"
+
+
+def evdev(path):
+    return {"kind": "evdev", "path": path, "role": "primary", "access": avail(),
+            "capabilities": known({"event_types": ["key", "abs"], "keys": 17,
+                                   "abs_axes": ["x", "y", "rx", "ry"], "rel_axes": [], "ff_effects": ["rumble"],
+                                   "properties": [], "abs_info": [{"axis": "x", "min": -32768, "max": 32767,
+                                                                   "fuzz": 16, "flat": 128, "resolution": 0}],
+                                   "repeat": None})}
+
+
+def finding(code, device, evidence_value, related=()):
+    return {"code": code, "severity": "warning", "device": device, "related": list(related),
+            "app_api": "sdl", "layer": "mapping", "confidence": "inferred",
+            "evidence": [{"label": "d.mapping.state", "value": "unmapped",
+                          "provenance": prov("mapping", {"kind": "derived", "from": "the SDL database"})},
+                         {"label": "d.identity.name", "value": evidence_value,
+                          "provenance": prov("device", {"kind": "file", "path": "/sys/devices/canaryuser"})}],
+            "hint": {"text": f"run as canaryuser: flatpak override --device=all {APP_ID}", "distro_family": "debian"}}
+
+
+def input_device(id, transport, bustype, name, uniq, correlation, nodes, origin="physical"):
+    return {
+        "id": id, "class": known("gamepad"), "other_classes": [], "origin": origin,
+        "identity": {"bustype": known(bustype), "vendor": known(0x054C if "054c" in id else 0x045E),
+                     "product": known(0x0CE6), "version": known(0x8111), "name": known({"plain": name}),
+                     "uniq": uniq, "sdl_guid": "050000004c050000e60c000000810000"},
+        "transport": known(transport),
+        "nodes": nodes,
+        "driver": known({"name": "playstation", "module": "hid_playstation", "fallback": False}),
+        "hid": known({"applications": ["gamepad"], "reports": [{"kind": "input", "id": 1, "bytes": 64}],
+                      "vendor_defined": False}),
+        "mapping": known({"state": "mapped", "source": "bundled", "matched": "exact",
+                          "name": "PS5 Controller", "mapping": "050000004c050000e60c000000810000,PS5 Controller,a:b0"}),
+        "leds": known([{"name": "input17:rgb:indicator", "color": "rgb", "function": "indicator", "max_brightness": 255}]),
+        "battery": known({"capacity_percent": 80, "capacity_level": None, "status": "discharging", "present": True},
+                         source={"kind": "file", "path": f"/sys/class/power_supply/ps-controller-battery-{BT_CLEAR.lower()}"}),
+        "link": known({"usb_speed_mbps": None, "polling_interval_us": 1000, "max_report_rate_hz": 1000}),
+        "keyboard": None,
+        "ir": None,
+        "drift": known([{"axis": "x", "center": 0, "rest": 210, "flat": 128, "fuzz": 16,
+                         "offset_percent": 1, "sampled": True, "drifting": False}]),
+        "quirks": [{"id": "ds5-bt-rumble", "description": "rumble off over Bluetooth, set by canaryuser",
+                    "origin": "/opt/canarytree/quirks", "reference": "https://example.com/canary-issue",
+                    "effects": [{"effect": "disable_feature", "driver": "playstation", "module": None},
+                                {"effect": "note", "text": "canaryuser wrote this"}]}],
+        "shadow_of": None,
+        "correlation": correlation,
+        "layers": [{"layer": "device", "availability": avail()},
+                   {"layer": "kernel_driver", "availability": {"state": "unknown", "reason": "permission_denied",
+                                                               "detail": "/dev/input/event17 is root-only for canaryuser"}}],
+        "paths": [{"app_api": "sdl", "hops": [{"layer": "nodes", "label": "/dev/input/event17", "availability": avail(),
+                                               "losses": [{"kind": "blocked", "detail": "canaryuser lacks access",
+                                                           "finding": "INC-ACCESS-001"}]}],
+                   "reaches_app": avail(), "duplicates": [USB_ID]}],
+    }
+
+
+def inputcaps_linux():
+    bt = input_device(
+        BT_ID, "bluetooth", 5, BT_NAME, {"kind": "bluetooth_address", "clear": BT_CLEAR},
+        [{"id": {"kind": "sysfs", "path": "/sys/devices/virtual/misc/uhid/canarynode"}, "confidence": "measured"},
+         {"id": {"kind": "hid", "name": "hidraw-dualsense"}, "confidence": "measured"},
+         {"id": {"kind": "bluetooth", "address": {"kind": "bluetooth_address", "clear": BT_CLEAR.lower()}},
+          "confidence": "measured"}],
+        [evdev("/dev/input/event17")])
+    usb = input_device(
+        USB_ID, "usb", 3, "ExampleCo Pad Pro", {"kind": "serial", "clear": "CNRYUSB55501"},
+        [{"id": {"kind": "usb", "port": "1-4"}, "confidence": "measured"}],
+        [evdev("/dev/input/event9")],
+        origin={"virtual": {"via": "uinput", "creator": "canary-remapper-proc"}})
+    usb["shadow_of"] = {"device": BT_ID, "confidence": "inferred", "evidence": "same name as Canary Controller of Zephyrine"}
+    snapshot = {
+        "schema_version": "1.1.0", "library_version": "1.1.0", "generation": 3, "taken_at_ms": T,
+        "source": {"kind": "live", "name": "canaryuser-desktop"},
+        "scope": {"device_classes": {"select": "all"}, "devices": {"select": "only", "items": [BT_ID, USB_ID]},
+                  "layers": {"select": "all"}, "fields": {"select": "all"}, "app_apis": {"select": "all"}},
+        "redaction": {"serials": "keep", "bluetooth_addresses": "keep", "device_names": "keep"},
+        "layers": [{"layer": "environment", "availability": avail()}],
+        "environment": {
+            "os": known({"id": "debian", "version_id": "13", "family": "debian"}, "environment"),
+            "kernel": known("6.12.48+deb13-amd64", "environment"),
+            "sandbox": known({"kind": "flatpak", "granted": ["devices"],
+                              "missing": [{"permission": "input", "layers": ["nodes"], "required": True,
+                                           "fix": f"flatpak override --user --device=input {APP_ID}",
+                                           "hides": [USB_ID]}]}, "environment"),
+            "session": known({"seat": "seat-canary", "session_type": "wayland", "active": True, "gamescope": False},
+                             "seat", {"kind": "dbus_property", "service": "org.freedesktop.login1",
+                                      "path": "/org/freedesktop/login1/session/canaryuser",
+                                      "interface": "org.freedesktop.login1.Session", "property": "Type"}),
+        },
+        "remappers": [{"remapper": "steam_input", "info": known({"running": True, "version": "1.0"}, "remapper")}],
+        "remotes": {
+            "lirc": known({"running": True, "socket": "/run/canarytree/lircd", "driver": "default",
+                           "device": "/dev/lirc0",
+                           "remotes": [{"name": "Canary Living Room", "codes": 44,
+                                        "file": "/opt/canarytree/lircd.conf.d/canary.conf"}]}, "remapper"),
+            "cec": known([{"node": "cec0", "driver": "cec-gpio", "physical_address": "1.0.0.0",
+                           "logical_addresses": [{"address": 4, "device_type": "playback"}],
+                           "rc_capable": True, "rc_passthrough": True, "rc_device": "rc1",
+                           "devices": [{"logical": {"address": 0, "device_type": "tv"}, "physical_address": "0.0.0.0",
+                                        "osd_name": "Living Room TV", "vendor_id": "0x0000f0", "vendor": "ExampleCo"}],
+                           "skipped": "canaryuser's adapter is busy"}], "remapper"),
+        },
+        "devices": [bt, usb],
+        "findings": [finding("INC-MAP-002", BT_ID, BT_NAME, related=[USB_ID])],
+    }
+    summary = [{"id": d["id"], "class": d["class"], "name": d["identity"]["name"], "transport": d["transport"],
+                "origin": d["origin"]} for d in snapshot["devices"]]
+    report = {"format": "inputcaps-report-v1", "library_version": "1.1.0", "schema_version": "1.1.0",
+              "generation": 3, "redaction": {"serials": "hash", "bluetooth_addresses": "hash", "device_names": "mask"},
+              "summary": {"devices": summary, "findings": snapshot["findings"]},
+              "snapshot": snapshot, "truncated": False}
+    return {
+        "description": "InputCaps 1.1 on Linux: a Bluetooth pad left in the clear, a virtual USB pad, LIRC and CEC",
+        "field": "attach.inputcaps",
+        "canaries": [BT_CLEAR, BT_CLEAR.lower(), "c0ffee00c0ffee01", "CNRYUSB55501", BT_NAME, APP_ID, "canaryuser",
+                     "event17", "event9", "Canary Living Room", "canary-remapper-proc", "seat-canary", "canary-issue",
+                     "canarynode", "canarytree", "1.0.0.0", "0.0.0.0", str(T)],
+        "survivors": ["gamepad", "hid_playstation", "Living Room TV", "ExampleCo Pad Pro", "6.12.48+deb13-amd64",
+                      "INC-MAP-002", "ds5-bt-rumble", "hidraw-dualsense", "steam_input"],
+        "joins": [["/snapshot/devices/0/identity/uniq", "/snapshot/devices/0/correlation/1/id/address"],
+                  ["/summary/devices/0/id", "/snapshot/devices/0/id"],
+                  ["/snapshot/devices/1/id", "/snapshot/devices/0/paths/0/duplicates/0"],
+                  ["/snapshot/devices/0/id", "/snapshot/findings/0/device"]],
+        "numbers": {"/snapshot/remotes/cec/value/0/physical_address": 4096,
+                    "/snapshot/remotes/cec/value/0/devices/0/physical_address": 0},
+        "report": report,
+    }
+
+
+def inputcaps_windows():
+    pad = input_device(
+        WIN_ID, "usb", 3, "ExampleCo Pad Pro", {"kind": "serial", "redacted": WIN_SERIAL_HASH},
+        [{"id": {"kind": "pnp_container", "id": {"kind": "serial", "clear": CONTAINER}}, "confidence": "measured"},
+         {"id": {"kind": "usb", "port": "Port_#0004.Hub_#0001"}, "confidence": "measured"}],
+        [{"kind": "hidraw", "path": "\\\\?\\HID#VID_045E&PID_0B13#7&CNRYINST01&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+          "role": "primary", "access": avail(), "capabilities": None}])
+    bt = input_device(
+        WIN_BT_ID, "bluetooth", 5, BT_NAME, {"kind": "bluetooth_address", "redacted": BT_HASH},
+        [{"id": {"kind": "pnp_container", "id": {"kind": "serial", "redacted": "sha256:0badc0de0badc0df"}},
+          "confidence": "measured"},
+         {"id": {"kind": "bluetooth", "address": {"kind": "bluetooth_address", "redacted": BT_HASH}},
+          "confidence": "measured"}],
+        [])
+    snapshot = {
+        "schema_version": "1.2.0", "library_version": "1.2.0", "generation": 1, "taken_at_ms": T,
+        "source": {"kind": "live"}, "redaction": {"serials": "hash", "bluetooth_addresses": "hash", "device_names": "mask"},
+        "layers": [], "environment": {"os": known({"id": "windows", "version_id": "10.0.26100", "family": "windows"}, "environment"),
+                                      "kernel": known("10.0.26100", "environment"),
+                                      "sandbox": known({"kind": "none"}, "environment"), "session": None},
+        "remappers": [], "remotes": None, "devices": [pad, bt],
+        "findings": [finding("INC-XINPUT-001", WIN_ID, "\\\\?\\HID#VID_045E&PID_0B13#7&CNRYINST01")],
+    }
+    summary = [{"id": d["id"], "class": d["class"], "name": d["identity"]["name"], "transport": d["transport"],
+                "origin": d["origin"]} for d in snapshot["devices"]]
+    return {
+        "description": "InputCaps 1.2 on Windows: hashed serials and addresses, a pnp_container id in the clear",
+        "field": "attach.inputcaps",
+        "canaries": ["0badc0de", CONTAINER, "5e7a10000badc0de", "c0ffee00c0ffee01", "CNRYINST01", BT_NAME, "canaryuser"],
+        "survivors": ["windows", "10.0.26100", "ExampleCo Pad Pro", "INC-XINPUT-001"],
+        "joins": [["/snapshot/devices/1/identity/uniq", "/snapshot/devices/1/correlation/1/id/address"]],
+        "numbers": {},
+        "report": {"format": "inputcaps-report-v1", "library_version": "1.2.0", "schema_version": "1.2.0",
+                   "generation": 1, "redaction": snapshot["redaction"],
+                   "summary": {"devices": summary, "findings": snapshot["findings"]},
+                   "snapshot": snapshot, "truncated": False},
+    }
+
+
+# --- DisplayCaps -------------------------------------------------------------------------
+
+MON_SERIAL = "CNRY-MON-SN-88"
+MON_HASH = "sha256:feedface00000001"
+WIN_EP = "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352"
+
+
+def identity(serial):
+    return {"manufacturer_id": known("EXC", "sink_chain"), "manufacturer_name": unknown("not_exposed", "canaryuser"),
+            "product_code": known(4660, "sink_chain"), "model_name": known("ExampleCo View 27", "sink_chain"),
+            "serial": serial, "sink_key": known("EXC-1234-feedface00000001", "sink_chain")}
+
+
+def displaycaps():
+    linux = {
+        "id": "card1-HDMI-A-1", "class": "external", "connector": known("hdmi", "host_hardware"),
+        "status": known("connected", "kms"), "name": None,
+        "correlation": [{"id": {"kind": "drm_connector", "name": "card1-HDMI-A-1"}, "confidence": "measured"},
+                        {"id": {"kind": "kms_connector", "card": "card1", "id": 98}, "confidence": "measured"},
+                        {"id": {"kind": "sink_key", "key": "EXC-1234-feedface00000001"}, "confidence": "measured"},
+                        {"id": {"kind": "mutter_monitor", "connector": "HDMI-1", "vendor": "EXC",
+                                "product": "ExampleCo View 27", "serial": {"kind": "serial", "redacted": MON_HASH}},
+                         "confidence": "measured"}],
+        "sink": {"identity": identity({"kind": "serial", "clear": MON_SERIAL}),
+                 "edid": known({"version": "1.4", "length": 256, "extensions": ["cta-861"], "checksums_valid": True,
+                                "manufactured": "2024-w12", "interface": "hdmi_a", "range_limits": None,
+                                "raw": "AP///////wAQrBJ0Q05SWQ==", "bytes": "00ffffffffffff0010ac1274434e5259"}, "sink_chain"),
+                 "video": {"modes": known([{"width": 3840, "height": 2160, "refresh_millihz": 60000, "interlaced": False,
+                                            "timing": None, "vic": 97, "hdmi_vic": None, "preferred": True,
+                                            "ycbcr420": "also", "sources": ["edid"]}], "sink_chain"),
+                           "vrr": None, "color_formats": None, "hdr": None, "colorimetry": None,
+                           "quantization": None, "link": None, "decode": None},
+                 "link": known({"max_tmds_character_rate_khz": 600000, "max_frl": None, "max_dp": None,
+                                "dsc": None, "allm": True, "max_bpc": 12}, "sink_chain"),
+                 "chain": known([{"kind": "avr", "identity": identity({"kind": "serial", "clear": "CNRY-AVR-SN-21"}),
+                                  "confidence": "inferred", "evidence": "canaryuser's receiver"}], "sink_chain"),
+                 "quirks": [{"id": "exc-hdr-peak", "description": "set by canaryuser", "origin": "bundled",
+                             "reference": None, "effects": [{"effect": "max_luminance", "nits": 400},
+                                                            {"effect": "note", "text": "canaryuser"}]}]},
+        "layers": [
+            {"layer": "host_hardware", "availability": avail(), "caps": {},
+             "detail": {"layer": "host_hardware", "gpu": known({"card": "card1", "pci_vendor": 4098, "pci_device": 29695,
+                                                                "pci_slot": "0000:03:00.0", "vendor_name": "ExampleCo Graphics",
+                                                                "driver": "amdgpu"}, "host_hardware"),
+                        "connector_index": 1}},
+            {"layer": "decode", "availability": avail(), "caps": {},
+             "detail": {"layer": "decode", "devices": [{"api": "vaapi", "render_node": "/dev/dri/renderD128", "card": "card1",
+                                                        "kernel_driver": "amdgpu", "name": "Canary GPU of canaryuser",
+                                                        "driver": "radeonsi", "drives_endpoint": True,
+                                                        "profiles": known([], "decode"), "driver_gap": None}]}},
+            {"layer": "sink_chain", "availability": avail(), "caps": {},
+             "detail": {"layer": "sink_chain",
+                        "ddc": known({"bus": "i2c-5", "bus_matched_by_edid": True, "features": [],
+                                      "capabilities": known({"raw": f"(prot(monitor)type(LCD)model(EXC27)serial({MON_SERIAL}))",
+                                                             "model": "EXC27", "display_type": "LCD", "mccs_version": "2.2",
+                                                             "commands": [1, 2], "features": []}, "sink_chain")}, "sink_chain"),
+                        "cec": known({"adapter": "cec1", "physical_address": "1.0.0.0", "own_logical_addresses": [4],
+                                      "devices": [{"logical_address": 5, "device_type": "audio_system",
+                                                   "physical_address": "0.0.0.0", "osd_name": "Den Receiver",
+                                                   "vendor_id": "0x0000f0", "vendor": "ExampleCo",
+                                                   "power_status": "on", "cec_version": "1.4"}]}, "sink_chain")}},
+        ],
+        "effective": [{"presentation_path": "drm_direct", "availability": avail(), "caps": {}, "limited_by": []}],
+        "paths": [{"presentation_path": "drm_direct", "content": None, "bottleneck": 1,
+                   "hops": [{"kind": "sink", "label": f"ExampleCo View 27 ({MON_SERIAL})",
+                             "format": known({"width": 3840, "height": 2160, "rate_millihz": 60000, "color_format": "rgb",
+                                              "bit_depth": 10, "hdr": None, "colorimetry": None, "range": None}, "link"),
+                             "rate_kbps": None, "ceiling_kbps": None,
+                             "losses": [{"kind": "degraded", "detail": f"{MON_SERIAL} caps 8 bpc", "finding": "DC-BPC-001"}]}]}],
+    }
+    windows = {
+        "id": WIN_EP, "class": "external", "connector": known({"other": "hdmi"}, "host_hardware"),
+        "status": known("connected", "host_hardware"), "name": known("Canary Office Monitor", "host_hardware"),
+        "correlation": [], "sink": None, "layers": [], "effective": [], "paths": [],
+    }
+    findings = [{"code": "DC-BPC-001", "severity": "info", "endpoint": "card1-HDMI-A-1",
+                 "presentation_path": "drm_direct", "hop": "sink", "confidence": "measured",
+                 "evidence": [{"label": "e.sink.serial", "value": MON_SERIAL,
+                               "provenance": prov("sink_chain", {"kind": "file", "path": "/sys/class/drm/card1-HDMI-A-1/edid"})},
+                              {"label": "e.link.max_bpc", "value": 8,
+                               "provenance": prov("kms", {"kind": "command", "name": "drm_info"})}],
+                 "hint": {"text": "canaryuser should try another cable", "distro_family": "debian", "compositor": None}},
+                {"code": "DC-WIN-002", "severity": "info", "endpoint": WIN_EP, "presentation_path": None,
+                 "hop": "sink", "confidence": "inferred", "evidence": [], "hint": None}]
+    snapshot = {
+        "schema_version": "1.2.0", "generation": 7, "taken_at_ms": T, "source": {"kind": "live", "name": "canaryuser"},
+        "scope": {"endpoint_classes": {"select": "all"}, "endpoints": {"select": "only", "items": [WIN_EP]},
+                  "layers": {"select": "all"}, "fields": {"select": "all"}, "presentation_paths": {"select": "all"}},
+        "redaction": {"serials": "keep", "device_names": "keep"},
+        "layers": [{"layer": "kms", "availability": avail()}],
+        "environment": {"os": known({"id": "debian", "version_id": "13", "family": "debian"}, "environment"),
+                        "kernel": known("6.12.48+deb13-amd64", "environment"),
+                        "sandbox": known({"kind": "flatpak", "granted": [], "missing": [
+                            {"permission": "dri", "layers": ["kms"], "required": True,
+                             "fix": f"flatpak override --device=dri {APP_ID}"}]}, "environment"),
+                        "session": known({"kind": "wayland", "protocols": ["wp_color_manager_v1"],
+                                          "compositor": {"kind": "kwin", "name": "kwin_wayland", "version": "6.4.1"}}, "environment"),
+                        "graphics_driver": known({"origin": "distro", "detail": "canaryuser's PPA"}, "environment")},
+        "endpoints": [linux, windows],
+        "content": None,
+        "recommendations": [{"endpoint": "card1-HDMI-A-1", "presentation_path": "drm_direct",
+                             "mode": {"width": 3840, "height": 2160, "refresh_millihz": 60000, "interlaced": False,
+                                      "timing": None, "vic": 97, "hdmi_vic": None, "preferred": True,
+                                      "ycbcr420": "also", "sources": ["edid"]},
+                             "color_format": "rgb", "bit_depth": 8, "hdr": None, "target_peak_nits": 400,
+                             "compromises": [], "unverified": [f"canaryuser's {MON_SERIAL}"]}],
+        "findings": findings,
+    }
+    summary = [{"id": e["id"], "class": e["class"], "connector": e["connector"], "status": e["status"],
+                "model": e["sink"]["identity"]["model_name"] if e["sink"] else None} for e in snapshot["endpoints"]]
+    return {
+        "description": "DisplayCaps 1.2: a Linux HDMI sink with serials, sink keys, DDC and CEC, and a Windows endpoint",
+        "field": "attach.displaycaps",
+        "canaries": [MON_SERIAL, "feedface00000001", "CNRY-AVR-SN-21", "5&1A2B3C4D", "UID4352", "Canary Office Monitor",
+                     "canaryuser", APP_ID, "renderD128", "AP///////wAQrBJ0Q05SWQ", "00ffffffffffff0010ac1274434e5259",
+                     "Canary GPU", "1.0.0.0", "0.0.0.0", str(T)],
+        "survivors": ["ExampleCo View 27", "Den Receiver", "card1-HDMI-A-1", "amdgpu", "EXC27", "DC-BPC-001", "kwin_wayland",
+                      "wp_color_manager_v1", "exc-hdr-peak", "cta-861"],
+        "joins": [["/summary/endpoints/1/id", "/snapshot/endpoints/1/id"],
+                  ["/snapshot/endpoints/0/sink/identity/sink_key/value", "/snapshot/endpoints/0/correlation/2/id/key"]],
+        "numbers": {"/snapshot/endpoints/0/layers/2/detail/cec/value/physical_address": 0x1000,
+                    "/snapshot/endpoints/0/layers/2/detail/cec/value/devices/0/physical_address": 0},
+        "report": {"format": "displaycaps-report-v1", "library_version": "1.2.0", "schema_version": "1.2.0",
+                   "generation": 7, "redaction": {"serials": "hash", "device_names": "mask"},
+                   "summary": {"endpoints": summary, "findings": findings},
+                   "snapshot": snapshot, "truncated": False},
+    }
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    cases = {"inputcaps-linux": inputcaps_linux(), "inputcaps-windows": inputcaps_windows(),
+             "displaycaps": displaycaps()}
+    for name, case in cases.items():
+        (OUT / f"{name}.json").write_text(json.dumps(case, indent=1, ensure_ascii=False) + "\n")
+    print(f"caps corpus: {len(cases)} cases")
+
+
+if __name__ == "__main__":
+    main()

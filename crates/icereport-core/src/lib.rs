@@ -5,6 +5,7 @@
 //!
 //! - [`json`]: strict JSON parsing and RFC 8785 canonical output, with no dependencies.
 //! - [`catalog`]: the field catalog as typed entries.
+//! - [`caps`]: the allowlists for attachments from the Caps libraries (spec/caps.md).
 //! - [`request`]: `icereport.request/1` validation (both passes) and its normalized form, which
 //!   reproduces every `validate` conformance vector byte for byte.
 //! - [`normalize`], [`detect`], [`scrub`]: scrubber stages 1 to 6 and the allowlist.
@@ -14,6 +15,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod caps;
 pub mod catalog;
 pub mod detect;
 pub mod generalize;

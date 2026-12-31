@@ -1,6 +1,6 @@
 {
   "schema": "icereport.catalog/1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "fields": [
     {
       "id": "app.id",
@@ -832,11 +832,27 @@
       "class": "S2",
       "type": "attachment",
       "title": "InputCaps report",
-      "description": "InputCaps' redacted input-device report (inc_snapshot_report_json). Pass the field's max_bytes to InputCaps as its size cap.",
+      "description": "InputCaps' input-device report (inc_snapshot_report_json), rebuilt from its allowlist (spec/caps.md) with device identifiers re-keyed per report. Pass the field's max_bytes to InputCaps as its size cap.",
       "source": "host",
       "scrub": "full",
       "formats": [
         "inputcaps-report-v1"
+      ],
+      "params": [
+        "max_bytes"
+      ],
+      "max_bytes": 60000
+    },
+    {
+      "id": "attach.displaycaps",
+      "class": "S2",
+      "type": "attachment",
+      "title": "DisplayCaps report",
+      "description": "DisplayCaps' display report (dc_snapshot_report_json), rebuilt from its allowlist (spec/caps.md) with endpoint ids, serials and sink keys re-keyed per report. Pass the field's max_bytes to DisplayCaps as its size cap.",
+      "source": "host",
+      "scrub": "full",
+      "formats": [
+        "displaycaps-report-v1"
       ],
       "params": [
         "max_bytes"

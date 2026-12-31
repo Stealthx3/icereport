@@ -75,7 +75,8 @@ FIELDS = [
   f("media.playback", "S2", "json", "Playback state", "For media apps: player state, container, codecs, tracks and decoder path. Stream URLs are scrubbed.", max_bytes=16384, params=["max_bytes"]),
   f("user.description", "S2", "text", "User's description", "What the user wrote about the problem. MIN-008 flags PII the scrubber finds in it.", max_bytes=8192),
   f("user.steps", "S2", "text", "Steps to reproduce", "Steps to reproduce, as the user wrote them.", max_bytes=8192),
-  f("attach.inputcaps", "S2", "attachment", "InputCaps report", "InputCaps' redacted input-device report (inc_snapshot_report_json). Pass the field's max_bytes to InputCaps as its size cap.", formats=["inputcaps-report-v1"], max_bytes=60000, params=["max_bytes"]),
+  f("attach.inputcaps", "S2", "attachment", "InputCaps report", "InputCaps' input-device report (inc_snapshot_report_json), rebuilt from its allowlist (spec/caps.md) with device identifiers re-keyed per report. Pass the field's max_bytes to InputCaps as its size cap.", formats=["inputcaps-report-v1"], max_bytes=60000, params=["max_bytes"]),
+  f("attach.displaycaps", "S2", "attachment", "DisplayCaps report", "DisplayCaps' display report (dc_snapshot_report_json), rebuilt from its allowlist (spec/caps.md) with endpoint ids, serials and sink keys re-keyed per report. Pass the field's max_bytes to DisplayCaps as its size cap.", formats=["displaycaps-report-v1"], max_bytes=60000, params=["max_bytes"]),
   # S3: high-risk content
   f("attach.screenshot", "S3", "binary", "Screenshot", "A screenshot. Metadata is stripped; the host marks regions to mask; sent only with S3 consent and a preview.", media_types=["image/png", "image/jpeg", "image/webp"], max_bytes=1048576, params=["max_bytes"]),
   f("file.excerpt", "S3", "text", "File excerpt", "An excerpt of a user file.", max_bytes=16384, params=["max_bytes"]),
@@ -86,7 +87,7 @@ FIELDS = [
 
 def main():
     root = pathlib.Path(__file__).resolve().parent.parent
-    doc = {"schema": "icereport.catalog/1", "version": "1.0.0", "fields": FIELDS}
+    doc = {"schema": "icereport.catalog/1", "version": "1.1.0", "fields": FIELDS}
     ids = [x["id"] for x in FIELDS]
     assert len(ids) == len(set(ids)), "duplicate id"
     (root / "spec/catalog/fields.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")

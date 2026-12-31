@@ -47,6 +47,13 @@ pub const PROFILES: &str = include_str!("../../../spec/catalog/profiles.json");
 /// The default rule pack, Strategy A (draft).
 pub const RULEPACK_STRATEGY_A: &str = include_str!("../../../rule-packs/strategy-a-0.1.0.json");
 
+/// Caps intake allowlist for InputCaps' `inputcaps-report-v1` attachment (spec/caps.md).
+pub const CAPS_INPUTCAPS_REPORT_V1: &str =
+    include_str!("../../../spec/caps/inputcaps-report-v1.json");
+/// Caps intake allowlist for DisplayCaps' `displaycaps-report-v1` attachment (spec/caps.md).
+pub const CAPS_DISPLAYCAPS_REPORT_V1: &str =
+    include_str!("../../../spec/caps/displaycaps-report-v1.json");
+
 /// Report categories, in the order the schema lists them.
 pub const CATEGORIES: [&str; 8] = [
     "crash",

@@ -1,6 +1,6 @@
 # Caps intake: what icereport censors in Caps data
 
-Status: requirements for PLAN 4.6, recorded 30 Dec 2026. Nothing is built yet.
+Status: requirements for PLAN 4.6, recorded 30 Dec 2026; built on 31 Dec as the allowlists in [`spec/caps.md`](../spec/caps.md). How each requirement is met is under [Implementation](#implementation).
 
 ## The rule
 
@@ -33,3 +33,17 @@ Each requirement comes from a finding in IceSuite's Caps refinement pass 1 (30 D
 - PLAN 4.6, alongside the consumers' bindings (4.2), since IceBreaker and IceFin Player bundle the Caps libraries. It is in the 0.x scope.
 - The catalog gets Caps fields (`source: platform`) with these rules as their scrub profile, and the threat model gets a row for Caps data.
 - The rules follow the PII Redaction Standard v1.1 in `docs/standards/`.
+
+## Implementation {#implementation}
+
+Built 31 Dec 2026 (PLAN 4.6): attachments are rebuilt from per-format allowlists ([`spec/caps.md`](../spec/caps.md)), identifiers are re-keyed per report, and the full JSON scrub runs over what is left. Tested against a synthetic corpus in the shape of InputCaps 1.1 and 1.2 and DisplayCaps 1.2 (`crates/icereport-core/tests/caps.rs`, `tools/gen_caps_corpus.py`).
+
+| Id | How |
+| --- | --- |
+| CAPS-1 | AudioCaps has no report format yet, so no AudioCaps attachment is accepted. Its allowlist will leave out stream and client objects when it publishes one |
+| CAPS-2 | One rule set, in the allowlist interpreter, for every Caps format. Addresses, serials and ids become `<MAC#n>` / `<ID#n>` placeholders numbered per report, rather than numbers from the documentation range: the scrubber already numbers every other identifier that way, and one scheme means one leak check (no placeholder can be mistaken for a real address). CEC physical addresses become integers. Paths, emails, host and user names are never copied, and the full scrub catches any left in kept text |
+| CAPS-3 | DisplayCaps doesn't export raw EDID; a technical subtree drops `raw` members and any string with 12 or more hex digits in a row, so raw bytes in a later version don't pass either. No field accepts raw EDID, so the "clear the serials in the blob" path isn't needed |
+| CAPS-4 | `name` rules drop a Bluetooth device's name (transport `bluetooth` or bus type 5); Bluetooth addresses are canonicalized before numbering, so one device's audio and buttons match within a report |
+| CAPS-5 | `osd_name` is kept as `text` (owner: "No, keep it plain"), then fully scrubbed |
+| CAPS-6 | Library hashes (`sha256:`, and the bare hashes inside device ids and sink keys) are re-keyed like the values they stand for, including InputCaps 1.2's Windows serials, Bluetooth addresses and `pnp_container` ids whether `clear` or `redacted`. The report fingerprint uses only error fields (spec/render.md#fingerprint), never an attachment |
+

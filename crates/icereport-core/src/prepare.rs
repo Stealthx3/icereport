@@ -4,6 +4,7 @@
 //! Raw values enter by move, are scrubbed or dropped field by field, and are wiped when
 //! `prepare()` returns; the draft holds only scrubbed values, the ledger and the findings.
 
+use crate::caps;
 use crate::catalog::{Catalog, Class, ScrubMode, ValueType};
 use crate::detect::{self, KnownKind, KnownMatcher, PiiType};
 use crate::generalize::generalize;
@@ -742,12 +743,19 @@ fn full(
             log(s, max_bytes, lines, scrubber, ledger)
         }
         ValueType::Json | ValueType::Attachment => {
+            let mut allowlist = None;
             if spec.value_type == ValueType::Attachment {
                 let Value::Object(_) = v else {
                     return FieldStatus::Dropped(DropReason::Type);
                 };
                 let format = v.get("format").and_then(Value::as_str);
                 if !format.is_some_and(|f| spec.formats.iter().any(|a| a == f)) {
+                    return FieldStatus::Dropped(DropReason::Format);
+                }
+                // Every attachment format is rebuilt from its allowlist (spec/caps.md); a format
+                // without one is never passed through.
+                allowlist = format.and_then(caps::allowlist);
+                if allowlist.is_none() {
                     return FieldStatus::Dropped(DropReason::Format);
                 }
             }
@@ -758,7 +766,35 @@ fn full(
                 return FieldStatus::Dropped(DropReason::Size);
             }
             let mut pending = Vec::new();
-            let Some(out) = scrub_json(v, "", scrubber, &mut pending) else {
+            let mut rebuilt = None;
+            let v = match allowlist {
+                None => v,
+                Some(list) => {
+                    let Some((out, replaced)) = caps::intake(list, v, scrubber) else {
+                        return FieldStatus::Dropped(DropReason::Type);
+                    };
+                    for r in replaced {
+                        pending.push(Pending {
+                            path: r.path,
+                            part: Part::Value,
+                            rep: crate::scrub::Replacement {
+                                offset: 0,
+                                length: r.length,
+                                kind: r.kind,
+                                detector: caps::DETECTOR,
+                                confidence: 100,
+                            },
+                        });
+                    }
+                    &*rebuilt.insert(out)
+                }
+            };
+            let scrubbed = scrub_json(v, "", scrubber, &mut pending);
+            // The rebuilt value still holds raw (unscrubbed) text: wipe it like the input.
+            if let Some(r) = rebuilt.as_mut() {
+                wipe(r);
+            }
+            let Some(out) = scrubbed else {
                 return FieldStatus::Dropped(DropReason::Type);
             };
             if json::to_canonical(&out).map_or(usize::MAX, |c| c.len()) > max_bytes {

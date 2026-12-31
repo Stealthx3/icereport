@@ -80,6 +80,17 @@ for f in catalog["fields"]:
     if "lines" in f["params"] and "lines" not in f.get("defaults", {}):
         problems.append(f"catalog {f['id']}: lines param without defaults.lines")
 
+# Caps intake: every attachment format has its allowlist (spec/caps.md)
+for f in catalog["fields"]:
+    for fmt in f.get("formats", []):
+        path = SPEC / "caps" / f"{fmt}.json"
+        if not path.exists():
+            problems.append(f"catalog {f['id']}: format {fmt} has no allowlist at spec/caps/{fmt}.json")
+            continue
+        doc = json.loads(path.read_text())
+        if doc.get("schema") != "icereport.caps-allowlist/1" or doc.get("format") != fmt:
+            problems.append(f"spec/caps/{fmt}.json: schema or format member is wrong")
+
 # Profiles
 profiles = check(PRO, SPEC / "catalog/profiles.json") or {"profiles": []}
 cats = [p["category"] for p in profiles["profiles"]]
