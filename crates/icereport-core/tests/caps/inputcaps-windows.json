@@ -14,7 +14,7 @@
   "windows",
   "10.0.26100",
   "ExampleCo Pad Pro",
-  "INC-XINPUT-001"
+  "DUPLICATE_INPUT"
  ],
  "joins": [
   [
@@ -128,7 +128,7 @@
    ],
    "findings": [
     {
-     "code": "INC-XINPUT-001",
+     "code": "DUPLICATE_INPUT",
      "severity": "warning",
      "device": "input:win-0badc0de0badc0de/045e:0b13",
      "related": [],
@@ -175,6 +175,27 @@
    "taken_at_ms": 1795262765032,
    "source": {
     "kind": "live"
+   },
+   "scope": {
+    "device_classes": {
+     "select": "all"
+    },
+    "devices": {
+     "select": "only",
+     "items": [
+      "input:bluetooth-c0ffee00c0ffee01/054c:0ce6",
+      "input:usb-1-4/045e:0b12"
+     ]
+    },
+    "layers": {
+     "select": "all"
+    },
+    "fields": {
+     "select": "all"
+    },
+    "app_apis": {
+     "select": "all"
+    }
    },
    "redaction": {
     "serials": "hash",
@@ -322,7 +343,7 @@
        "kind": "serial",
        "redacted": "sha256:5e7a10000badc0de"
       },
-      "sdl_guid": "050000004c050000e60c000000810000"
+      "sdl_guid": "0500a1b24c050000e60c000000810000"
      },
      "transport": {
       "state": "known",
@@ -397,7 +418,7 @@
        "source": "bundled",
        "matched": "exact",
        "name": "PS5 Controller",
-       "mapping": "050000004c050000e60c000000810000,PS5 Controller,a:b0"
+       "mapping": "0500a1b24c050000e60c000000810000,PS5 Controller,a:b0"
       },
       "confidence": "measured",
       "provenance": {
@@ -498,9 +519,9 @@
        "reference": "https://example.com/canary-issue",
        "effects": [
         {
-         "effect": "disable_feature",
+         "effect": "specific_driver",
          "driver": "playstation",
-         "module": null
+         "module": "hid_playstation"
         },
         {
          "effect": "note",
@@ -559,7 +580,7 @@
           {
            "kind": "blocked",
            "detail": "canaryuser lacks access",
-           "finding": "INC-ACCESS-001"
+           "finding": "NODE_NO_ACCESS"
           }
          ]
         }
@@ -662,7 +683,7 @@
        "kind": "bluetooth_address",
        "redacted": "sha256:c0ffee00c0ffee01"
       },
-      "sdl_guid": "050000004c050000e60c000000810000"
+      "sdl_guid": "0500a1b24c050000e60c000000810000"
      },
      "transport": {
       "state": "known",
@@ -727,7 +748,7 @@
        "source": "bundled",
        "matched": "exact",
        "name": "PS5 Controller",
-       "mapping": "050000004c050000e60c000000810000,PS5 Controller,a:b0"
+       "mapping": "0500a1b24c050000e60c000000810000,PS5 Controller,a:b0"
       },
       "confidence": "measured",
       "provenance": {
@@ -828,9 +849,9 @@
        "reference": "https://example.com/canary-issue",
        "effects": [
         {
-         "effect": "disable_feature",
+         "effect": "specific_driver",
          "driver": "playstation",
-         "module": null
+         "module": "hid_playstation"
         },
         {
          "effect": "note",
@@ -892,7 +913,7 @@
           {
            "kind": "blocked",
            "detail": "canaryuser lacks access",
-           "finding": "INC-ACCESS-001"
+           "finding": "NODE_NO_ACCESS"
           }
          ]
         }
@@ -909,7 +930,7 @@
    ],
    "findings": [
     {
-     "code": "INC-XINPUT-001",
+     "code": "DUPLICATE_INPUT",
      "severity": "warning",
      "device": "input:win-0badc0de0badc0de/045e:0b13",
      "related": [],

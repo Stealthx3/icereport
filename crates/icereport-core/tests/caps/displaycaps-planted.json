@@ -1,0 +1,1222 @@
+{
+ "description": "DisplayCaps 1.2: a Linux HDMI sink with serials, sink keys, DDC and CEC, and a Windows endpoint, with members no schema has",
+ "field": "attach.displaycaps",
+ "canaries": [
+  "CNRY-MON-SN-88",
+  "feedface00000001",
+  "CNRY-AVR-SN-21",
+  "5&1A2B3C4D",
+  "UID4352",
+  "Canary Office Monitor",
+  "canaryuser",
+  "org.example.CanaryApp",
+  "renderD128",
+  "Canary GPU",
+  "canary-desk",
+  "canary-reason",
+  "1795262765032",
+  "canary-plant",
+  "canary_plant",
+  "8675309",
+  "AP///////wAQrBJ0Q05SWQ",
+  "00ffffffffffff0010ac1274434e5259"
+ ],
+ "survivors": [
+  "ExampleCo View 27",
+  "Den Receiver",
+  "card1-HDMI-A-1",
+  "amdgpu",
+  "EXC27",
+  "BIT_DEPTH_REDUCED",
+  "kwin_wayland",
+  "wp_color_manager_v1@1",
+  "RANDR 1.6",
+  "Limited 16:235",
+  "--device=dri",
+  "exc-hdr-peak",
+  "cta-861",
+  "the sink has no FRL",
+  "the GPU's TMDS limit is not known",
+  "0x8"
+ ],
+ "joins": [
+  [
+   "/summary/endpoints/1/id",
+   "/snapshot/endpoints/1/id"
+  ],
+  [
+   "/snapshot/endpoints/0/sink/identity/sink_key/value",
+   "/snapshot/endpoints/0/correlation/2/id/key"
+  ]
+ ],
+ "numbers": {
+  "/snapshot/endpoints/0/layers/5/detail/cec/value/physical_address": 4096,
+  "/snapshot/endpoints/0/layers/5/detail/cec/value/devices/0/physical_address": 0
+ },
+ "report": {
+  "format": "displaycaps-report-v1",
+  "library_version": "1.2.0",
+  "schema_version": "1.2.0",
+  "generation": 7,
+  "redaction": {
+   "serials": "hash",
+   "device_names": "mask"
+  },
+  "summary": {
+   "endpoints": [
+    {
+     "id": "card1-HDMI-A-1",
+     "class": "external",
+     "connector": {
+      "state": "known",
+      "value": "hdmi",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "status": {
+      "state": "known",
+      "value": "connected",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "kms",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "model": {
+      "state": "known",
+      "value": "ExampleCo View 27",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "sink_chain",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     }
+    },
+    {
+     "id": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "class": "external",
+     "connector": {
+      "state": "known",
+      "value": {
+       "other": "hdmi"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "status": {
+      "state": "known",
+      "value": "connected",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "model": null
+    }
+   ],
+   "findings": [
+    {
+     "code": "BIT_DEPTH_REDUCED",
+     "severity": "info",
+     "endpoint": "card1-HDMI-A-1",
+     "presentation_path": "direct_kms",
+     "hop": "sink",
+     "confidence": "measured",
+     "evidence": [
+      {
+       "label": "e.sink.serial",
+       "value": "CNRY-MON-SN-88",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/drm/card1-HDMI-A-1/edid"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      {
+       "label": "e.link.max_bpc",
+       "value": 8,
+       "provenance": {
+        "layer": "kms",
+        "source": {
+         "kind": "command",
+         "name": "drm_info"
+        },
+        "read_at_ms": 1795262765032
+       }
+      }
+     ],
+     "hint": {
+      "text": "canaryuser should try another cable",
+      "distro_family": "debian",
+      "compositor": null
+     }
+    },
+    {
+     "code": "SINK_CHANGED",
+     "severity": "info",
+     "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "presentation_path": null,
+     "hop": "sink",
+     "confidence": "inferred",
+     "evidence": [],
+     "hint": null
+    }
+   ]
+  },
+  "snapshot": {
+   "schema_version": "1.2.0",
+   "generation": 7,
+   "taken_at_ms": 1795262765032,
+   "source": {
+    "kind": "live",
+    "name": "canaryuser"
+   },
+   "scope": {
+    "endpoint_classes": {
+     "select": "all"
+    },
+    "endpoints": {
+     "select": "only",
+     "items": [
+      "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352"
+     ]
+    },
+    "layers": {
+     "select": "all"
+    },
+    "fields": {
+     "select": "all"
+    },
+    "presentation_paths": {
+     "select": "all"
+    }
+   },
+   "redaction": {
+    "serials": "keep",
+    "device_names": "keep"
+   },
+   "layers": [
+    {
+     "layer": "kms",
+     "availability": {
+      "state": "read"
+     }
+    }
+   ],
+   "environment": {
+    "os": {
+     "state": "known",
+     "value": {
+      "id": "debian",
+      "version_id": "13",
+      "family": "debian"
+     },
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "file",
+       "path": "/sys/class/canaryuser/x"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "kernel": {
+     "state": "known",
+     "value": "6.12.48+deb13-amd64",
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "file",
+       "path": "/sys/class/canaryuser/x"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "sandbox": {
+     "state": "known",
+     "value": {
+      "kind": "flatpak",
+      "granted": [
+       "--device=dri"
+      ],
+      "missing": [
+       {
+        "permission": "--device=all",
+        "layers": [
+         "kms"
+        ],
+        "required": true,
+        "fix": "flatpak override --device=dri org.example.CanaryApp"
+       }
+      ]
+     },
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "file",
+       "path": "/sys/class/canaryuser/x"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "session": {
+     "state": "known",
+     "value": {
+      "kind": "wayland",
+      "protocols": [
+       "wp_color_manager_v1@1",
+       "RANDR 1.6"
+      ],
+      "compositor": {
+       "kind": "kwin",
+       "name": "kwin_wayland",
+       "version": "6.4.1",
+       "user": "canary-plant"
+      }
+     },
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "file",
+       "path": "/sys/class/canaryuser/x"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "graphics_driver": {
+     "state": "known",
+     "value": {
+      "origin": "host",
+      "detail": "canaryuser's PPA"
+     },
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "file",
+       "path": "/sys/class/canaryuser/x"
+      },
+      "read_at_ms": 1795262765032
+     }
+    }
+   },
+   "endpoints": [
+    {
+     "id": "card1-HDMI-A-1",
+     "class": "external",
+     "connector": {
+      "state": "known",
+      "value": "hdmi",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "status": {
+      "state": "known",
+      "value": "connected",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "kms",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": null,
+     "correlation": [
+      {
+       "id": {
+        "kind": "drm_connector",
+        "name": "card1-HDMI-A-1"
+       },
+       "confidence": "measured"
+      },
+      {
+       "id": {
+        "kind": "kms_connector",
+        "card": "card1",
+        "id": 98
+       },
+       "confidence": "measured"
+      },
+      {
+       "id": {
+        "kind": "sink_key",
+        "key": "EXC-1234-feedface00000001"
+       },
+       "confidence": "measured"
+      },
+      {
+       "id": {
+        "kind": "wl_output",
+        "name": "Canary-Desk-Output"
+       },
+       "confidence": "measured"
+      },
+      {
+       "id": {
+        "kind": "mutter_monitor",
+        "connector": "HDMI-1",
+        "vendor": "EXC",
+        "product": "ExampleCo View 27",
+        "serial": {
+         "kind": "serial",
+         "redacted": "sha256:feedface00000001"
+        }
+       },
+       "confidence": "measured"
+      }
+     ],
+     "sink": {
+      "identity": {
+       "manufacturer_id": {
+        "state": "known",
+        "value": "EXC",
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "manufacturer_name": {
+        "state": "unknown",
+        "reason": "not_exposed",
+        "detail": "canaryuser"
+       },
+       "product_code": {
+        "state": "known",
+        "value": 4660,
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "model_name": {
+        "state": "known",
+        "value": "ExampleCo View 27",
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "serial": {
+        "kind": "serial",
+        "clear": "CNRY-MON-SN-88"
+       },
+       "sink_key": {
+        "state": "known",
+        "value": "EXC-1234-feedface00000001",
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       }
+      },
+      "edid": {
+       "state": "known",
+       "value": {
+        "version": "1.4",
+        "length": 256,
+        "extensions": [
+         "cta-861"
+        ],
+        "checksums_valid": true,
+        "manufactured": "2024-w12",
+        "interface": "hdmi_a",
+        "range_limits": null,
+        "edid": [
+         67,
+         65,
+         78,
+         8675309
+        ],
+        "raw": "AP///////wAQrBJ0Q05SWQ==",
+        "bytes": "00ffffffffffff0010ac1274434e5259"
+       },
+       "confidence": "measured",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "video": {
+       "modes": {
+        "state": "known",
+        "value": [
+         {
+          "width": 3840,
+          "height": 2160,
+          "refresh_millihz": 60000,
+          "interlaced": false,
+          "timing": null,
+          "vic": 97,
+          "hdmi_vic": null,
+          "preferred": true,
+          "ycbcr420": "also",
+          "sources": [
+           "cta_vic"
+          ],
+          "unit": "canary-plant"
+         }
+        ],
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "vrr": null,
+       "color_formats": null,
+       "hdr": null,
+       "colorimetry": null,
+       "quantization": null,
+       "link": null,
+       "decode": null,
+       "canary_plant_caps": {
+        "serial": "canary-plant"
+       }
+      },
+      "link": {
+       "state": "known",
+       "value": {
+        "max_tmds_character_rate_khz": 600000,
+        "max_frl": null,
+        "max_dp": null,
+        "dsc": null,
+        "allm": true,
+        "max_bpc": 12
+       },
+       "confidence": "measured",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "chain": {
+       "state": "known",
+       "value": [
+        {
+         "kind": "receiver",
+         "identity": {
+          "manufacturer_id": {
+           "state": "known",
+           "value": "EXC",
+           "confidence": "measured",
+           "provenance": {
+            "layer": "sink_chain",
+            "source": {
+             "kind": "file",
+             "path": "/sys/class/canaryuser/x"
+            },
+            "read_at_ms": 1795262765032
+           }
+          },
+          "manufacturer_name": {
+           "state": "unknown",
+           "reason": "not_exposed",
+           "detail": "canaryuser"
+          },
+          "product_code": {
+           "state": "known",
+           "value": 4660,
+           "confidence": "measured",
+           "provenance": {
+            "layer": "sink_chain",
+            "source": {
+             "kind": "file",
+             "path": "/sys/class/canaryuser/x"
+            },
+            "read_at_ms": 1795262765032
+           }
+          },
+          "model_name": {
+           "state": "known",
+           "value": "ExampleCo View 27",
+           "confidence": "measured",
+           "provenance": {
+            "layer": "sink_chain",
+            "source": {
+             "kind": "file",
+             "path": "/sys/class/canaryuser/x"
+            },
+            "read_at_ms": 1795262765032
+           }
+          },
+          "serial": {
+           "kind": "serial",
+           "clear": "CNRY-AVR-SN-21"
+          },
+          "sink_key": {
+           "state": "known",
+           "value": "EXC-1234-feedface00000001",
+           "confidence": "measured",
+           "provenance": {
+            "layer": "sink_chain",
+            "source": {
+             "kind": "file",
+             "path": "/sys/class/canaryuser/x"
+            },
+            "read_at_ms": 1795262765032
+           }
+          }
+         },
+         "confidence": "inferred",
+         "evidence": "canaryuser's receiver"
+        }
+       ],
+       "confidence": "measured",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "quirks": [
+       {
+        "id": "exc-hdr-peak",
+        "description": "set by canaryuser",
+        "origin": "bundled",
+        "reference": null,
+        "effects": [
+         {
+          "effect": "peak_luminance",
+          "nits": 400
+         },
+         {
+          "effect": "note",
+          "text": "canaryuser"
+         }
+        ]
+       }
+      ]
+     },
+     "layers": [
+      {
+       "layer": "host_hardware",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "host_hardware",
+        "gpu": {
+         "state": "known",
+         "value": {
+          "card": "card1",
+          "pci_vendor": 4098,
+          "pci_device": 29695,
+          "pci_slot": "0000:03:00.0",
+          "vendor_name": "ExampleCo Graphics",
+          "driver": "amdgpu",
+          "host": "canary-plant"
+         },
+         "confidence": "measured",
+         "provenance": {
+          "layer": "host_hardware",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "connector_index": 1
+       }
+      },
+      {
+       "layer": "kernel_driver",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "kernel_driver",
+        "driver": {
+         "state": "known",
+         "value": "amdgpu",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "version": {
+         "state": "known",
+         "value": "6.12.48",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "parameters": {
+         "state": "known",
+         "value": [
+          {
+           "name": "drm.edid_firmware",
+           "value": "HDMI-A-1:edid/canary-desk.bin"
+          },
+          {
+           "name": "amdgpu.dcfeaturemask",
+           "value": "0x8"
+          }
+         ],
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "features": []
+       }
+      },
+      {
+       "layer": "link",
+       "availability": {
+        "state": "partial"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "link",
+        "signal": {
+         "state": "known",
+         "value": {
+          "kind": "tmds",
+          "character_rate_khz": 594000
+         },
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "color_format": {
+         "state": "known",
+         "value": "rgb",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "bit_depth": {
+         "state": "known",
+         "value": 8,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "required_kbps": {
+         "state": "known",
+         "value": 14256000,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "capacity_kbps": {
+         "state": "known",
+         "value": 14400000,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "limited_by": [
+         "the GPU's TMDS limit is not known: the sink's is used"
+        ],
+        "rejected": [
+         {
+          "color_format": "rgb",
+          "bit_depth": 10,
+          "dsc": false,
+          "reason": "TMDS needs 742.5 MHz (limit 600.0 MHz); the sink has no FRL"
+         },
+         {
+          "color_format": "rgb",
+          "bit_depth": 12,
+          "dsc": false,
+          "reason": "the sink has no FRL; canary-reason for canaryuser"
+         }
+        ]
+       }
+      },
+      {
+       "layer": "compositor",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "compositor",
+        "compositor": "kwin",
+        "output_name": {
+         "state": "known",
+         "value": "Canary-Desk-Output",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "enabled": {
+         "state": "known",
+         "value": true,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "rgb_range": {
+         "state": "known",
+         "value": "Limited 16:235",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        }
+       }
+      },
+      {
+       "layer": "decode",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "decode",
+        "devices": [
+         {
+          "api": "va_api",
+          "render_node": "/dev/dri/renderD128",
+          "card": "card1",
+          "kernel_driver": "amdgpu",
+          "name": "Canary GPU of canaryuser",
+          "driver": "radeonsi",
+          "drives_endpoint": true,
+          "profiles": {
+           "state": "known",
+           "value": [],
+           "confidence": "measured",
+           "provenance": {
+            "layer": "decode",
+            "source": {
+             "kind": "file",
+             "path": "/sys/class/canaryuser/x"
+            },
+            "read_at_ms": 1795262765032
+           }
+          },
+          "driver_gap": null
+         }
+        ]
+       }
+      },
+      {
+       "layer": "sink_chain",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "sink_chain",
+        "ddc": {
+         "state": "known",
+         "value": {
+          "bus": "i2c-5",
+          "bus_matched_by_edid": true,
+          "features": [],
+          "capabilities": {
+           "state": "known",
+           "value": {
+            "raw": "(prot(monitor)type(LCD)model(EXC27)serial(CNRY-MON-SN-88))",
+            "model": "EXC27",
+            "display_type": "LCD",
+            "mccs_version": "2.2",
+            "commands": [
+             1,
+             2
+            ],
+            "features": []
+           },
+           "confidence": "measured",
+           "provenance": {
+            "layer": "sink_chain",
+            "source": {
+             "kind": "file",
+             "path": "/sys/class/canaryuser/x"
+            },
+            "read_at_ms": 1795262765032
+           }
+          },
+          "asset_tag": "canary-plant"
+         },
+         "confidence": "measured",
+         "provenance": {
+          "layer": "sink_chain",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "cec": {
+         "state": "known",
+         "value": {
+          "adapter": "cec1",
+          "physical_address": 4096,
+          "own_logical_addresses": [
+           4
+          ],
+          "devices": [
+           {
+            "logical_address": 5,
+            "device_type": "audio_system",
+            "physical_address": 0,
+            "osd_name": "Den Receiver",
+            "vendor_id": "0x0000f0",
+            "vendor": "ExampleCo",
+            "power_status": "on",
+            "cec_version": "1.4"
+           }
+          ]
+         },
+         "confidence": "measured",
+         "provenance": {
+          "layer": "sink_chain",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        }
+       }
+      }
+     ],
+     "effective": [
+      {
+       "presentation_path": "direct_kms",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "limited_by": [],
+       "canary_plant_note": [
+        67,
+        65,
+        78,
+        8675309
+       ]
+      }
+     ],
+     "paths": [
+      {
+       "presentation_path": "direct_kms",
+       "content": null,
+       "bottleneck": 1,
+       "hops": [
+        {
+         "kind": "sink",
+         "label": "ExampleCo View 27 (CNRY-MON-SN-88)",
+         "format": {
+          "state": "known",
+          "value": {
+           "width": 3840,
+           "height": 2160,
+           "rate_millihz": 60000,
+           "color_format": "rgb",
+           "bit_depth": 10,
+           "hdr": null,
+           "colorimetry": null,
+           "range": null,
+           "window": "canary-plant"
+          },
+          "confidence": "measured",
+          "provenance": {
+           "layer": "link",
+           "source": {
+            "kind": "file",
+            "path": "/sys/class/canaryuser/x"
+           },
+           "read_at_ms": 1795262765032
+          }
+         },
+         "rate_kbps": null,
+         "ceiling_kbps": null,
+         "losses": [
+          {
+           "kind": "bit_depth",
+           "detail": "CNRY-MON-SN-88 caps 8 bpc",
+           "finding": "BIT_DEPTH_REDUCED"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "class": "external",
+     "connector": {
+      "state": "known",
+      "value": {
+       "other": "hdmi"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "status": {
+      "state": "known",
+      "value": "connected",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": "Canary Office Monitor",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "correlation": [],
+     "sink": null,
+     "layers": [],
+     "effective": [],
+     "paths": []
+    }
+   ],
+   "content": null,
+   "recommendations": [
+    {
+     "endpoint": "card1-HDMI-A-1",
+     "presentation_path": "direct_kms",
+     "mode": {
+      "width": 3840,
+      "height": 2160,
+      "refresh_millihz": 60000,
+      "interlaced": false,
+      "timing": null,
+      "vic": 97,
+      "hdmi_vic": null,
+      "preferred": true,
+      "ycbcr420": "also",
+      "sources": [
+       "cta_vic"
+      ]
+     },
+     "color_format": "rgb",
+     "bit_depth": 8,
+     "hdr": null,
+     "target_peak_nits": 400,
+     "compromises": [],
+     "unverified": [
+      "canaryuser's CNRY-MON-SN-88"
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "code": "BIT_DEPTH_REDUCED",
+     "severity": "info",
+     "endpoint": "card1-HDMI-A-1",
+     "presentation_path": "direct_kms",
+     "hop": "sink",
+     "confidence": "measured",
+     "evidence": [
+      {
+       "label": "e.sink.serial",
+       "value": "CNRY-MON-SN-88",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/drm/card1-HDMI-A-1/edid"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      {
+       "label": "e.link.max_bpc",
+       "value": 8,
+       "provenance": {
+        "layer": "kms",
+        "source": {
+         "kind": "command",
+         "name": "drm_info"
+        },
+        "read_at_ms": 1795262765032
+       }
+      }
+     ],
+     "hint": {
+      "text": "canaryuser should try another cable",
+      "distro_family": "debian",
+      "compositor": null
+     }
+    },
+    {
+     "code": "SINK_CHANGED",
+     "severity": "info",
+     "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "presentation_path": null,
+     "hop": "sink",
+     "confidence": "inferred",
+     "evidence": [],
+     "hint": null
+    }
+   ]
+  },
+  "truncated": false
+ },
+ "planted": 10,
+ "off_schema": true
+}

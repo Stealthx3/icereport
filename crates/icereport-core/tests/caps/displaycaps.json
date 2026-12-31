@@ -11,11 +11,9 @@
   "canaryuser",
   "org.example.CanaryApp",
   "renderD128",
-  "AP///////wAQrBJ0Q05SWQ",
-  "00ffffffffffff0010ac1274434e5259",
   "Canary GPU",
-  "1.0.0.0",
-  "0.0.0.0",
+  "canary-desk",
+  "canary-reason",
   "1795262765032"
  ],
  "survivors": [
@@ -24,11 +22,17 @@
   "card1-HDMI-A-1",
   "amdgpu",
   "EXC27",
-  "DC-BPC-001",
+  "BIT_DEPTH_REDUCED",
   "kwin_wayland",
-  "wp_color_manager_v1",
+  "wp_color_manager_v1@1",
+  "RANDR 1.6",
+  "Limited 16:235",
+  "--device=dri",
   "exc-hdr-peak",
-  "cta-861"
+  "cta-861",
+  "the sink has no FRL",
+  "the GPU's TMDS limit is not known",
+  "0x8"
  ],
  "joins": [
   [
@@ -41,8 +45,8 @@
   ]
  ],
  "numbers": {
-  "/snapshot/endpoints/0/layers/2/detail/cec/value/physical_address": 4096,
-  "/snapshot/endpoints/0/layers/2/detail/cec/value/devices/0/physical_address": 0
+  "/snapshot/endpoints/0/layers/5/detail/cec/value/physical_address": 4096,
+  "/snapshot/endpoints/0/layers/5/detail/cec/value/devices/0/physical_address": 0
  },
  "report": {
   "format": "displaycaps-report-v1",
@@ -134,10 +138,10 @@
    ],
    "findings": [
     {
-     "code": "DC-BPC-001",
+     "code": "BIT_DEPTH_REDUCED",
      "severity": "info",
      "endpoint": "card1-HDMI-A-1",
-     "presentation_path": "drm_direct",
+     "presentation_path": "direct_kms",
      "hop": "sink",
      "confidence": "measured",
      "evidence": [
@@ -173,7 +177,7 @@
      }
     },
     {
-     "code": "DC-WIN-002",
+     "code": "SINK_CHANGED",
      "severity": "info",
      "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
      "presentation_path": null,
@@ -259,10 +263,12 @@
      "state": "known",
      "value": {
       "kind": "flatpak",
-      "granted": [],
+      "granted": [
+       "--device=dri"
+      ],
       "missing": [
        {
-        "permission": "dri",
+        "permission": "--device=all",
         "layers": [
          "kms"
         ],
@@ -286,7 +292,8 @@
      "value": {
       "kind": "wayland",
       "protocols": [
-       "wp_color_manager_v1"
+       "wp_color_manager_v1@1",
+       "RANDR 1.6"
       ],
       "compositor": {
        "kind": "kwin",
@@ -307,7 +314,7 @@
     "graphics_driver": {
      "state": "known",
      "value": {
-      "origin": "distro",
+      "origin": "host",
       "detail": "canaryuser's PPA"
      },
      "confidence": "measured",
@@ -372,6 +379,13 @@
        "id": {
         "kind": "sink_key",
         "key": "EXC-1234-feedface00000001"
+       },
+       "confidence": "measured"
+      },
+      {
+       "id": {
+        "kind": "wl_output",
+        "name": "Canary-Desk-Output"
        },
        "confidence": "measured"
       },
@@ -464,9 +478,7 @@
         "checksums_valid": true,
         "manufactured": "2024-w12",
         "interface": "hdmi_a",
-        "range_limits": null,
-        "raw": "AP///////wAQrBJ0Q05SWQ==",
-        "bytes": "00ffffffffffff0010ac1274434e5259"
+        "range_limits": null
        },
        "confidence": "measured",
        "provenance": {
@@ -493,7 +505,7 @@
           "preferred": true,
           "ycbcr420": "also",
           "sources": [
-           "edid"
+           "cta_vic"
           ]
          }
         ],
@@ -539,7 +551,7 @@
        "state": "known",
        "value": [
         {
-         "kind": "avr",
+         "kind": "receiver",
          "identity": {
           "manufacturer_id": {
            "state": "known",
@@ -625,7 +637,7 @@
         "reference": null,
         "effects": [
          {
-          "effect": "max_luminance",
+          "effect": "peak_luminance",
           "nits": 400
          },
          {
@@ -669,6 +681,210 @@
        }
       },
       {
+       "layer": "kernel_driver",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "kernel_driver",
+        "driver": {
+         "state": "known",
+         "value": "amdgpu",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "version": {
+         "state": "known",
+         "value": "6.12.48",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "parameters": {
+         "state": "known",
+         "value": [
+          {
+           "name": "drm.edid_firmware",
+           "value": "HDMI-A-1:edid/canary-desk.bin"
+          },
+          {
+           "name": "amdgpu.dcfeaturemask",
+           "value": "0x8"
+          }
+         ],
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "features": []
+       }
+      },
+      {
+       "layer": "link",
+       "availability": {
+        "state": "partial"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "link",
+        "signal": {
+         "state": "known",
+         "value": {
+          "kind": "tmds",
+          "character_rate_khz": 594000
+         },
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "color_format": {
+         "state": "known",
+         "value": "rgb",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "bit_depth": {
+         "state": "known",
+         "value": 8,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "required_kbps": {
+         "state": "known",
+         "value": 14256000,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "capacity_kbps": {
+         "state": "known",
+         "value": 14400000,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "link",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "limited_by": [
+         "the GPU's TMDS limit is not known: the sink's is used"
+        ],
+        "rejected": [
+         {
+          "color_format": "rgb",
+          "bit_depth": 10,
+          "dsc": false,
+          "reason": "TMDS needs 742.5 MHz (limit 600.0 MHz); the sink has no FRL"
+         },
+         {
+          "color_format": "rgb",
+          "bit_depth": 12,
+          "dsc": false,
+          "reason": "the sink has no FRL; canary-reason for canaryuser"
+         }
+        ]
+       }
+      },
+      {
+       "layer": "compositor",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "compositor",
+        "compositor": "kwin",
+        "output_name": {
+         "state": "known",
+         "value": "Canary-Desk-Output",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "enabled": {
+         "state": "known",
+         "value": true,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "rgb_range": {
+         "state": "known",
+         "value": "Limited 16:235",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "file",
+           "path": "/sys/class/canaryuser/x"
+          },
+          "read_at_ms": 1795262765032
+         }
+        }
+       }
+      },
+      {
        "layer": "decode",
        "availability": {
         "state": "read"
@@ -678,7 +894,7 @@
         "layer": "decode",
         "devices": [
          {
-          "api": "vaapi",
+          "api": "va_api",
           "render_node": "/dev/dri/renderD128",
           "card": "card1",
           "kernel_driver": "amdgpu",
@@ -755,7 +971,7 @@
          "state": "known",
          "value": {
           "adapter": "cec1",
-          "physical_address": "1.0.0.0",
+          "physical_address": 4096,
           "own_logical_addresses": [
            4
           ],
@@ -763,7 +979,7 @@
            {
             "logical_address": 5,
             "device_type": "audio_system",
-            "physical_address": "0.0.0.0",
+            "physical_address": 0,
             "osd_name": "Den Receiver",
             "vendor_id": "0x0000f0",
             "vendor": "ExampleCo",
@@ -787,7 +1003,7 @@
      ],
      "effective": [
       {
-       "presentation_path": "drm_direct",
+       "presentation_path": "direct_kms",
        "availability": {
         "state": "read"
        },
@@ -797,7 +1013,7 @@
      ],
      "paths": [
       {
-       "presentation_path": "drm_direct",
+       "presentation_path": "direct_kms",
        "content": null,
        "bottleneck": 1,
        "hops": [
@@ -830,9 +1046,9 @@
          "ceiling_kbps": null,
          "losses": [
           {
-           "kind": "degraded",
+           "kind": "bit_depth",
            "detail": "CNRY-MON-SN-88 caps 8 bpc",
-           "finding": "DC-BPC-001"
+           "finding": "BIT_DEPTH_REDUCED"
           }
          ]
         }
@@ -895,7 +1111,7 @@
    "recommendations": [
     {
      "endpoint": "card1-HDMI-A-1",
-     "presentation_path": "drm_direct",
+     "presentation_path": "direct_kms",
      "mode": {
       "width": 3840,
       "height": 2160,
@@ -907,7 +1123,7 @@
       "preferred": true,
       "ycbcr420": "also",
       "sources": [
-       "edid"
+       "cta_vic"
       ]
      },
      "color_format": "rgb",
@@ -922,10 +1138,10 @@
    ],
    "findings": [
     {
-     "code": "DC-BPC-001",
+     "code": "BIT_DEPTH_REDUCED",
      "severity": "info",
      "endpoint": "card1-HDMI-A-1",
-     "presentation_path": "drm_direct",
+     "presentation_path": "direct_kms",
      "hop": "sink",
      "confidence": "measured",
      "evidence": [
@@ -961,7 +1177,7 @@
      }
     },
     {
-     "code": "DC-WIN-002",
+     "code": "SINK_CHANGED",
      "severity": "info",
      "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
      "presentation_path": null,

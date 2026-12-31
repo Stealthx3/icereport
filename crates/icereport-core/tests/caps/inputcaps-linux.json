@@ -13,12 +13,15 @@
   "event9",
   "Canary Living Room",
   "canary-remapper-proc",
+  "Canary Virtual Pad",
+  "event31",
+  "0500a1b24c050000e60c000000810000",
+  "PS5 Controller",
   "seat-canary",
   "canary-issue",
   "canarynode",
   "canarytree",
   "1.0.0.0",
-  "0.0.0.0",
   "1795262765032"
  ],
  "survivors": [
@@ -27,10 +30,13 @@
   "Living Room TV",
   "ExampleCo Pad Pro",
   "6.12.48+deb13-amd64",
-  "INC-MAP-002",
+  "UNMAPPED_CONTROLLER",
   "ds5-bt-rumble",
   "hidraw-dualsense",
-  "steam_input"
+  "steam_input",
+  "--device=input",
+  "--device=all",
+  "us,de"
  ],
  "joins": [
   [
@@ -51,6 +57,7 @@
   ]
  ],
  "numbers": {
+  "/snapshot/devices/1/correlation/1/id/physical_address": 4096,
   "/snapshot/remotes/cec/value/0/physical_address": 4096,
   "/snapshot/remotes/cec/value/0/devices/0/physical_address": 0
  },
@@ -154,17 +161,74 @@
        "read_at_ms": 1795262765032
       }
      },
+     "origin": "physical"
+    },
+    {
+     "id": "input:virtual-input31/28de:11ff",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": {
+       "plain": "Canary Virtual Pad"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "transport": {
+      "state": "known",
+      "value": "virtual",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
      "origin": {
       "virtual": {
        "via": "uinput",
-       "creator": "canary-remapper-proc"
+       "creator": {
+        "state": "known",
+        "value": "steam_input",
+        "confidence": "inferred",
+        "provenance": {
+         "layer": "remapper",
+         "source": {
+          "kind": "derived",
+          "from": "canary-remapper-proc"
+         },
+         "read_at_ms": 1795262765032
+        }
+       }
       }
      }
     }
    ],
    "findings": [
     {
-     "code": "INC-MAP-002",
+     "code": "UNMAPPED_CONTROLLER",
      "severity": "warning",
      "device": "input:bluetooth-c0ffee00c0ffee01/054c:0ce6",
      "related": [
@@ -285,11 +349,12 @@
      "value": {
       "kind": "flatpak",
       "granted": [
-       "devices"
+       "--device=input",
+       "system-talk-name=org.example.Remapper"
       ],
       "missing": [
        {
-        "permission": "input",
+        "permission": "--device=all",
         "layers": [
          "nodes"
         ],
@@ -386,7 +451,7 @@
       {
        "node": "cec0",
        "driver": "cec-gpio",
-       "physical_address": "1.0.0.0",
+       "physical_address": 4096,
        "logical_addresses": [
         {
          "address": 4,
@@ -402,7 +467,7 @@
           "address": 0,
           "device_type": "tv"
          },
-         "physical_address": "0.0.0.0",
+         "physical_address": 0,
          "osd_name": "Living Room TV",
          "vendor_id": "0x0000f0",
          "vendor": "ExampleCo"
@@ -512,7 +577,7 @@
        "kind": "bluetooth_address",
        "clear": "00:00:5E:00:53:2A"
       },
-      "sdl_guid": "050000004c050000e60c000000810000"
+      "sdl_guid": "0500a1b24c050000e60c000000810000"
      },
      "transport": {
       "state": "known",
@@ -627,7 +692,7 @@
        "source": "bundled",
        "matched": "exact",
        "name": "PS5 Controller",
-       "mapping": "050000004c050000e60c000000810000,PS5 Controller,a:b0"
+       "mapping": "0500a1b24c050000e60c000000810000,PS5 Controller,a:b0"
       },
       "confidence": "measured",
       "provenance": {
@@ -728,9 +793,9 @@
        "reference": "https://example.com/canary-issue",
        "effects": [
         {
-         "effect": "disable_feature",
+         "effect": "specific_driver",
          "driver": "playstation",
-         "module": null
+         "module": "hid_playstation"
         },
         {
          "effect": "note",
@@ -796,7 +861,7 @@
           {
            "kind": "blocked",
            "detail": "canaryuser lacks access",
-           "finding": "INC-ACCESS-001"
+           "finding": "NODE_NO_ACCESS"
           }
          ]
         }
@@ -826,12 +891,7 @@
       }
      },
      "other_classes": [],
-     "origin": {
-      "virtual": {
-       "via": "uinput",
-       "creator": "canary-remapper-proc"
-      }
-     },
+     "origin": "physical",
      "identity": {
       "bustype": {
        "state": "known",
@@ -904,7 +964,7 @@
        "kind": "serial",
        "clear": "CNRYUSB55501"
       },
-      "sdl_guid": "050000004c050000e60c000000810000"
+      "sdl_guid": "0500a1b24c050000e60c000000810000"
      },
      "transport": {
       "state": "known",
@@ -1019,7 +1079,429 @@
        "source": "bundled",
        "matched": "exact",
        "name": "PS5 Controller",
-       "mapping": "050000004c050000e60c000000810000,PS5 Controller,a:b0"
+       "mapping": "0500a1b24c050000e60c000000810000,PS5 Controller,a:b0"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "leds": {
+      "state": "known",
+      "value": [
+       {
+        "name": "input17:rgb:indicator",
+        "color": "rgb",
+        "function": "indicator",
+        "max_brightness": 255
+       }
+      ],
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "battery": {
+      "state": "known",
+      "value": {
+       "capacity_percent": 80,
+       "capacity_level": null,
+       "status": "discharging",
+       "present": true
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/power_supply/ps-controller-battery-00:00:5e:00:53:2a"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "link": {
+      "state": "known",
+      "value": {
+       "usb_speed_mbps": null,
+       "polling_interval_us": 1000,
+       "max_report_rate_hz": 1000
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "keyboard": {
+      "layout": {
+       "state": "known",
+       "value": "us,de",
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "analogue_switches": {
+       "state": "known",
+       "value": false,
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      }
+     },
+     "ir": null,
+     "drift": {
+      "state": "known",
+      "value": [
+       {
+        "axis": "x",
+        "center": 0,
+        "rest": 210,
+        "flat": 128,
+        "fuzz": 16,
+        "offset_percent": 1,
+        "sampled": true,
+        "drifting": false
+       }
+      ],
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "quirks": [
+      {
+       "id": "ds5-bt-rumble",
+       "description": "rumble off over Bluetooth, set by canaryuser",
+       "origin": "/opt/canarytree/quirks",
+       "reference": "https://example.com/canary-issue",
+       "effects": [
+        {
+         "effect": "specific_driver",
+         "driver": "playstation",
+         "module": "hid_playstation"
+        },
+        {
+         "effect": "note",
+         "text": "canaryuser wrote this"
+        }
+       ]
+      }
+     ],
+     "shadow_of": {
+      "device": "input:bluetooth-c0ffee00c0ffee01/054c:0ce6",
+      "confidence": "inferred",
+      "evidence": "same name as Canary Controller of Zephyrine"
+     },
+     "correlation": [
+      {
+       "id": {
+        "kind": "usb",
+        "port": "1-4"
+       },
+       "confidence": "measured"
+      },
+      {
+       "id": {
+        "kind": "cec",
+        "physical_address": "1.0.0.0"
+       },
+       "confidence": "measured"
+      }
+     ],
+     "layers": [
+      {
+       "layer": "device",
+       "availability": {
+        "state": "read"
+       }
+      },
+      {
+       "layer": "kernel_driver",
+       "availability": {
+        "state": "unknown",
+        "reason": "permission_denied",
+        "detail": "/dev/input/event17 is root-only for canaryuser"
+       }
+      }
+     ],
+     "paths": [
+      {
+       "app_api": "sdl",
+       "hops": [
+        {
+         "layer": "nodes",
+         "label": "/dev/input/event17",
+         "availability": {
+          "state": "read"
+         },
+         "losses": [
+          {
+           "kind": "blocked",
+           "detail": "canaryuser lacks access",
+           "finding": "NODE_NO_ACCESS"
+          }
+         ]
+        }
+       ],
+       "reaches_app": {
+        "state": "read"
+       },
+       "duplicates": [
+        "input:usb-1-4/045e:0b12"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "input:virtual-input31/28de:11ff",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "other_classes": [],
+     "origin": {
+      "virtual": {
+       "via": "uinput",
+       "creator": {
+        "state": "known",
+        "value": "steam_input",
+        "confidence": "inferred",
+        "provenance": {
+         "layer": "remapper",
+         "source": {
+          "kind": "derived",
+          "from": "canary-remapper-proc"
+         },
+         "read_at_ms": 1795262765032
+        }
+       }
+      }
+     },
+     "identity": {
+      "bustype": {
+       "state": "known",
+       "value": 3,
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "vendor": {
+       "state": "known",
+       "value": 1118,
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "product": {
+       "state": "known",
+       "value": 3302,
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "version": {
+       "state": "known",
+       "value": 33041,
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "name": {
+       "state": "known",
+       "value": {
+        "plain": "Canary Virtual Pad"
+       },
+       "confidence": "measured",
+       "provenance": {
+        "layer": "device",
+        "source": {
+         "kind": "file",
+         "path": "/sys/class/canaryuser/x"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "uniq": null,
+      "sdl_guid": "0500a1b24c050000e60c000000810000"
+     },
+     "transport": {
+      "state": "known",
+      "value": "virtual",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "nodes": [
+      {
+       "kind": "evdev",
+       "path": "/dev/input/event31",
+       "role": "primary",
+       "access": {
+        "state": "read"
+       },
+       "capabilities": {
+        "state": "known",
+        "value": {
+         "event_types": [
+          "key",
+          "abs"
+         ],
+         "keys": 17,
+         "abs_axes": [
+          "x",
+          "y",
+          "rx",
+          "ry"
+         ],
+         "rel_axes": [],
+         "ff_effects": [
+          "rumble"
+         ],
+         "properties": [],
+         "abs_info": [
+          {
+           "axis": "x",
+           "min": -32768,
+           "max": 32767,
+           "fuzz": 16,
+           "flat": 128,
+           "resolution": 0
+          }
+         ],
+         "repeat": null
+        },
+        "confidence": "measured",
+        "provenance": {
+         "layer": "device",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       }
+      }
+     ],
+     "driver": {
+      "state": "known",
+      "value": {
+       "name": "playstation",
+       "module": "hid_playstation",
+       "fallback": false
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "hid": {
+      "state": "known",
+      "value": {
+       "applications": [
+        "gamepad"
+       ],
+       "reports": [
+        {
+         "kind": "input",
+         "id": 1,
+         "bytes": 64
+        }
+       ],
+       "vendor_defined": false
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "mapping": {
+      "state": "known",
+      "value": {
+       "state": "mapped",
+       "source": "bundled",
+       "matched": "exact",
+       "name": "PS5 Controller",
+       "mapping": "0500a1b24c050000e60c000000810000,PS5 Controller,a:b0"
       },
       "confidence": "measured",
       "provenance": {
@@ -1120,9 +1602,9 @@
        "reference": "https://example.com/canary-issue",
        "effects": [
         {
-         "effect": "disable_feature",
+         "effect": "specific_driver",
          "driver": "playstation",
-         "module": null
+         "module": "hid_playstation"
         },
         {
          "effect": "note",
@@ -1131,20 +1613,8 @@
        ]
       }
      ],
-     "shadow_of": {
-      "device": "input:bluetooth-c0ffee00c0ffee01/054c:0ce6",
-      "confidence": "inferred",
-      "evidence": "same name as Canary Controller of Zephyrine"
-     },
-     "correlation": [
-      {
-       "id": {
-        "kind": "usb",
-        "port": "1-4"
-       },
-       "confidence": "measured"
-      }
-     ],
+     "shadow_of": null,
+     "correlation": [],
      "layers": [
       {
        "layer": "device",
@@ -1175,7 +1645,7 @@
           {
            "kind": "blocked",
            "detail": "canaryuser lacks access",
-           "finding": "INC-ACCESS-001"
+           "finding": "NODE_NO_ACCESS"
           }
          ]
         }
@@ -1192,7 +1662,7 @@
    ],
    "findings": [
     {
-     "code": "INC-MAP-002",
+     "code": "UNMAPPED_CONTROLLER",
      "severity": "warning",
      "device": "input:bluetooth-c0ffee00c0ffee01/054c:0ce6",
      "related": [
