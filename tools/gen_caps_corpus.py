@@ -7,7 +7,8 @@ Each case is a report in the shape InputCaps or DisplayCaps 1.1 and 1.2 export
 schemas, with a canary in every place an identifier, a name, a path or free text can
 appear. Every value is synthetic; the shapes
 follow the libraries' schemas and fixtures, which aren't copied here. `canaries` must not survive the intake; `survivors`
-must (the technical facts a report exists for); `joins` lists pairs of paths that must
+must (the technical facts a report exists for); `omitted`, where given, is the exact count the draft
+must carry; `joins` lists pairs of paths that must
 carry the same placeholder (one device seen twice in one report).
 
 Run: python3 tools/gen_caps_corpus.py
@@ -181,7 +182,8 @@ def inputcaps_linux():
                      "event17", "event9", "Canary Living Room", "canary-remapper-proc", "Canary Virtual Pad", "event31", SDL_GUID, "PS5 Controller", "seat-canary", "canary-issue",
                      "canarynode", "canarytree", "1.0.0.0", str(T)],
         "survivors": ["gamepad", "hid_playstation", "Living Room TV", "ExampleCo Pad Pro", "6.12.48+deb13-amd64",
-                      "UNMAPPED_CONTROLLER", "ds5-bt-rumble", "hidraw-dualsense", "steam_input", "--device=input", "--device=all", "us,de"],
+                      "UNMAPPED_CONTROLLER", "ds5-bt-rumble", "hidraw-dualsense", "steam_input",
+                      '"creator":{"confidence":"inferred","state":"known","value":"steam_input"}', "--device=input", "--device=all", "us,de"],
         "joins": [["/snapshot/devices/0/identity/uniq", "/snapshot/devices/0/correlation/1/id/address"],
                   ["/summary/devices/0/id", "/snapshot/devices/0/id"],
                   ["/snapshot/devices/1/id", "/snapshot/devices/0/paths/0/duplicates/0"],
@@ -291,6 +293,9 @@ def displaycaps():
                         "limited_by": ["the GPU's TMDS limit is not known: the sink's is used"],
                         "rejected": [{"color_format": "rgb", "bit_depth": 10, "dsc": False,
                                       "reason": "TMDS needs 742.5 MHz (limit 600.0 MHz); the sink has no FRL"},
+                                     {"color_format": "ycbcr444", "bit_depth": 10, "dsc": False,
+                                      "reason": "TMDS needs 1188.0 MHz (limit 600.0 MHz); FRL is off in the driver (amdgpu on "
+                                                "Linux 7.2 turns FRL on only with dcfeaturemask bit 0x400)"},
                                      {"color_format": "rgb", "bit_depth": 12, "dsc": False,
                                       "reason": "the sink has no FRL; canary-reason for canaryuser"}]}},
             {"layer": "compositor", "availability": avail(), "caps": {},
@@ -369,7 +374,7 @@ def displaycaps():
                      "Canary GPU", "canary-desk", "canary-reason", str(T)],
         "survivors": ["ExampleCo View 27", "Den Receiver", "card1-HDMI-A-1", "amdgpu", "EXC27", "BIT_DEPTH_REDUCED", "kwin_wayland",
                       "wp_color_manager_v1@1", "RANDR 1.6", "Limited 16:235", "--device=dri", "exc-hdr-peak", "cta-861",
-                      "the sink has no FRL", "the GPU's TMDS limit is not known", "0x8"],
+                      "the sink has no FRL", "FRL is off in the driver (amdgpu on Linux 7.2 turns", "the GPU's TMDS limit is not known", "0x8"],
         "joins": [["/summary/endpoints/1/id", "/snapshot/endpoints/1/id"],
                   ["/snapshot/endpoints/0/sink/identity/sink_key/value", "/snapshot/endpoints/0/correlation/2/id/key"]],
         "numbers": {"/snapshot/endpoints/0/layers/5/detail/cec/value/physical_address": 0x1000,
@@ -377,6 +382,83 @@ def displaycaps():
         "report": {"format": "displaycaps-report-v1", "library_version": "1.2.0", "schema_version": "1.2.0",
                    "generation": 7, "redaction": {"serials": "hash", "device_names": "mask"},
                    "summary": {"endpoints": summary, "findings": findings},
+                   "snapshot": snapshot, "truncated": False},
+    }
+
+
+def displaycaps_windows():
+    """What DisplayCaps 1.2 reports on Windows (its windows/endpoints.rs): DWM, the DXGI and GDI
+    presentation paths, the display driver hop and a Plug and Play container."""
+    w = lambda v, layer="host_hardware", confidence="measured": known(v, layer, {"kind": "api", "api": "Win32", "call": "canaryuser"}, confidence)
+    mode = {"width": 3840, "height": 2160, "refresh_millihz": 60000, "interlaced": False, "timing": None, "vic": None,
+            "hdmi_vic": None, "preferred": False, "ycbcr420": "no", "sources": ["os"]}
+    fmt = {"width": 3840, "height": 2160, "rate_millihz": 60000, "color_format": "rgb", "bit_depth": 10, "hdr": None,
+           "colorimetry": None, "range": None}
+
+    def path(name):
+        return {"presentation_path": name, "content": None, "bottleneck": None,
+                "hops": [{"kind": "display_driver", "label": "canaryuser's driver", "format": w(fmt, "kernel_driver"),
+                          "rate_kbps": None, "ceiling_kbps": None, "losses": []}]}
+
+    endpoint = {
+        "id": WIN_EP, "class": "external", "connector": w("hdmi"), "status": w("connected"), "name": None,
+        "correlation": [{"id": {"kind": "pnp_container", "id": {"kind": "serial", "clear": CONTAINER}}, "confidence": "measured"}],
+        "sink": {"identity": identity({"kind": "serial", "redacted": MON_HASH}), "edid": unknown("not_exposed", "canaryuser"),
+                 "video": {"modes": w([], "sink_chain"), "vrr": None, "color_formats": None, "hdr": None, "colorimetry": None,
+                           "quantization": None, "link": None, "decode": None},
+                 "link": unknown("not_exposed", "canaryuser"), "chain": w([], "sink_chain"), "quirks": []},
+        "layers": [
+            {"layer": "kernel_driver", "availability": avail(), "caps": {},
+             "detail": {"layer": "kernel_driver", "driver": w("amdkmdag", "kernel_driver"),
+                        "version": w("31.0.21921.1000", "kernel_driver"), "parameters": unknown("not_exposed", "canaryuser"),
+                        "fallback": True, "features": []}},
+            {"layer": "compositor", "availability": avail(), "caps": {},
+             "detail": {"layer": "compositor", "compositor": "dwm", "output_name": w("\\\\.\\DISPLAY1", "compositor"),
+                        "enabled": w(True, "compositor"), "mode": w(mode, "compositor"), "hdr_enabled": w(False, "compositor"),
+                        "hdr_available": w(True, "compositor"), "composition_bit_depth": w(16, "compositor", "inferred")}},
+            {"layer": "decode", "availability": avail(), "caps": {},
+             "detail": {"layer": "decode", "devices": [{"api": "d3d11", "render_node": None, "card": None, "kernel_driver": None,
+                                                        "name": "Canary GPU of canaryuser", "driver": None,
+                                                        "drives_endpoint": True, "profiles": w([], "decode"), "driver_gap": None}]}},
+        ],
+        "effective": [{"presentation_path": "dxgi_exclusive_fullscreen", "availability": avail(), "caps": {}, "limited_by": []}],
+        "paths": [path("dxgi_flip_hdr"), path("dxgi_flip"), path("gdi")],
+    }
+    findings = [{"code": "EDID_MISSING", "severity": "warning", "endpoint": WIN_EP, "presentation_path": "dxgi_flip_hdr",
+                 "hop": "display_driver", "confidence": "measured",
+                 # A list and a string are evidence icereport never keeps, not something it left out.
+                 "evidence": [{"label": "e.sink.hdr.formats", "value": ["hdr10"], "provenance": prov("sink_chain", {"kind": "derived", "from": "the EDID of canaryuser"})},
+                              {"label": "e.sink.model", "value": "ExampleCo View 27 of canaryuser",
+                               "provenance": prov("sink_chain", {"kind": "derived", "from": "the EDID of canaryuser"})}],
+                 "hint": None}]
+    snapshot = {
+        "schema_version": "1.2.0", "generation": 1, "taken_at_ms": T, "source": {"kind": "live"},
+        "scope": {"endpoint_classes": {"select": "all"}, "endpoints": {"select": "only", "items": [WIN_EP]},
+                  "layers": {"select": "all"}, "fields": {"select": "all"}, "presentation_paths": {"select": "all"}},
+        "redaction": {"serials": "hash", "device_names": "mask"}, "layers": [],
+        "environment": {"os": w({"id": "windows", "version_id": "10.0.26100", "family": "windows"}, "environment"),
+                        "kernel": w("10.0.26100", "environment"), "sandbox": w({"kind": "none"}, "environment"),
+                        "session": unknown("not_exposed", "canaryuser"), "graphics_driver": None},
+        "endpoints": [endpoint], "content": None,
+        "recommendations": [{"endpoint": WIN_EP, "presentation_path": "dxgi_flip", "mode": mode, "color_format": "rgb",
+                             "bit_depth": 10, "hdr": None, "target_peak_nits": None, "compromises": [], "unverified": [],
+                             "changes_desktop_mode": True}],
+        "findings": findings,
+    }
+    summary = [{"id": WIN_EP, "class": "external", "connector": endpoint["connector"], "status": endpoint["status"],
+                "model": endpoint["sink"]["identity"]["model_name"]}]
+    return {
+        "description": "DisplayCaps 1.2 on Windows: DWM, DXGI and GDI paths, the display driver hop, a container id in the clear",
+        "field": "attach.displaycaps",
+        "canaries": [CONTAINER, "0badc0de", "feedface00000001", "5&1A2B3C4D", "UID4352", "canaryuser", "Canary GPU", str(T)],
+        "survivors": ["dxgi_flip_hdr", '"dxgi_flip"', "dxgi_exclusive_fullscreen", '"gdi"', '"dwm"', '"display_driver"',
+                      '"d3d11"', '"fallback":true', '"changes_desktop_mode":true', "hdr_available", "composition_bit_depth",
+                      "EDID_MISSING", "31.0.21921.1000", "10.0.26100", '"value":"DISPLAY1"', "e.sink.hdr.formats"],
+        "joins": [["/summary/endpoints/0/id", "/snapshot/endpoints/0/id"],
+                  ["/snapshot/endpoints/0/id", "/snapshot/findings/0/endpoint"]],
+        "numbers": {}, "omitted": 0,
+        "report": {"format": "displaycaps-report-v1", "library_version": "1.2.0", "schema_version": "1.2.0", "generation": 1,
+                   "redaction": snapshot["redaction"], "summary": {"endpoints": summary, "findings": findings},
                    "snapshot": snapshot, "truncated": False},
     }
 
@@ -430,6 +512,33 @@ def inputcaps_uhid(truncated=False):
     }
 
 
+def inputcaps_self_built():
+    """Text a person sets themselves in places that look technical: a self-built kernel's local
+    version, the system keyboard layout, and a product name with the unit's serial in it."""
+    pad = input_device("input:usb-3-2/045e:0b12", "usb", 3, "ExampleCo Pad 4F1A2B3C4D5E6F70", None, [], [])
+    snapshot = {
+        "schema_version": "1.2.0", "library_version": "1.2.0", "generation": 1, "taken_at_ms": T,
+        "source": {"kind": "live"}, "scope": SCOPE,
+        "redaction": {"serials": "hash", "bluetooth_addresses": "hash", "device_names": "mask"},
+        "layers": [],
+        "environment": {"os": known({"id": "gentoo", "version_id": "2.17", "family": "other"}, "environment"),
+                        "kernel": known("6.12.48-zephyrines-pc", "environment"),
+                        "sandbox": known({"kind": "none"}, "environment"), "session": None},
+        "remappers": [], "remotes": None, "devices": [pad], "findings": [],
+    }
+    pad["keyboard"] = {"layout": known("us,zephyrine-dvorak"), "analogue_switches": known(False)}
+    return {
+        "description": "InputCaps 1.2: a self-built kernel's name, a keyboard layout of the user's own, a serial in a product name",
+        "field": "attach.inputcaps",
+        "canaries": ["zephyrine", "4F1A2B3C4D5E6F70", "canaryuser"],
+        "survivors": ['"6.12.48"', "hid_playstation"],
+        "joins": [["/summary/devices/0/id", "/snapshot/devices/0/id"]], "numbers": {},
+        # The kernel's suffix, the layout and the name; the summary's copy of the name isn't counted again.
+        "omitted": 3,
+        "report": report_of(snapshot, "1.2.0"),
+    }
+
+
 CANARY_NUMBERS = [67, 65, 78, 8675309]
 
 
@@ -444,7 +553,8 @@ def planted(base, spots):
         at[key] = value
     case["description"] = base["description"] + ", with members no schema has"
     case["canaries"] += ["canary-plant", "canary_plant", "8675309"]
-    case["planted"] = len(spots)
+    # The summary repeats the snapshot, so the draft counts the larger of the two.
+    case["planted"] = len([p for p, _, _ in spots if not p.startswith("summary")])
     case["off_schema"] = True
     return case
 
@@ -486,7 +596,8 @@ def displaycaps_planted():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     cases = {"inputcaps-linux": inputcaps_linux(), "inputcaps-windows": inputcaps_windows(),
-             "displaycaps": displaycaps(), "inputcaps-uhid": inputcaps_uhid(),
+             "displaycaps": displaycaps(), "displaycaps-windows": displaycaps_windows(),
+             "inputcaps-self-built": inputcaps_self_built(), "inputcaps-uhid": inputcaps_uhid(),
              "inputcaps-uhid-truncated": inputcaps_uhid(truncated=True),
              "inputcaps-planted": inputcaps_planted(), "displaycaps-planted": displaycaps_planted()}
     for name, case in cases.items():

@@ -34,6 +34,7 @@
   "ds5-bt-rumble",
   "hidraw-dualsense",
   "steam_input",
+  "\"creator\":{\"confidence\":\"inferred\",\"state\":\"known\",\"value\":\"steam_input\"}",
   "--device=input",
   "--device=all",
   "us,de"

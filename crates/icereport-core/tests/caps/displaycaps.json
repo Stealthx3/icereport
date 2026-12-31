@@ -31,6 +31,7 @@
   "exc-hdr-peak",
   "cta-861",
   "the sink has no FRL",
+  "FRL is off in the driver (amdgpu on Linux 7.2 turns",
   "the GPU's TMDS limit is not known",
   "0x8"
  ],
@@ -824,6 +825,12 @@
           "bit_depth": 10,
           "dsc": false,
           "reason": "TMDS needs 742.5 MHz (limit 600.0 MHz); the sink has no FRL"
+         },
+         {
+          "color_format": "ycbcr444",
+          "bit_depth": 10,
+          "dsc": false,
+          "reason": "TMDS needs 1188.0 MHz (limit 600.0 MHz); FRL is off in the driver (amdgpu on Linux 7.2 turns FRL on only with dcfeaturemask bit 0x400)"
          },
          {
           "color_format": "rgb",
