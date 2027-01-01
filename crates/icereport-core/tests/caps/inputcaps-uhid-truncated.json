@@ -1,0 +1,270 @@
+{
+ "description": "InputCaps 1.1: Bluetooth LE devices through uhid, and transports that can't be told, in a report cut to its summary",
+ "field": "attach.inputcaps",
+ "canaries": [
+  "Canary",
+  "Zephyrine",
+  "ab1e0000",
+  "050000005a657068797227732050616400",
+  "canary-node",
+  "canaryuser"
+ ],
+ "survivors": [
+  "ExampleCo Wired Pad"
+ ],
+ "joins": [],
+ "numbers": {},
+ "report": {
+  "format": "inputcaps-report-v1",
+  "library_version": "1.1.0",
+  "schema_version": "1.1.0",
+  "generation": 1,
+  "redaction": {
+   "serials": "hash",
+   "bluetooth_addresses": "hash",
+   "device_names": "mask"
+  },
+  "summary": {
+   "devices": [
+    {
+     "id": "input:virtual-input218/054c:0ce6",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": {
+       "plain": "Canary Pad of Zephyrine"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "transport": {
+      "state": "known",
+      "value": "virtual",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "origin": {
+      "virtual": {
+       "via": "uhid",
+       "creator": null
+      }
+     }
+    },
+    {
+     "id": "input:virtual-input219/0000:0000",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": {
+       "plain": "Canary Keyboard of Zephyrine"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "transport": {
+      "state": "known",
+      "value": "virtual",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "origin": {
+      "virtual": {
+       "via": "uhid",
+       "creator": null
+      }
+     }
+    },
+    {
+     "id": "input:platform-canary-node/1234:0001",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": {
+       "plain": "Canary Odd Keyboard"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "transport": {
+      "state": "known",
+      "value": "platform",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "origin": "physical"
+    },
+    {
+     "id": "input:platform-i8042/0001:0001",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": {
+       "plain": "AT Translated Keyboard"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "transport": {
+      "state": "known",
+      "value": "platform",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "origin": "physical"
+    },
+    {
+     "id": "input:usb-3-2/045e:0b12",
+     "class": {
+      "state": "known",
+      "value": "gamepad",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": {
+      "state": "known",
+      "value": {
+       "plain": "ExampleCo Wired Pad"
+      },
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "transport": {
+      "state": "known",
+      "value": "usb",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "device",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "origin": "physical"
+    }
+   ],
+   "findings": []
+  },
+  "snapshot": null,
+  "truncated": true
+ }
+}

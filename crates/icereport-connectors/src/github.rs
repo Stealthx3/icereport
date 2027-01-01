@@ -276,6 +276,7 @@ impl GitHub {
                     Value::String(s) => s.clone(),
                     other => json::to_canonical(other).unwrap_or_default(),
                 },
+                omitted: d.omitted(id),
             })
             .collect();
         let capped = |b: &str| utf16_len(b) <= BODY_LIMIT;
@@ -463,10 +464,17 @@ pub(crate) struct Issue {
     pub fingerprint: Option<String>,
 }
 
-/// The minimal draft relay mode sends: the category, the kept fields' ids and scrubbed values,
-/// and the redaction summary. Nothing else leaves the app.
+/// The minimal draft relay mode sends: the category, the kept fields' ids, scrubbed values and
+/// left-out counts, and the redaction summary. Nothing else leaves the app.
 fn relay_draft(draft: &Value) -> Result<Value, Vec<RenderError>> {
-    let d = DraftView::from_json(draft)?;
+    let mut d = DraftView::from_json(draft)?;
+    let kept: Vec<(String, Value, i64)> = std::mem::take(&mut d.kept)
+        .into_iter()
+        .map(|(id, v)| {
+            let omitted = d.omitted(&id);
+            (id, v, omitted)
+        })
+        .collect();
     let obj = |m: Vec<(&str, Value)>| {
         Value::Object(m.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
     };
@@ -476,14 +484,17 @@ fn relay_draft(draft: &Value) -> Result<Value, Vec<RenderError>> {
         (
             "fields",
             Value::Array(
-                d.kept
-                    .into_iter()
-                    .map(|(id, v)| {
-                        obj(vec![
+                kept.into_iter()
+                    .map(|(id, v, omitted)| {
+                        let mut m = vec![
                             ("id", Value::string(id)),
                             ("status", Value::string("kept")),
                             ("value", v),
-                        ])
+                        ];
+                        if omitted > 0 {
+                            m.push(("omitted", Value::integer(omitted)));
+                        }
+                        obj(m)
                     })
                     .collect(),
             ),
@@ -510,6 +521,8 @@ struct DraftView {
     category: String,
     /// Kept fields in draft order, with their scrubbed values.
     kept: Vec<(String, Value)>,
+    /// Kept attachments with details left out: the field and at least how many.
+    omitted: Vec<(String, i64)>,
     /// Replacements by type, as the draft's summary lists them.
     summary: Vec<(String, i64)>,
 }
@@ -531,6 +544,7 @@ impl DraftView {
             .ok_or_else(shape)?
             .to_owned();
         let mut kept = Vec::new();
+        let mut omitted = Vec::new();
         for f in v
             .get("fields")
             .and_then(Value::as_array)
@@ -546,6 +560,10 @@ impl DraftView {
             if f.get("status").and_then(Value::as_str) == Some("kept") {
                 let value = f.get("value").ok_or_else(shape)?;
                 kept.push((id.to_owned(), icereport_core_copy(value)));
+                if let Some(n) = f.get("omitted") {
+                    let n = n.as_safe_integer().filter(|n| *n > 0).ok_or_else(shape)?;
+                    omitted.push((id.to_owned(), n));
+                }
             }
         }
         let mut summary = Vec::new();
@@ -567,8 +585,17 @@ impl DraftView {
         Ok(Self {
             category,
             kept,
+            omitted,
             summary,
         })
+    }
+
+    /// At least how many details were left out of the field; 0 for none.
+    fn omitted(&self, id: &str) -> i64 {
+        self.omitted
+            .iter()
+            .find(|(f, _)| f == id)
+            .map_or(0, |(_, n)| *n)
     }
 }
 

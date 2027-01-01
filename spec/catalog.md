@@ -1,6 +1,6 @@
 # Field catalog: `icereport.catalog/1`
 
-The catalog lists every standard field id with its sensitivity class, value type, granularity ladder and limits. Catalog version **1.0.0**: [catalog/fields.json](catalog/fields.json) (generated from `tools/gen_catalog.py`), schema [schema/catalog-1.schema.json](schema/catalog-1.schema.json).
+The catalog lists every standard field id with its sensitivity class, value type, granularity ladder and limits. Catalog version **1.1.0** (1.1.0 adds `attach.displaycaps`): [catalog/fields.json](catalog/fields.json) (generated from `tools/gen_catalog.py`), schema [schema/catalog-1.schema.json](schema/catalog-1.schema.json).
 
 ## Sensitivity classes
 
@@ -83,10 +83,11 @@ Hosts define their own fields as `x.<app>.<name>` in the request's `custom_field
 
 ## Attachments from IceSuite libraries
 
-An `attach.<producer>` field carries a report produced by another library, under a format id the producer owns (`<name>-v<major>`). icereport doesn't parse the producer's members; it checks `format`, enforces `max_bytes`, and scrubs the whole object as JSON, keys included, whatever redaction the producer already did.
+An `attach.<producer>` field carries a report produced by another library, under a format id the producer owns (`<name>-v<major>`). icereport checks `format`, enforces `max_bytes`, **rebuilds the report from the format's allowlist** ([caps.md](caps.md)), re-keying device identifiers per report, and then scrubs the result as JSON, keys included, whatever redaction the producer already did. A format without an allowlist is never accepted.
 
-- **`attach.inputcaps`** accepts `inputcaps-report-v1`, InputCaps 1.0's `inc_snapshot_report_json(snap, max_bytes)` output, unchanged. The host passes the field's `max_bytes` param (default 60,000) as InputCaps' cap; when InputCaps drops its snapshot to fit (`"truncated": true`), icereport sends the summary as is. **This makes InputCaps' provisional shape the agreed one** (InputCaps PLAN open item), with one note for its next minor release: InputCaps' `max_bytes` counts its own JSON, and icereport's scrubber can lengthen values slightly (`<EMAIL#1>` placeholders), so a host should leave about 5% headroom.
-- Other producers (AudioCaps, DisplayCaps) get their own `attach.*` entry in a minor catalog version when they publish a report format.
+- **`attach.inputcaps`** accepts `inputcaps-report-v1`, InputCaps' `inc_snapshot_report_json(snap, max_bytes)` output (1.0 to 1.2), as is. The host asks InputCaps for up to 1 MiB (`max_bytes`): icereport measures the field's own `max_bytes` (default 60,000) after the rebuild, and keeps the summary if the rebuilt report is still over it. An InputCaps report already cut to its summary (`"truncated": true`) goes as is. This makes InputCaps' provisional shape the agreed one (InputCaps PLAN open item).
+- **`attach.displaycaps`** (catalog 1.1.0) accepts `displaycaps-report-v1`, DisplayCaps' `dc_snapshot_report_json(snap, max_bytes)` output (1.1 and 1.2), on the same terms (default `max_bytes` 60,000, since GitHub cuts an issue at 65,536 characters and the person approved the whole report). A two-monitor report is about 74 kB rebuilt, mostly mode lists, so it goes as its summary; a host with a destination that takes more can ask for more. The report's own budget (32,768 by default) still applies.
+- AudioCaps gets its own `attach.*` entry in a minor catalog version when it publishes a report format; until then an AudioCaps snapshot can't be attached (CAPS-1: its allowlist will leave out stream and client objects, which hold media titles and application names).
 
 ## Standard fields in 1.0.0
 
@@ -112,7 +113,7 @@ An `attach.<producer>` field carries a report produced by another library, under
 | `error.stacktrace` | S2 | stacktrace | — |
 | `log.tail` (200 lines), `log.excerpt` (100 lines) | S2 | log | — |
 | `app.state`, `app.config`, `media.playback` | S2 | json | — |
-| `attach.inputcaps` | S2 | attachment | — |
+| `attach.inputcaps`, `attach.displaycaps` | S2 | attachment | — |
 | `attach.screenshot` | S3 | binary | — |
 | `file.excerpt`, `clipboard.content` | S3 | text | — |
 | `network.config` | S3 | json | — |

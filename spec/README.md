@@ -11,6 +11,7 @@ The spec is icereport's real contract. The Rust core is its reference implementa
 | [draft.md](draft.md), [schema/draft-1.schema.json](schema/draft-1.schema.json) | What `prepare()` returns: the scrubbed payload, redaction ledger and findings | `icereport.draft/1` |
 | [consent.md](consent.md), [schema/token-1.schema.json](schema/token-1.schema.json), [schema/ledger-1.schema.json](schema/ledger-1.schema.json), [schema/consent-1.schema.json](schema/consent-1.schema.json) | Consent tokens, the consent ledger, the `submit()` gate and its decision | `icereport.token/1`, `icereport.ledger/1`, `icereport.consent/1` |
 | [notice.md](notice.md), [strings/en.json](strings/en.json) | The plain-language notice and its localizable string tables | `icereport.notice/1`, `icereport.strings/1` |
+| [caps.md](caps.md), [caps/](caps/) | Caps intake: the allowlists that rebuild attachments from the Caps libraries | `icereport.caps-allowlist/1` |
 | [signals.md](signals.md) | Privacy signals (GPC, OS diagnostics, managed policy, GPP) and how platform values map to them | — |
 | [render.md](render.md), [schema/http-1.schema.json](schema/http-1.schema.json) | Connectors: request descriptions, GitHub issue rendering and transport modes | `icereport.http/1`, `icereport.relay/1` |
 | [relay.md](relay.md) | The self-host relay's protocol and checks | `icereport.relay/1`, `icereport.relay-response/1` |

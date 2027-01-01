@@ -1,0 +1,1092 @@
+{
+ "schema": "icereport.caps-allowlist/1",
+ "format": "inputcaps-report-v1",
+ "producer": "InputCaps inc_snapshot_report_json, report format v1",
+ "generated_from": {
+  "schema": "https://stealthx3.github.io/inputcaps/schema/inputcaps-snapshot-v1.schema.json",
+  "version": "1.2.0",
+  "repository": "https://github.com/Stealthx3/inputcaps",
+  "commit": "9eeb1acdb9e90428cae863d667448daf00f20d02"
+ },
+ "schema_major": 1,
+ "device_index": [
+  "snapshot",
+  "devices"
+ ],
+ "wrapper": {
+  "confidence": [
+   "measured",
+   "inferred"
+  ],
+  "reason": [
+   "not_granted",
+   "busy",
+   "library_missing",
+   "service_not_running",
+   "not_exposed",
+   "timeout",
+   "parse_error",
+   "read_error",
+   "not_implemented",
+   "not_requested",
+   "permission_denied",
+   "internal",
+   "no_session"
+  ]
+ },
+ "defs": {
+  "#": {
+   "object": {
+    "schema_version": "label",
+    "library_version": "label",
+    "generation": "scalar",
+    "taken_at_ms": "drop",
+    "source": {
+     "ref": "SnapshotSource"
+    },
+    "scope": "drop",
+    "redaction": {
+     "ref": "RedactionPolicy"
+    },
+    "layers": {
+     "array": {
+      "ref": "SystemLayer"
+     }
+    },
+    "environment": {
+     "ref": "EnvironmentInfo"
+    },
+    "remappers": {
+     "array": {
+      "ref": "RemapperPresence"
+     }
+    },
+    "remotes": {
+     "ref": "RemotesInfo"
+    },
+    "devices": {
+     "array": {
+      "ref": "Device"
+     }
+    },
+    "findings": {
+     "array": {
+      "ref": "Finding"
+     }
+    }
+   }
+  },
+  "AbsInfo": {
+   "object": {
+    "axis": "label",
+    "min": "scalar",
+    "max": "scalar",
+    "fuzz": "scalar",
+    "flat": "scalar",
+    "resolution": "scalar"
+   }
+  },
+  "AppApi": {
+   "enum": [
+    "sdl",
+    "evdev",
+    "compositor",
+    "browser_gamepad",
+    "hidraw",
+    "lirc",
+    "cec",
+    "raw_input",
+    "xinput",
+    "gaming_input",
+    "gameinput"
+   ]
+  },
+  "AppliedQuirk": {
+   "object": {
+    "id": "label",
+    "description": "drop",
+    "origin": "drop",
+    "reference": "drop",
+    "effects": {
+     "array": {
+      "ref": "QuirkEffect"
+     }
+    }
+   }
+  },
+  "Availability": {
+   "tagged": {
+    "tag": "state",
+    "variants": {
+     "read": {},
+     "partial": {},
+     "unknown": {
+      "reason": {
+       "ref": "UnknownReason"
+      },
+      "detail": "drop"
+     }
+    }
+   }
+  },
+  "Battery": {
+   "object": {
+    "capacity_percent": "scalar",
+    "capacity_level": "label",
+    "status": "label",
+    "present": "scalar"
+   }
+  },
+  "CecAdapter": {
+   "object": {
+    "node": "label",
+    "driver": "label",
+    "physical_address": "cec_address",
+    "logical_addresses": {
+     "array": {
+      "ref": "CecLogical"
+     }
+    },
+    "rc_capable": "scalar",
+    "rc_passthrough": "scalar",
+    "rc_device": "label",
+    "devices": {
+     "array": {
+      "ref": "CecDevice"
+     }
+    },
+    "skipped": "drop"
+   }
+  },
+  "CecDevice": {
+   "object": {
+    "logical": {
+     "ref": "CecLogical"
+    },
+    "physical_address": "cec_address",
+    "osd_name": "text",
+    "vendor_id": "label",
+    "vendor": "label"
+   }
+  },
+  "CecLogical": {
+   "object": {
+    "address": "scalar",
+    "device_type": "label"
+   }
+  },
+  "Confidence": {
+   "enum": [
+    "measured",
+    "inferred"
+   ]
+  },
+  "ControllerMapping": {
+   "object": {
+    "state": {
+     "ref": "MappingState"
+    },
+    "source": {
+     "ref": "MappingSource"
+    },
+    "matched": {
+     "ref": "GuidMatch"
+    },
+    "name": "drop",
+    "mapping": "drop"
+   }
+  },
+  "CorrelationId": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "sysfs": "drop",
+     "hid": {
+      "name": "label"
+     },
+     "usb": {
+      "port": "label"
+     },
+     "bluetooth": {
+      "address": {
+       "id": "ID"
+      }
+     },
+     "cec": {
+      "physical_address": "cec_address"
+     },
+     "pnp_container": {
+      "id": {
+       "id": "ID"
+      }
+     }
+    }
+   }
+  },
+  "CorrelationKey": {
+   "object": {
+    "id": {
+     "ref": "CorrelationId"
+    },
+    "confidence": {
+     "ref": "Confidence"
+    }
+   },
+   "required": [
+    "id"
+   ]
+  },
+  "Device": {
+   "device": {
+    "id": {
+     "id": "ID"
+    },
+    "class": {
+     "value": {
+      "ref": "DeviceClass"
+     }
+    },
+    "other_classes": {
+     "array": {
+      "ref": "DeviceClass"
+     }
+    },
+    "origin": {
+     "ref": "Origin"
+    },
+    "identity": {
+     "ref": "DeviceIdentity"
+    },
+    "transport": {
+     "value": {
+      "ref": "Transport"
+     }
+    },
+    "nodes": {
+     "array": {
+      "ref": "Node"
+     }
+    },
+    "driver": {
+     "value": {
+      "ref": "DriverInfo"
+     }
+    },
+    "hid": {
+     "value": {
+      "ref": "HidDescriptor"
+     }
+    },
+    "mapping": {
+     "value": {
+      "ref": "ControllerMapping"
+     }
+    },
+    "leds": {
+     "value": {
+      "array": {
+       "ref": "Led"
+      }
+     }
+    },
+    "battery": {
+     "value": {
+      "ref": "Battery"
+     }
+    },
+    "link": {
+     "value": {
+      "ref": "LinkInfo"
+     }
+    },
+    "keyboard": {
+     "ref": "KeyboardInfo"
+    },
+    "ir": {
+     "value": {
+      "ref": "IrReceiver"
+     }
+    },
+    "drift": {
+     "value": {
+      "array": {
+       "ref": "StickRest"
+      }
+     }
+    },
+    "quirks": {
+     "array": {
+      "ref": "AppliedQuirk"
+     }
+    },
+    "shadow_of": {
+     "ref": "ShadowLink"
+    },
+    "correlation": {
+     "array": {
+      "ref": "CorrelationKey"
+     }
+    },
+    "layers": {
+     "array": {
+      "ref": "LayerState"
+     }
+    },
+    "paths": {
+     "array": {
+      "ref": "InputPath"
+     }
+    }
+   }
+  },
+  "DeviceClass": {
+   "enum": [
+    "gamepad",
+    "joystick",
+    "keyboard",
+    "mouse",
+    "touchpad",
+    "touchscreen",
+    "remote",
+    "sensor",
+    "tablet",
+    "other"
+   ]
+  },
+  "DeviceIdentity": {
+   "object": {
+    "bustype": {
+     "value": "scalar"
+    },
+    "vendor": {
+     "value": "scalar"
+    },
+    "product": {
+     "value": "scalar"
+    },
+    "version": {
+     "value": "scalar"
+    },
+    "name": {
+     "value": "name"
+    },
+    "uniq": {
+     "id": "ID"
+    },
+    "sdl_guid": "drop"
+   }
+  },
+  "DistroFamily": {
+   "enum": [
+    "debian",
+    "fedora",
+    "arch",
+    "suse",
+    "windows",
+    "other"
+   ]
+  },
+  "DriverInfo": {
+   "object": {
+    "name": "label",
+    "module": "label",
+    "fallback": "scalar",
+    "version": "label"
+   }
+  },
+  "EnvironmentInfo": {
+   "object": {
+    "os": {
+     "value": {
+      "ref": "OsInfo"
+     }
+    },
+    "kernel": {
+     "value": "kernel"
+    },
+    "sandbox": {
+     "value": {
+      "ref": "Sandbox"
+     }
+    },
+    "session": {
+     "value": {
+      "ref": "SessionInfo"
+     }
+    }
+   }
+  },
+  "EvdevCapabilities": {
+   "object": {
+    "event_types": {
+     "array": "label"
+    },
+    "keys": "scalar",
+    "abs_axes": {
+     "array": "label"
+    },
+    "rel_axes": {
+     "array": "label"
+    },
+    "ff_effects": {
+     "array": "label"
+    },
+    "properties": {
+     "array": "label"
+    },
+    "abs_info": {
+     "array": {
+      "ref": "AbsInfo"
+     }
+    },
+    "repeat": {
+     "ref": "KeyRepeat"
+    }
+   }
+  },
+  "Finding": {
+   "object": {
+    "code": {
+     "enum": [
+      "CEC_KEYS_NOT_FORWARDED",
+      "DUPLICATE_INPUT",
+      "FALLBACK_DRIVER",
+      "GRABBED_DEVICE",
+      "HIDDEN_BY_REMAPPER",
+      "IR_PROTOCOL_OFF",
+      "LOW_BATTERY",
+      "NODE_NO_ACCESS",
+      "SANDBOX_NO_GAMEPADS",
+      "SANDBOX_NO_INPUT_DEVICES",
+      "SANDBOX_PERMISSION_MISSING",
+      "SEVERAL_INPUT_APIS",
+      "SLOW_LINK",
+      "STICK_DRIFT",
+      "UNMAPPED_CONTROLLER",
+      "XINPUT_SLOTS_EXCEEDED"
+     ]
+    },
+    "severity": {
+     "ref": "Severity"
+    },
+    "device": {
+     "id": "ID"
+    },
+    "related": {
+     "array": {
+      "id": "ID"
+     }
+    },
+    "app_api": {
+     "ref": "AppApi"
+    },
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "evidence": {
+     "array": {
+      "object": {
+       "label": "token",
+       "value": "fact",
+       "provenance": "drop"
+      },
+      "required": [
+       "label"
+      ]
+     }
+    },
+    "confidence": {
+     "ref": "Confidence"
+    },
+    "hint": "drop"
+   }
+  },
+  "GuidMatch": {
+   "enum": [
+    "exact",
+    "crc_ignored",
+    "version_ignored"
+   ]
+  },
+  "HidDescriptor": {
+   "object": {
+    "applications": {
+     "array": "label"
+    },
+    "reports": {
+     "array": {
+      "ref": "HidReport"
+     }
+    },
+    "vendor_defined": "scalar"
+   }
+  },
+  "HidReport": {
+   "object": {
+    "kind": {
+     "ref": "HidReportKind"
+    },
+    "id": "scalar",
+    "bytes": "scalar"
+   }
+  },
+  "HidReportKind": {
+   "enum": [
+    "input",
+    "output",
+    "feature"
+   ]
+  },
+  "Hop": {
+   "object": {
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "label": "drop",
+    "availability": {
+     "ref": "Availability"
+    },
+    "losses": {
+     "array": {
+      "ref": "Loss"
+     }
+    }
+   }
+  },
+  "InputPath": {
+   "object": {
+    "app_api": {
+     "ref": "AppApi"
+    },
+    "hops": {
+     "array": {
+      "ref": "Hop"
+     }
+    },
+    "reaches_app": {
+     "ref": "Availability"
+    },
+    "duplicates": {
+     "array": {
+      "id": "ID"
+     }
+    }
+   }
+  },
+  "IrReceiver": {
+   "object": {
+    "rc": "label",
+    "driver": "label",
+    "keymap": "label",
+    "protocols_available": {
+     "array": "label"
+    },
+    "protocols_enabled": {
+     "array": "label"
+    },
+    "lirc_node": "drop"
+   }
+  },
+  "KeyRepeat": {
+   "object": {
+    "delay_ms": "scalar",
+    "period_ms": "scalar"
+   }
+  },
+  "KeyboardInfo": {
+   "object": {
+    "layout": {
+     "value": "layout"
+    },
+    "analogue_switches": {
+     "value": "scalar"
+    }
+   }
+  },
+  "LayerKind": {
+   "enum": [
+    "device",
+    "transport",
+    "kernel_driver",
+    "nodes",
+    "mapping",
+    "remapper",
+    "seat",
+    "environment"
+   ]
+  },
+  "LayerState": {
+   "object": {
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "availability": {
+     "ref": "Availability"
+    }
+   }
+  },
+  "Led": {
+   "object": {
+    "name": "label",
+    "color": "label",
+    "function": "label",
+    "max_brightness": "scalar"
+   }
+  },
+  "LinkInfo": {
+   "object": {
+    "usb_speed_mbps": "label",
+    "polling_interval_us": "scalar",
+    "max_report_rate_hz": "scalar"
+   }
+  },
+  "LircInfo": {
+   "object": {
+    "running": "scalar",
+    "socket": "drop",
+    "driver": "label",
+    "device": "drop",
+    "remotes": {
+     "array": {
+      "ref": "LircRemote"
+     }
+    }
+   }
+  },
+  "LircRemote": {
+   "object": {
+    "name": "drop",
+    "codes": "scalar",
+    "file": "drop"
+   }
+  },
+  "Loss": {
+   "object": {
+    "kind": {
+     "ref": "LossKind"
+    },
+    "detail": "drop",
+    "finding": {
+     "enum": [
+      "CEC_KEYS_NOT_FORWARDED",
+      "DUPLICATE_INPUT",
+      "FALLBACK_DRIVER",
+      "GRABBED_DEVICE",
+      "HIDDEN_BY_REMAPPER",
+      "IR_PROTOCOL_OFF",
+      "LOW_BATTERY",
+      "NODE_NO_ACCESS",
+      "SANDBOX_NO_GAMEPADS",
+      "SANDBOX_NO_INPUT_DEVICES",
+      "SANDBOX_PERMISSION_MISSING",
+      "SEVERAL_INPUT_APIS",
+      "SLOW_LINK",
+      "STICK_DRIFT",
+      "UNMAPPED_CONTROLLER",
+      "XINPUT_SLOTS_EXCEEDED"
+     ]
+    }
+   }
+  },
+  "LossKind": {
+   "enum": [
+    "blocked",
+    "duplicated",
+    "relabelled",
+    "feature_missing",
+    "degraded"
+   ]
+  },
+  "MappingSource": {
+   "enum": [
+    "app",
+    "environment",
+    "system",
+    "bundled"
+   ]
+  },
+  "MappingState": {
+   "enum": [
+    "mapped",
+    "unmapped",
+    "kernel_default"
+   ]
+  },
+  "Node": {
+   "object": {
+    "kind": {
+     "ref": "NodeKind"
+    },
+    "path": "drop",
+    "role": {
+     "ref": "NodeRole"
+    },
+    "access": {
+     "ref": "Availability"
+    },
+    "capabilities": {
+     "value": {
+      "ref": "EvdevCapabilities"
+     }
+    }
+   }
+  },
+  "NodeKind": {
+   "enum": [
+    "evdev",
+    "joystick",
+    "hidraw",
+    "lirc",
+    "cec"
+   ]
+  },
+  "NodeRole": {
+   "enum": [
+    "primary",
+    "motion",
+    "touchpad",
+    "keys",
+    "unknown"
+   ]
+  },
+  "Origin": {
+   "either": [
+    {
+     "enum": [
+      "physical"
+     ]
+    },
+    {
+     "object": {
+      "virtual": {
+       "object": {
+        "via": {
+         "ref": "VirtualVia"
+        },
+        "creator": {
+         "value": {
+          "ref": "Remapper"
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "OsInfo": {
+   "object": {
+    "id": "label",
+    "version_id": "label",
+    "family": {
+     "ref": "DistroFamily"
+    }
+   }
+  },
+  "PermissionGap": {
+   "object": {
+    "permission": "label",
+    "layers": {
+     "array": {
+      "ref": "LayerKind"
+     }
+    },
+    "fix": "drop",
+    "required": "scalar",
+    "hides": {
+     "array": {
+      "id": "ID"
+     }
+    }
+   }
+  },
+  "QuirkEffect": {
+   "tagged": {
+    "tag": "effect",
+    "variants": {
+     "specific_driver": {
+      "driver": "label",
+      "module": "label"
+     },
+     "analogue_switches": {},
+     "wireless_dongle": {
+      "device": "drop"
+     },
+     "note": {
+      "text": "drop"
+     }
+    }
+   }
+  },
+  "RedactionMode": {
+   "enum": [
+    "keep",
+    "hash",
+    "mask"
+   ]
+  },
+  "RedactionPolicy": {
+   "object": {
+    "serials": {
+     "ref": "RedactionMode"
+    },
+    "bluetooth_addresses": {
+     "ref": "RedactionMode"
+    },
+    "device_names": {
+     "ref": "RedactionMode"
+    }
+   }
+  },
+  "Remapper": {
+   "enum": [
+    "steam_input",
+    "input_plumber",
+    "lircd",
+    "uinput"
+   ]
+  },
+  "RemapperInfo": {
+   "object": {
+    "running": "scalar",
+    "version": "label"
+   }
+  },
+  "RemapperPresence": {
+   "object": {
+    "remapper": {
+     "ref": "Remapper"
+    },
+    "info": {
+     "value": {
+      "ref": "RemapperInfo"
+     }
+    }
+   }
+  },
+  "RemotesInfo": {
+   "object": {
+    "lirc": {
+     "value": {
+      "ref": "LircInfo"
+     }
+    },
+    "cec": {
+     "value": {
+      "array": {
+       "ref": "CecAdapter"
+      }
+     }
+    }
+   }
+  },
+  "Sandbox": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "none": {},
+     "flatpak": {
+      "granted": {
+       "array": "label"
+      },
+      "missing": {
+       "array": {
+        "ref": "PermissionGap"
+       }
+      }
+     },
+     "snap": {
+      "connected": {
+       "array": "label"
+      },
+      "missing": {
+       "array": {
+        "ref": "PermissionGap"
+       }
+      }
+     },
+     "app_container": {}
+    }
+   }
+  },
+  "SessionInfo": {
+   "object": {
+    "seat": "drop",
+    "session_type": "label",
+    "active": "scalar",
+    "gamescope": "scalar"
+   }
+  },
+  "Severity": {
+   "enum": [
+    "info",
+    "warning",
+    "error"
+   ]
+  },
+  "ShadowLink": {
+   "object": {
+    "device": {
+     "id": "ID"
+    },
+    "confidence": {
+     "ref": "Confidence"
+    },
+    "evidence": "drop"
+   }
+  },
+  "SnapshotSource": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "live": {},
+     "fixture": {
+      "name": "drop"
+     }
+    }
+   }
+  },
+  "StickRest": {
+   "object": {
+    "axis": "label",
+    "center": "scalar",
+    "rest": "scalar",
+    "flat": "scalar",
+    "fuzz": "scalar",
+    "offset_percent": "scalar",
+    "sampled": "scalar",
+    "drifting": "scalar"
+   }
+  },
+  "SystemLayer": {
+   "object": {
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "availability": {
+     "ref": "Availability"
+    }
+   }
+  },
+  "Transport": {
+   "either": [
+    {
+     "enum": [
+      "usb",
+      "bluetooth",
+      "dongle",
+      "i2c",
+      "platform",
+      "infrared",
+      "cec",
+      "virtual"
+     ]
+    },
+    {
+     "object": {
+      "other": "label"
+     }
+    }
+   ]
+  },
+  "UnknownReason": {
+   "enum": [
+    "not_granted",
+    "busy",
+    "library_missing",
+    "service_not_running",
+    "not_exposed",
+    "timeout",
+    "parse_error",
+    "read_error",
+    "not_implemented",
+    "not_requested",
+    "permission_denied",
+    "internal",
+    "no_session"
+   ]
+  },
+  "VirtualVia": {
+   "enum": [
+    "uinput",
+    "uhid",
+    "software"
+   ]
+  }
+ },
+ "root": {
+  "object": {
+   "format": {
+    "enum": [
+     "inputcaps-report-v1"
+    ]
+   },
+   "library_version": "token",
+   "schema_version": "token",
+   "generation": "scalar",
+   "redaction": {
+    "object": {
+     "serials": {
+      "enum": [
+       "keep",
+       "hash",
+       "mask"
+      ]
+     },
+     "bluetooth_addresses": {
+      "enum": [
+       "keep",
+       "hash",
+       "mask"
+      ]
+     },
+     "device_names": {
+      "enum": [
+       "keep",
+       "hash",
+       "mask"
+      ]
+     }
+    }
+   },
+   "summary": {
+    "object": {
+     "devices": {
+      "array": {
+       "device": {
+        "id": {
+         "id": "ID"
+        },
+        "class": {
+         "value": {
+          "ref": "DeviceClass"
+         }
+        },
+        "transport": {
+         "value": {
+          "ref": "Transport"
+         }
+        },
+        "origin": {
+         "ref": "Origin"
+        },
+        "name": {
+         "value": "name"
+        }
+       }
+      }
+     },
+     "findings": {
+      "array": {
+       "ref": "Finding"
+      }
+     }
+    }
+   },
+   "snapshot": {
+    "ref": "#"
+   },
+   "truncated": "scalar"
+  }
+ }
+}

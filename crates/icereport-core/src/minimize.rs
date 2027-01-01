@@ -22,7 +22,7 @@ pub enum TrimValue {
 /// One change `auto-trim` made, logged in the draft.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trim {
-    /// `coarsen`, `lines`, `budget` or `drop`.
+    /// `coarsen`, `lines`, `budget`, `summary` or `drop`.
     pub action: &'static str,
     /// The field (empty for the budget).
     pub field: String,

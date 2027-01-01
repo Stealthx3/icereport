@@ -1,0 +1,1751 @@
+{
+ "schema": "icereport.caps-allowlist/1",
+ "format": "displaycaps-report-v1",
+ "producer": "DisplayCaps dc_snapshot_report_json, report format v1",
+ "generated_from": {
+  "schema": "https://stealthx3.github.io/displaycaps/schema/displaycaps-snapshot-v1.schema.json",
+  "version": "1.2.0",
+  "repository": "https://github.com/Stealthx3/displaycaps",
+  "commit": "bf1661e8b01be0be53fa515fed9544c04a2953da"
+ },
+ "schema_major": 1,
+ "wrapper": {
+  "confidence": [
+   "measured",
+   "inferred"
+  ],
+  "reason": [
+   "not_granted",
+   "permission_denied",
+   "library_missing",
+   "service_not_running",
+   "not_exposed",
+   "timeout",
+   "parse_error",
+   "read_error",
+   "not_implemented",
+   "not_requested",
+   "would_disturb",
+   "no_session"
+  ]
+ },
+ "defs": {
+  "#": {
+   "object": {
+    "schema_version": "label",
+    "generation": "scalar",
+    "taken_at_ms": "drop",
+    "source": {
+     "ref": "SnapshotSource"
+    },
+    "scope": "drop",
+    "redaction": {
+     "ref": "RedactionPolicy"
+    },
+    "layers": {
+     "array": {
+      "ref": "SystemLayer"
+     }
+    },
+    "environment": {
+     "ref": "EnvironmentInfo"
+    },
+    "endpoints": {
+     "array": {
+      "ref": "Endpoint"
+     }
+    },
+    "content": {
+     "ref": "ContentRequest"
+    },
+    "recommendations": {
+     "array": {
+      "ref": "Recommendation"
+     }
+    },
+    "findings": {
+     "array": {
+      "ref": "Finding"
+     }
+    }
+   }
+  },
+  "AppliedQuirk": {
+   "object": {
+    "id": "label",
+    "description": "drop",
+    "origin": "drop",
+    "reference": "drop",
+    "effects": {
+     "array": {
+      "ref": "QuirkEffect"
+     }
+    }
+   }
+  },
+  "Availability": {
+   "tagged": {
+    "tag": "state",
+    "variants": {
+     "read": {},
+     "partial": {},
+     "unknown": {
+      "reason": {
+       "ref": "UnknownReason"
+      },
+      "detail": "drop"
+     }
+    }
+   }
+  },
+  "CapabilitySet": {
+   "object": {
+    "modes": {
+     "value": {
+      "array": {
+       "ref": "Mode"
+      }
+     }
+    },
+    "vrr": {
+     "value": {
+      "ref": "VrrRange"
+     }
+    },
+    "color_formats": {
+     "value": {
+      "array": {
+       "ref": "ColorFormatSupport"
+      }
+     }
+    },
+    "hdr": {
+     "value": {
+      "ref": "HdrCapabilities"
+     }
+    },
+    "colorimetry": {
+     "value": {
+      "array": {
+       "ref": "Colorimetry"
+      }
+     }
+    },
+    "quantization": {
+     "value": {
+      "ref": "QuantizationSupport"
+     }
+    },
+    "link": {
+     "value": {
+      "ref": "LinkLimits"
+     }
+    },
+    "decode": {
+     "value": {
+      "array": {
+       "ref": "DecodeProfile"
+      }
+     }
+    }
+   }
+  },
+  "CecBus": {
+   "object": {
+    "adapter": "label",
+    "physical_address": "cec_address",
+    "own_logical_addresses": {
+     "array": "scalar"
+    },
+    "devices": {
+     "array": {
+      "ref": "CecDevice"
+     }
+    }
+   }
+  },
+  "CecDevice": {
+   "object": {
+    "logical_address": "scalar",
+    "device_type": "label",
+    "physical_address": "cec_address",
+    "osd_name": "text",
+    "vendor_id": "label",
+    "vendor": "label",
+    "power_status": "label",
+    "cec_version": "label"
+   }
+  },
+  "ChainDevice": {
+   "object": {
+    "kind": {
+     "ref": "ChainDeviceKind"
+    },
+    "identity": {
+     "ref": "SinkIdentity"
+    },
+    "confidence": {
+     "ref": "Confidence"
+    },
+    "evidence": "drop"
+   }
+  },
+  "ChainDeviceKind": {
+   "enum": [
+    "receiver",
+    "splitter",
+    "extractor",
+    "adapter",
+    "dock",
+    "mst_hub"
+   ]
+  },
+  "ColorFormat": {
+   "enum": [
+    "rgb",
+    "ycbcr444",
+    "ycbcr422",
+    "ycbcr420"
+   ]
+  },
+  "ColorFormatSupport": {
+   "object": {
+    "format": {
+     "ref": "ColorFormat"
+    },
+    "bit_depths": {
+     "array": "scalar"
+    }
+   }
+  },
+  "Colorimetry": {
+   "enum": [
+    "default",
+    "xvycc601",
+    "xvycc709",
+    "sycc601",
+    "op_ycc601",
+    "op_rgb",
+    "bt2020_cycc",
+    "bt2020_ycc",
+    "bt2020_rgb",
+    "dci_p3",
+    "ictcp",
+    "st2113_rgb"
+   ]
+  },
+  "CompositorInfo": {
+   "object": {
+    "kind": {
+     "ref": "CompositorKind"
+    },
+    "name": "label",
+    "version": "label"
+   }
+  },
+  "CompositorKind": {
+   "enum": [
+    "kwin",
+    "mutter",
+    "wlroots",
+    "hyprland",
+    "gamescope",
+    "weston",
+    "xorg",
+    "dwm",
+    "other"
+   ]
+  },
+  "Confidence": {
+   "enum": [
+    "measured",
+    "inferred"
+   ]
+  },
+  "ConnectionStatus": {
+   "enum": [
+    "connected",
+    "disconnected",
+    "unknown"
+   ]
+  },
+  "ConnectorType": {
+   "either": [
+    {
+     "enum": [
+      "hdmi",
+      "display_port",
+      "usb_c",
+      "dvi",
+      "vga",
+      "edp",
+      "lvds",
+      "dsi",
+      "virtual",
+      "writeback"
+     ]
+    },
+    {
+     "object": {
+      "other": "label"
+     }
+    }
+   ]
+  },
+  "ContentRequest": {
+   "object": {
+    "codec": {
+     "ref": "VideoCodec"
+    },
+    "profile": "label",
+    "bit_depth": "scalar",
+    "width": "scalar",
+    "height": "scalar",
+    "frame_rate_millihz": "scalar",
+    "hdr": {
+     "ref": "HdrFormat"
+    },
+    "colorimetry": {
+     "ref": "Colorimetry"
+    },
+    "needs_chroma": {
+     "ref": "ColorFormat"
+    }
+   }
+  },
+  "CorrelationId": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "drm_connector": {
+      "name": "connector_name"
+     },
+     "kms_connector": {
+      "card": "label",
+      "id": "scalar"
+     },
+     "kms_crtc": {
+      "card": "label",
+      "id": "scalar"
+     },
+     "wl_output": {
+      "name": "connector_name"
+     },
+     "mutter_monitor": {
+      "connector": "connector_name",
+      "vendor": "label",
+      "product": "label",
+      "serial": {
+       "id": "ID"
+      }
+     },
+     "randr_output": {
+      "name": "connector_name"
+     },
+     "sink_key": {
+      "key": {
+       "id": "ID"
+      }
+     },
+     "pnp_container": {
+      "id": {
+       "id": "ID"
+      }
+     }
+    }
+   }
+  },
+  "CorrelationKey": {
+   "object": {
+    "id": {
+     "ref": "CorrelationId"
+    },
+    "confidence": {
+     "ref": "Confidence"
+    }
+   },
+   "required": [
+    "id"
+   ]
+  },
+  "DdcCapabilities": {
+   "object": {
+    "raw": "drop",
+    "model": "label",
+    "display_type": "label",
+    "mccs_version": "label",
+    "commands": {
+     "array": "scalar"
+    },
+    "features": {
+     "array": {
+      "ref": "VcpCapability"
+     }
+    }
+   }
+  },
+  "DdcInfo": {
+   "object": {
+    "bus": "label",
+    "bus_matched_by_edid": "scalar",
+    "features": {
+     "array": {
+      "ref": "VcpReading"
+     }
+    },
+    "capabilities": {
+     "value": {
+      "ref": "DdcCapabilities"
+     }
+    }
+   }
+  },
+  "DecodeApi": {
+   "enum": [
+    "va_api",
+    "vulkan_video",
+    "d3d11"
+   ]
+  },
+  "DecodeDevice": {
+   "object": {
+    "api": {
+     "ref": "DecodeApi"
+    },
+    "render_node": "drop",
+    "card": "label",
+    "kernel_driver": "label",
+    "name": "drop",
+    "driver": "label",
+    "drives_endpoint": "scalar",
+    "profiles": {
+     "value": {
+      "array": {
+       "ref": "DecodeProfile"
+      }
+     }
+    },
+    "driver_gap": {
+     "ref": "DriverGap"
+    }
+   }
+  },
+  "DecodeProfile": {
+   "object": {
+    "api": {
+     "ref": "DecodeApi"
+    },
+    "codec": {
+     "ref": "VideoCodec"
+    },
+    "profile": "label",
+    "bit_depths": {
+     "array": "scalar"
+    },
+    "chroma": {
+     "array": {
+      "ref": "ColorFormat"
+     }
+    },
+    "max_width": "scalar",
+    "max_height": "scalar"
+   }
+  },
+  "DistroFamily": {
+   "enum": [
+    "debian",
+    "fedora",
+    "arch",
+    "suse",
+    "windows",
+    "other"
+   ]
+  },
+  "DpLink": {
+   "object": {
+    "lanes": "scalar",
+    "rate": {
+     "ref": "DpRate"
+    }
+   }
+  },
+  "DpRate": {
+   "enum": [
+    "rbr",
+    "hbr",
+    "hbr2",
+    "hbr3",
+    "uhbr10",
+    "uhbr13_5",
+    "uhbr20"
+   ]
+  },
+  "DriverFeature": {
+   "object": {
+    "name": "label",
+    "enabled": {
+     "value": "scalar"
+    }
+   }
+  },
+  "DriverGap": {
+   "object": {
+    "expected_driver": "label",
+    "kernel_driver": "label",
+    "origin": {
+     "ref": "DriverOrigin"
+    },
+    "detail": "drop"
+   }
+  },
+  "DriverOrigin": {
+   "enum": [
+    "host",
+    "flatpak_extension",
+    "snap_content"
+   ]
+  },
+  "DscSupport": {
+   "object": {
+    "version": "label",
+    "max_bpc": "scalar",
+    "native_420": "scalar",
+    "max_frl": {
+     "ref": "FrlRate"
+    },
+    "max_slices": "scalar"
+   }
+  },
+  "DynamicHdr": {
+   "tagged": {
+    "tag": "format",
+    "variants": {
+     "hdr10_plus": {
+      "application_version": "scalar"
+     },
+     "dolby_vision": {
+      "version": "scalar",
+      "yuv422_12bit": "scalar",
+      "low_latency": "scalar",
+      "max_luminance_nits": "scalar"
+     },
+     "other": {
+      "metadata_type": "scalar"
+     }
+    }
+   }
+  },
+  "EdidInfo": {
+   "object": {
+    "version": "label",
+    "length": "scalar",
+    "extensions": {
+     "array": "label"
+    },
+    "checksums_valid": "scalar",
+    "manufactured": "label",
+    "interface": "label",
+    "range_limits": {
+     "ref": "RangeLimits"
+    }
+   }
+  },
+  "EffectiveSet": {
+   "object": {
+    "presentation_path": {
+     "ref": "PresentationPath"
+    },
+    "availability": {
+     "ref": "Availability"
+    },
+    "caps": {
+     "ref": "CapabilitySet"
+    },
+    "limited_by": {
+     "array": {
+      "ref": "Limit"
+     }
+    }
+   }
+  },
+  "Endpoint": {
+   "object": {
+    "id": {
+     "id": "ID"
+    },
+    "class": {
+     "ref": "EndpointClass"
+    },
+    "connector": {
+     "value": {
+      "ref": "ConnectorType"
+     }
+    },
+    "status": {
+     "value": {
+      "ref": "ConnectionStatus"
+     }
+    },
+    "name": "drop",
+    "correlation": {
+     "array": {
+      "ref": "CorrelationKey"
+     }
+    },
+    "sink": {
+     "ref": "SinkRecord"
+    },
+    "layers": {
+     "array": {
+      "ref": "LayerCapabilities"
+     }
+    },
+    "effective": {
+     "array": {
+      "ref": "EffectiveSet"
+     }
+    },
+    "paths": {
+     "array": {
+      "ref": "PathReport"
+     }
+    }
+   }
+  },
+  "EndpointClass": {
+   "enum": [
+    "external",
+    "internal",
+    "virtual"
+   ]
+  },
+  "EnvironmentInfo": {
+   "object": {
+    "os": {
+     "value": {
+      "ref": "OsInfo"
+     }
+    },
+    "kernel": {
+     "value": "kernel"
+    },
+    "sandbox": {
+     "value": {
+      "ref": "Sandbox"
+     }
+    },
+    "session": {
+     "value": {
+      "ref": "SessionInfo"
+     }
+    },
+    "graphics_driver": {
+     "value": {
+      "ref": "GraphicsDriverSource"
+     }
+    }
+   }
+  },
+  "Eotf": {
+   "enum": [
+    "traditional_sdr",
+    "traditional_hdr",
+    "pq",
+    "hlg"
+   ]
+  },
+  "FieldGroup": {
+   "enum": [
+    "identity",
+    "modes",
+    "vrr",
+    "color_formats",
+    "hdr",
+    "colorimetry",
+    "quantization",
+    "link",
+    "decode",
+    "sink",
+    "effective",
+    "paths",
+    "findings",
+    "driver",
+    "hardware",
+    "compositor"
+   ]
+  },
+  "Finding": {
+   "object": {
+    "code": {
+     "enum": [
+      "ADAPTER_IN_PATH",
+      "ALLM_AVAILABLE",
+      "APP_FORMAT_BELOW_PATH",
+      "BIT_DEPTH_REDUCED",
+      "CHROMA_SUBSAMPLED",
+      "CLIENT_PROTOCOL_SKEW",
+      "CONTENT_EXCEEDS_PATH",
+      "DECODE_DRIVER_MISSING_IN_SANDBOX",
+      "DECODE_SOFTWARE_ONLY",
+      "DEVICE_PERMISSION_DENIED",
+      "DYNAMIC_HDR_NO_PATH",
+      "EDID_MISSING",
+      "FRL_DISABLED_BY_DRIVER",
+      "HDR_AVAILABLE_NOT_ENABLED",
+      "HDR_LUMINANCE_UNKNOWN",
+      "HDR_WITHOUT_WIDE_COLOR",
+      "LINK_TMDS_CAPPED",
+      "NO_COLOR_MANAGEMENT",
+      "RANGE_MISMATCH",
+      "RANGE_SETTING_INEFFECTIVE",
+      "REFRESH_MISMATCH",
+      "SANDBOX_PERMISSION_MISSING",
+      "SINK_CHAIN_NARROWS",
+      "SINK_CHANGED",
+      "SINK_DATA_SUSPECT",
+      "SINK_EDID_FIXED",
+      "SINK_NOT_PRESENT",
+      "VRR_CAPABLE_NOT_ENABLED",
+      "VRR_RANGE_NARROW",
+      "X11_NO_HDR"
+     ]
+    },
+    "severity": {
+     "ref": "Severity"
+    },
+    "endpoint": {
+     "id": "ID"
+    },
+    "presentation_path": {
+     "ref": "PresentationPath"
+    },
+    "hop": {
+     "ref": "HopKind"
+    },
+    "evidence": {
+     "array": {
+      "object": {
+       "label": "token",
+       "value": "fact",
+       "provenance": "drop"
+      },
+      "required": [
+       "label"
+      ]
+     }
+    },
+    "confidence": {
+     "ref": "Confidence"
+    },
+    "hint": "drop"
+   }
+  },
+  "FrlRate": {
+   "object": {
+    "lanes": "scalar",
+    "gbps_per_lane": "scalar"
+   }
+  },
+  "Gpu": {
+   "object": {
+    "card": "label",
+    "pci_vendor": "scalar",
+    "pci_device": "scalar",
+    "pci_slot": "label",
+    "vendor_name": "label",
+    "driver": "label"
+   }
+  },
+  "GraphicsDriverSource": {
+   "object": {
+    "origin": {
+     "ref": "DriverOrigin"
+    },
+    "detail": "drop"
+   }
+  },
+  "HdrCapabilities": {
+   "object": {
+    "eotfs": {
+     "array": {
+      "ref": "Eotf"
+     }
+    },
+    "formats": {
+     "array": {
+      "ref": "HdrFormat"
+     }
+    },
+    "static_metadata_types": {
+     "array": "scalar"
+    },
+    "max_luminance_nits": "scalar",
+    "max_frame_average_nits": "scalar",
+    "min_luminance_nits": "scalar",
+    "dynamic": {
+     "array": {
+      "ref": "DynamicHdr"
+     }
+    }
+   }
+  },
+  "HdrFormat": {
+   "enum": [
+    "hdr10",
+    "hlg",
+    "hdr10_plus",
+    "dolby_vision"
+   ]
+  },
+  "HdrMetadata": {
+   "object": {
+    "eotf": {
+     "ref": "Eotf"
+    },
+    "max_mastering_nits": "scalar",
+    "min_mastering_nits": "scalar",
+    "max_cll_nits": "scalar",
+    "max_fall_nits": "scalar"
+   }
+  },
+  "Hop": {
+   "object": {
+    "kind": {
+     "ref": "HopKind"
+    },
+    "label": "drop",
+    "format": {
+     "value": {
+      "ref": "VideoFormat"
+     }
+    },
+    "rate_kbps": {
+     "value": "scalar"
+    },
+    "ceiling_kbps": {
+     "value": "scalar"
+    },
+    "losses": {
+     "array": {
+      "ref": "Loss"
+     }
+    }
+   }
+  },
+  "HopKind": {
+   "enum": [
+    "application",
+    "decoder",
+    "renderer",
+    "compositor",
+    "kms_driver",
+    "display_driver",
+    "link",
+    "sink",
+    "sink_chain",
+    "environment",
+    "whole_path"
+   ]
+  },
+  "ImageDescription": {
+   "object": {
+    "primaries": "label",
+    "transfer": "label",
+    "min_luminance_nits": "scalar",
+    "max_luminance_nits": "scalar",
+    "reference_luminance_nits": "scalar",
+    "target_primaries": "label",
+    "target_max_luminance_nits": "scalar"
+   }
+  },
+  "LayerCapabilities": {
+   "object": {
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "availability": {
+     "ref": "Availability"
+    },
+    "caps": {
+     "ref": "CapabilitySet"
+    },
+    "detail": {
+     "ref": "LayerDetail"
+    }
+   }
+  },
+  "LayerDetail": {
+   "tagged": {
+    "tag": "layer",
+    "variants": {
+     "sink_chain": {
+      "ddc": {
+       "value": {
+        "ref": "DdcInfo"
+       }
+      },
+      "cec": {
+       "value": {
+        "ref": "CecBus"
+       }
+      }
+     },
+     "host_hardware": {
+      "gpu": {
+       "value": {
+        "ref": "Gpu"
+       }
+      },
+      "connector_index": "scalar"
+     },
+     "kernel_driver": {
+      "driver": {
+       "value": "label"
+      },
+      "version": {
+       "value": "label"
+      },
+      "parameters": {
+       "value": {
+        "array": {
+         "ref": "ModuleParameter"
+        }
+       }
+      },
+      "fallback": "scalar",
+      "features": {
+       "array": {
+        "ref": "DriverFeature"
+       }
+      }
+     },
+     "kms": {
+      "active_mode": {
+       "value": {
+        "ref": "Mode"
+       }
+      },
+      "max_bpc": {
+       "value": "scalar"
+      },
+      "colorspace": {
+       "value": "label"
+      },
+      "color_format": {
+       "value": {
+        "ref": "ColorFormat"
+       }
+      },
+      "hdr_output_metadata": {
+       "value": {
+        "ref": "HdrMetadata"
+       }
+      },
+      "broadcast_rgb": {
+       "value": "label"
+      },
+      "vrr_capable": {
+       "value": "scalar"
+      },
+      "vrr_enabled": {
+       "value": "scalar"
+      },
+      "content_type": {
+       "value": "label"
+      },
+      "link_status": {
+       "value": "label"
+      },
+      "panel_orientation": {
+       "value": "label"
+      }
+     },
+     "link": {
+      "signal": {
+       "value": {
+        "ref": "LinkSignal"
+       }
+      },
+      "color_format": {
+       "value": {
+        "ref": "ColorFormat"
+       }
+      },
+      "bit_depth": {
+       "value": "scalar"
+      },
+      "range": {
+       "value": {
+        "ref": "QuantRange"
+       }
+      },
+      "dsc": {
+       "value": "scalar"
+      },
+      "required_kbps": {
+       "value": "scalar"
+      },
+      "capacity_kbps": {
+       "value": "scalar"
+      },
+      "limited_by": {
+       "array": {
+        "phrases": [
+         "DP-to-HDMI adapter (its TMDS limit is not known)",
+         "MST hub or dock (bandwidth shared with other streams)",
+         "the GPU's TMDS limit is not known: the sink's is used",
+         "the mode has no timing (pixel clock unknown)",
+         "the sink doesn't take {} for this mode",
+         "the sink takes {} at {} bits at most",
+         "DSC needs both ends: source {}, sink {}",
+         "the DisplayPort link rate is unknown",
+         "{} too slow even with DSC at 8 bpp",
+         "DisplayPort {}×{} carries {}, needs {}",
+         "TMDS needs {} (limit {})",
+         "TMDS can't carry {} at {} bits",
+         "the TMDS limit is unknown",
+         "the sink has no FRL",
+         "the driver has no FRL support",
+         "whether the driver has FRL on is unknown",
+         "FRL is off in the driver (amdgpu on Linux {} turns FRL on only with dcfeaturemask bit 0x400)",
+         "the GPU's highest FRL rate is unknown",
+         "no FRL rate common to both ends",
+         "{} carries {}, needs {}"
+        ]
+       }
+      },
+      "rejected": {
+       "array": {
+        "ref": "RejectedFormat"
+       }
+      }
+     },
+     "compositor": {
+      "compositor": {
+       "ref": "CompositorKind"
+      },
+      "output_name": {
+       "value": "connector_name"
+      },
+      "enabled": {
+       "value": "scalar"
+      },
+      "mode": {
+       "value": {
+        "ref": "Mode"
+       }
+      },
+      "scale": {
+       "value": "scalar"
+      },
+      "hdr_enabled": {
+       "value": "scalar"
+      },
+      "wide_color_enabled": {
+       "value": "scalar"
+      },
+      "sdr_brightness_nits": {
+       "value": "scalar"
+      },
+      "image_description": {
+       "value": {
+        "ref": "ImageDescription"
+       }
+      },
+      "vrr_policy": {
+       "value": {
+        "ref": "VrrPolicy"
+       }
+      },
+      "rgb_range": {
+       "value": "label"
+      },
+      "max_bpc": {
+       "value": "scalar"
+      },
+      "hdr": {
+       "value": {
+        "ref": "HdrCapabilities"
+       }
+      },
+      "hdr_available": {
+       "value": "scalar"
+      },
+      "composition_bit_depth": {
+       "value": "scalar"
+      }
+     },
+     "decode": {
+      "devices": {
+       "array": {
+        "ref": "DecodeDevice"
+       }
+      }
+     }
+    }
+   }
+  },
+  "LayerKind": {
+   "enum": [
+    "sink_chain",
+    "host_hardware",
+    "kernel_driver",
+    "kms",
+    "link",
+    "compositor",
+    "decode",
+    "environment"
+   ]
+  },
+  "Limit": {
+   "object": {
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "field": {
+     "ref": "FieldGroup"
+    }
+   }
+  },
+  "LinkLimits": {
+   "object": {
+    "max_tmds_character_rate_khz": "scalar",
+    "max_frl": {
+     "ref": "FrlRate"
+    },
+    "max_dp": {
+     "ref": "DpLink"
+    },
+    "dsc": {
+     "ref": "DscSupport"
+    },
+    "allm": "scalar",
+    "max_bpc": "scalar"
+   }
+  },
+  "LinkSignal": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "tmds": {
+      "character_rate_khz": "scalar"
+     },
+     "frl": {
+      "rate": {
+       "ref": "FrlRate"
+      }
+     },
+     "display_port": {
+      "link": {
+       "ref": "DpLink"
+      }
+     },
+     "virtual": {}
+    }
+   }
+  },
+  "Loss": {
+   "object": {
+    "kind": {
+     "ref": "LossKind"
+    },
+    "detail": "drop",
+    "finding": {
+     "enum": [
+      "ADAPTER_IN_PATH",
+      "ALLM_AVAILABLE",
+      "APP_FORMAT_BELOW_PATH",
+      "BIT_DEPTH_REDUCED",
+      "CHROMA_SUBSAMPLED",
+      "CLIENT_PROTOCOL_SKEW",
+      "CONTENT_EXCEEDS_PATH",
+      "DECODE_DRIVER_MISSING_IN_SANDBOX",
+      "DECODE_SOFTWARE_ONLY",
+      "DEVICE_PERMISSION_DENIED",
+      "DYNAMIC_HDR_NO_PATH",
+      "EDID_MISSING",
+      "FRL_DISABLED_BY_DRIVER",
+      "HDR_AVAILABLE_NOT_ENABLED",
+      "HDR_LUMINANCE_UNKNOWN",
+      "HDR_WITHOUT_WIDE_COLOR",
+      "LINK_TMDS_CAPPED",
+      "NO_COLOR_MANAGEMENT",
+      "RANGE_MISMATCH",
+      "RANGE_SETTING_INEFFECTIVE",
+      "REFRESH_MISMATCH",
+      "SANDBOX_PERMISSION_MISSING",
+      "SINK_CHAIN_NARROWS",
+      "SINK_CHANGED",
+      "SINK_DATA_SUSPECT",
+      "SINK_EDID_FIXED",
+      "SINK_NOT_PRESENT",
+      "VRR_CAPABLE_NOT_ENABLED",
+      "VRR_RANGE_NARROW",
+      "X11_NO_HDR"
+     ]
+    }
+   }
+  },
+  "LossKind": {
+   "enum": [
+    "resolution",
+    "refresh",
+    "bit_depth",
+    "chroma",
+    "range",
+    "hdr",
+    "dynamic_hdr",
+    "gamut",
+    "vrr",
+    "decode"
+   ]
+  },
+  "Mode": {
+   "object": {
+    "width": "scalar",
+    "height": "scalar",
+    "refresh_millihz": "scalar",
+    "interlaced": "scalar",
+    "timing": {
+     "ref": "Timing"
+    },
+    "vic": "scalar",
+    "hdmi_vic": "scalar",
+    "preferred": "scalar",
+    "ycbcr420": {
+     "ref": "Ycbcr420"
+    },
+    "sources": {
+     "array": {
+      "ref": "ModeSource"
+     }
+    }
+   }
+  },
+  "ModeSource": {
+   "enum": [
+    "established",
+    "standard",
+    "detailed",
+    "cta_vic",
+    "hdmi_vic",
+    "display_id",
+    "cvt",
+    "kms",
+    "compositor",
+    "os"
+   ]
+  },
+  "ModuleParameter": {
+   "object": {
+    "name": "label",
+    "value": "param"
+   }
+  },
+  "OsInfo": {
+   "object": {
+    "id": "label",
+    "version_id": "label",
+    "family": {
+     "ref": "DistroFamily"
+    }
+   }
+  },
+  "PathReport": {
+   "object": {
+    "presentation_path": {
+     "ref": "PresentationPath"
+    },
+    "content": {
+     "ref": "ContentRequest"
+    },
+    "hops": {
+     "array": {
+      "ref": "Hop"
+     }
+    },
+    "bottleneck": "scalar"
+   }
+  },
+  "PermissionGap": {
+   "object": {
+    "permission": "label",
+    "layers": {
+     "array": {
+      "ref": "LayerKind"
+     }
+    },
+    "fix": "drop",
+    "required": "scalar"
+   }
+  },
+  "PresentationPath": {
+   "enum": [
+    "wayland_color_managed",
+    "wayland",
+    "x11",
+    "direct_kms",
+    "dxgi_flip_hdr",
+    "dxgi_flip",
+    "dxgi_exclusive_fullscreen",
+    "gdi"
+   ]
+  },
+  "QuantRange": {
+   "enum": [
+    "limited",
+    "full"
+   ]
+  },
+  "QuantizationSupport": {
+   "object": {
+    "rgb_selectable": "scalar",
+    "ycc_selectable": "scalar"
+   }
+  },
+  "QuirkEffect": {
+   "tagged": {
+    "tag": "effect",
+    "variants": {
+     "feature": {
+      "name": "label"
+     },
+     "peak_luminance": {
+      "nits": "scalar"
+     },
+     "remove_mode": {
+      "width": "scalar",
+      "height": "scalar",
+      "refresh_millihz": "scalar"
+     },
+     "hdr_format": {
+      "eotf": {
+       "ref": "Eotf"
+      },
+      "supported": "scalar"
+     },
+     "add_colorimetry": {
+      "colorimetry": {
+       "ref": "Colorimetry"
+      }
+     },
+     "fixed_edid": {},
+     "note": {
+      "text": "drop"
+     }
+    }
+   }
+  },
+  "RangeLimits": {
+   "object": {
+    "min_vertical_hz": "scalar",
+    "max_vertical_hz": "scalar",
+    "min_horizontal_khz": "scalar",
+    "max_horizontal_khz": "scalar",
+    "max_pixel_clock_khz": "scalar",
+    "formula": "label"
+   }
+  },
+  "Recommendation": {
+   "object": {
+    "endpoint": {
+     "id": "ID"
+    },
+    "presentation_path": {
+     "ref": "PresentationPath"
+    },
+    "mode": {
+     "ref": "Mode"
+    },
+    "color_format": {
+     "ref": "ColorFormat"
+    },
+    "bit_depth": "scalar",
+    "hdr": {
+     "ref": "HdrFormat"
+    },
+    "target_peak_nits": "scalar",
+    "compromises": {
+     "array": {
+      "ref": "Loss"
+     }
+    },
+    "unverified": "drop",
+    "changes_desktop_mode": "scalar"
+   }
+  },
+  "RedactionMode": {
+   "enum": [
+    "keep",
+    "hash",
+    "mask"
+   ]
+  },
+  "RedactionPolicy": {
+   "object": {
+    "serials": {
+     "ref": "RedactionMode"
+    },
+    "device_names": {
+     "ref": "RedactionMode"
+    }
+   }
+  },
+  "RejectedFormat": {
+   "object": {
+    "color_format": {
+     "ref": "ColorFormat"
+    },
+    "bit_depth": "scalar",
+    "dsc": "scalar",
+    "reason": {
+     "phrases": [
+      "DP-to-HDMI adapter (its TMDS limit is not known)",
+      "MST hub or dock (bandwidth shared with other streams)",
+      "the GPU's TMDS limit is not known: the sink's is used",
+      "the mode has no timing (pixel clock unknown)",
+      "the sink doesn't take {} for this mode",
+      "the sink takes {} at {} bits at most",
+      "DSC needs both ends: source {}, sink {}",
+      "the DisplayPort link rate is unknown",
+      "{} too slow even with DSC at 8 bpp",
+      "DisplayPort {}×{} carries {}, needs {}",
+      "TMDS needs {} (limit {})",
+      "TMDS can't carry {} at {} bits",
+      "the TMDS limit is unknown",
+      "the sink has no FRL",
+      "the driver has no FRL support",
+      "whether the driver has FRL on is unknown",
+      "FRL is off in the driver (amdgpu on Linux {} turns FRL on only with dcfeaturemask bit 0x400)",
+      "the GPU's highest FRL rate is unknown",
+      "no FRL rate common to both ends",
+      "{} carries {}, needs {}"
+     ]
+    }
+   }
+  },
+  "Sandbox": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "none": {},
+     "flatpak": {
+      "granted": {
+       "array": "label"
+      },
+      "missing": {
+       "array": {
+        "ref": "PermissionGap"
+       }
+      }
+     },
+     "snap": {
+      "connected": {
+       "array": "label"
+      },
+      "missing": {
+       "array": {
+        "ref": "PermissionGap"
+       }
+      }
+     },
+     "app_container": {}
+    }
+   }
+  },
+  "SessionInfo": {
+   "object": {
+    "kind": {
+     "ref": "SessionKind"
+    },
+    "compositor": {
+     "ref": "CompositorInfo"
+    },
+    "protocols": {
+     "array": "label"
+    }
+   }
+  },
+  "SessionKind": {
+   "enum": [
+    "wayland",
+    "x11",
+    "windows",
+    "none"
+   ]
+  },
+  "Severity": {
+   "enum": [
+    "info",
+    "warning",
+    "error"
+   ]
+  },
+  "SinkIdentity": {
+   "object": {
+    "manufacturer_id": {
+     "value": "label"
+    },
+    "manufacturer_name": {
+     "value": "label"
+    },
+    "product_code": {
+     "value": "scalar"
+    },
+    "model_name": {
+     "value": "label"
+    },
+    "serial": {
+     "id": "ID"
+    },
+    "sink_key": {
+     "value": {
+      "id": "ID"
+     }
+    }
+   }
+  },
+  "SinkRecord": {
+   "object": {
+    "identity": {
+     "ref": "SinkIdentity"
+    },
+    "edid": {
+     "value": {
+      "ref": "EdidInfo"
+     }
+    },
+    "video": {
+     "ref": "CapabilitySet"
+    },
+    "link": {
+     "value": {
+      "ref": "LinkLimits"
+     }
+    },
+    "chain": {
+     "value": {
+      "array": {
+       "ref": "ChainDevice"
+      }
+     }
+    },
+    "quirks": {
+     "array": {
+      "ref": "AppliedQuirk"
+     }
+    }
+   }
+  },
+  "SnapshotSource": {
+   "tagged": {
+    "tag": "kind",
+    "variants": {
+     "live": {},
+     "fixture": {
+      "name": "drop"
+     }
+    }
+   }
+  },
+  "SystemLayer": {
+   "object": {
+    "layer": {
+     "ref": "LayerKind"
+    },
+    "availability": {
+     "ref": "Availability"
+    }
+   }
+  },
+  "Timing": {
+   "object": {
+    "pixel_clock_khz": "scalar",
+    "h_total": "scalar",
+    "v_total": "scalar",
+    "h_sync_positive": "scalar",
+    "v_sync_positive": "scalar"
+   }
+  },
+  "UnknownReason": {
+   "enum": [
+    "not_granted",
+    "permission_denied",
+    "library_missing",
+    "service_not_running",
+    "not_exposed",
+    "timeout",
+    "parse_error",
+    "read_error",
+    "not_implemented",
+    "not_requested",
+    "would_disturb",
+    "no_session"
+   ]
+  },
+  "VcpCapability": {
+   "object": {
+    "code": "scalar",
+    "name": "label",
+    "values": {
+     "array": "scalar"
+    }
+   }
+  },
+  "VcpReading": {
+   "object": {
+    "code": "scalar",
+    "name": "label",
+    "result": {
+     "ref": "VcpResult"
+    }
+   }
+  },
+  "VcpResult": {
+   "tagged": {
+    "tag": "state",
+    "variants": {
+     "value": {
+      "current": "scalar",
+      "maximum": "scalar",
+      "meaning": "label"
+     },
+     "unsupported": {},
+     "failed": {
+      "detail": "drop"
+     }
+    }
+   }
+  },
+  "VideoCodec": {
+   "enum": [
+    "mpeg2",
+    "h264",
+    "hevc",
+    "vp8",
+    "vp9",
+    "av1",
+    "vvc",
+    "vc1"
+   ]
+  },
+  "VideoFormat": {
+   "object": {
+    "width": "scalar",
+    "height": "scalar",
+    "rate_millihz": "scalar",
+    "color_format": {
+     "ref": "ColorFormat"
+    },
+    "bit_depth": "scalar",
+    "hdr": {
+     "ref": "HdrFormat"
+    },
+    "colorimetry": {
+     "ref": "Colorimetry"
+    },
+    "range": {
+     "ref": "QuantRange"
+    }
+   }
+  },
+  "VrrKind": {
+   "enum": [
+    "hdmi_vrr",
+    "adaptive_sync",
+    "reported"
+   ]
+  },
+  "VrrPolicy": {
+   "enum": [
+    "never",
+    "always",
+    "automatic"
+   ]
+  },
+  "VrrRange": {
+   "object": {
+    "min_millihz": "scalar",
+    "max_millihz": "scalar",
+    "kind": {
+     "ref": "VrrKind"
+    }
+   }
+  },
+  "Ycbcr420": {
+   "enum": [
+    "no",
+    "also",
+    "only"
+   ]
+  }
+ },
+ "root": {
+  "object": {
+   "format": {
+    "enum": [
+     "displaycaps-report-v1"
+    ]
+   },
+   "library_version": "token",
+   "schema_version": "token",
+   "generation": "scalar",
+   "redaction": {
+    "object": {
+     "serials": {
+      "enum": [
+       "keep",
+       "hash",
+       "mask"
+      ]
+     },
+     "device_names": {
+      "enum": [
+       "keep",
+       "hash",
+       "mask"
+      ]
+     }
+    }
+   },
+   "summary": {
+    "object": {
+     "endpoints": {
+      "array": {
+       "object": {
+        "id": {
+         "id": "ID"
+        },
+        "class": {
+         "ref": "EndpointClass"
+        },
+        "connector": {
+         "value": {
+          "ref": "ConnectorType"
+         }
+        },
+        "status": {
+         "value": {
+          "ref": "ConnectionStatus"
+         }
+        },
+        "model": {
+         "value": "label"
+        }
+       }
+      }
+     },
+     "findings": {
+      "array": {
+       "ref": "Finding"
+      }
+     }
+    }
+   },
+   "snapshot": {
+    "ref": "#"
+   },
+   "truncated": "scalar"
+  }
+ }
+}

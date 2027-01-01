@@ -408,7 +408,7 @@ impl Catalog {
         })
     }
 
-    /// The catalog's version (`1.0.0`).
+    /// The catalog's version (`1.1.0`).
     #[must_use]
     pub fn version(&self) -> &str {
         &self.version
@@ -543,8 +543,8 @@ mod tests {
     #[test]
     fn standard_catalog_loads() {
         let c = Catalog::standard().expect("embedded catalog");
-        assert_eq!(c.version(), "1.0.0");
-        assert_eq!(c.entries().len(), 50);
+        assert_eq!(c.version(), "1.1.0");
+        assert_eq!(c.entries().len(), 51);
         let gpu = c.get("hw.gpu").expect("hw.gpu");
         assert_eq!(gpu.class, Class::S1);
         let g = gpu.granularity.as_ref().expect("ladder");

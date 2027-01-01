@@ -1,0 +1,773 @@
+{
+ "description": "DisplayCaps 1.2 on Windows: DWM, DXGI and GDI paths, the display driver hop, a container id in the clear",
+ "field": "attach.displaycaps",
+ "canaries": [
+  "0badc0de-1b4d-4c8e-9a7f-2d3e4f5a6b7c",
+  "0badc0de",
+  "feedface00000001",
+  "5&1A2B3C4D",
+  "UID4352",
+  "canaryuser",
+  "Canary GPU",
+  "1795262765032"
+ ],
+ "survivors": [
+  "dxgi_flip_hdr",
+  "\"dxgi_flip\"",
+  "dxgi_exclusive_fullscreen",
+  "\"gdi\"",
+  "\"dwm\"",
+  "\"display_driver\"",
+  "\"d3d11\"",
+  "\"fallback\":true",
+  "\"changes_desktop_mode\":true",
+  "hdr_available",
+  "composition_bit_depth",
+  "EDID_MISSING",
+  "31.0.21921.1000",
+  "10.0.26100",
+  "\"value\":\"DISPLAY1\"",
+  "e.sink.hdr.formats"
+ ],
+ "joins": [
+  [
+   "/summary/endpoints/0/id",
+   "/snapshot/endpoints/0/id"
+  ],
+  [
+   "/snapshot/endpoints/0/id",
+   "/snapshot/findings/0/endpoint"
+  ]
+ ],
+ "numbers": {},
+ "omitted": 0,
+ "report": {
+  "format": "displaycaps-report-v1",
+  "library_version": "1.2.0",
+  "schema_version": "1.2.0",
+  "generation": 1,
+  "redaction": {
+   "serials": "hash",
+   "device_names": "mask"
+  },
+  "summary": {
+   "endpoints": [
+    {
+     "id": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "class": "external",
+     "connector": {
+      "state": "known",
+      "value": "hdmi",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "api",
+        "api": "Win32",
+        "call": "canaryuser"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "status": {
+      "state": "known",
+      "value": "connected",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "api",
+        "api": "Win32",
+        "call": "canaryuser"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "model": {
+      "state": "known",
+      "value": "ExampleCo View 27",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "sink_chain",
+       "source": {
+        "kind": "file",
+        "path": "/sys/class/canaryuser/x"
+       },
+       "read_at_ms": 1795262765032
+      }
+     }
+    }
+   ],
+   "findings": [
+    {
+     "code": "EDID_MISSING",
+     "severity": "warning",
+     "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "presentation_path": "dxgi_flip_hdr",
+     "hop": "display_driver",
+     "confidence": "measured",
+     "evidence": [
+      {
+       "label": "e.sink.hdr.formats",
+       "value": [
+        "hdr10"
+       ],
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "derived",
+         "from": "the EDID of canaryuser"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      {
+       "label": "e.sink.model",
+       "value": "ExampleCo View 27 of canaryuser",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "derived",
+         "from": "the EDID of canaryuser"
+        },
+        "read_at_ms": 1795262765032
+       }
+      }
+     ],
+     "hint": null
+    }
+   ]
+  },
+  "snapshot": {
+   "schema_version": "1.2.0",
+   "generation": 1,
+   "taken_at_ms": 1795262765032,
+   "source": {
+    "kind": "live"
+   },
+   "scope": {
+    "endpoint_classes": {
+     "select": "all"
+    },
+    "endpoints": {
+     "select": "only",
+     "items": [
+      "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352"
+     ]
+    },
+    "layers": {
+     "select": "all"
+    },
+    "fields": {
+     "select": "all"
+    },
+    "presentation_paths": {
+     "select": "all"
+    }
+   },
+   "redaction": {
+    "serials": "hash",
+    "device_names": "mask"
+   },
+   "layers": [],
+   "environment": {
+    "os": {
+     "state": "known",
+     "value": {
+      "id": "windows",
+      "version_id": "10.0.26100",
+      "family": "windows"
+     },
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "api",
+       "api": "Win32",
+       "call": "canaryuser"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "kernel": {
+     "state": "known",
+     "value": "10.0.26100",
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "api",
+       "api": "Win32",
+       "call": "canaryuser"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "sandbox": {
+     "state": "known",
+     "value": {
+      "kind": "none"
+     },
+     "confidence": "measured",
+     "provenance": {
+      "layer": "environment",
+      "source": {
+       "kind": "api",
+       "api": "Win32",
+       "call": "canaryuser"
+      },
+      "read_at_ms": 1795262765032
+     }
+    },
+    "session": {
+     "state": "unknown",
+     "reason": "not_exposed",
+     "detail": "canaryuser"
+    },
+    "graphics_driver": null
+   },
+   "endpoints": [
+    {
+     "id": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "class": "external",
+     "connector": {
+      "state": "known",
+      "value": "hdmi",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "api",
+        "api": "Win32",
+        "call": "canaryuser"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "status": {
+      "state": "known",
+      "value": "connected",
+      "confidence": "measured",
+      "provenance": {
+       "layer": "host_hardware",
+       "source": {
+        "kind": "api",
+        "api": "Win32",
+        "call": "canaryuser"
+       },
+       "read_at_ms": 1795262765032
+      }
+     },
+     "name": null,
+     "correlation": [
+      {
+       "id": {
+        "kind": "pnp_container",
+        "id": {
+         "kind": "serial",
+         "clear": "0badc0de-1b4d-4c8e-9a7f-2d3e4f5a6b7c"
+        }
+       },
+       "confidence": "measured"
+      }
+     ],
+     "sink": {
+      "identity": {
+       "manufacturer_id": {
+        "state": "known",
+        "value": "EXC",
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "manufacturer_name": {
+        "state": "unknown",
+        "reason": "not_exposed",
+        "detail": "canaryuser"
+       },
+       "product_code": {
+        "state": "known",
+        "value": 4660,
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "model_name": {
+        "state": "known",
+        "value": "ExampleCo View 27",
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "serial": {
+        "kind": "serial",
+        "redacted": "sha256:feedface00000001"
+       },
+       "sink_key": {
+        "state": "known",
+        "value": "EXC-1234-feedface00000001",
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "file",
+          "path": "/sys/class/canaryuser/x"
+         },
+         "read_at_ms": 1795262765032
+        }
+       }
+      },
+      "edid": {
+       "state": "unknown",
+       "reason": "not_exposed",
+       "detail": "canaryuser"
+      },
+      "video": {
+       "modes": {
+        "state": "known",
+        "value": [],
+        "confidence": "measured",
+        "provenance": {
+         "layer": "sink_chain",
+         "source": {
+          "kind": "api",
+          "api": "Win32",
+          "call": "canaryuser"
+         },
+         "read_at_ms": 1795262765032
+        }
+       },
+       "vrr": null,
+       "color_formats": null,
+       "hdr": null,
+       "colorimetry": null,
+       "quantization": null,
+       "link": null,
+       "decode": null
+      },
+      "link": {
+       "state": "unknown",
+       "reason": "not_exposed",
+       "detail": "canaryuser"
+      },
+      "chain": {
+       "state": "known",
+       "value": [],
+       "confidence": "measured",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "api",
+         "api": "Win32",
+         "call": "canaryuser"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      "quirks": []
+     },
+     "layers": [
+      {
+       "layer": "kernel_driver",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "kernel_driver",
+        "driver": {
+         "state": "known",
+         "value": "amdkmdag",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "version": {
+         "state": "known",
+         "value": "31.0.21921.1000",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "kernel_driver",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "parameters": {
+         "state": "unknown",
+         "reason": "not_exposed",
+         "detail": "canaryuser"
+        },
+        "fallback": true,
+        "features": []
+       }
+      },
+      {
+       "layer": "compositor",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "compositor",
+        "compositor": "dwm",
+        "output_name": {
+         "state": "known",
+         "value": "\\\\.\\DISPLAY1",
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "enabled": {
+         "state": "known",
+         "value": true,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "mode": {
+         "state": "known",
+         "value": {
+          "width": 3840,
+          "height": 2160,
+          "refresh_millihz": 60000,
+          "interlaced": false,
+          "timing": null,
+          "vic": null,
+          "hdmi_vic": null,
+          "preferred": false,
+          "ycbcr420": "no",
+          "sources": [
+           "os"
+          ]
+         },
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "hdr_enabled": {
+         "state": "known",
+         "value": false,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "hdr_available": {
+         "state": "known",
+         "value": true,
+         "confidence": "measured",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        },
+        "composition_bit_depth": {
+         "state": "known",
+         "value": 16,
+         "confidence": "inferred",
+         "provenance": {
+          "layer": "compositor",
+          "source": {
+           "kind": "api",
+           "api": "Win32",
+           "call": "canaryuser"
+          },
+          "read_at_ms": 1795262765032
+         }
+        }
+       }
+      },
+      {
+       "layer": "decode",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "detail": {
+        "layer": "decode",
+        "devices": [
+         {
+          "api": "d3d11",
+          "render_node": null,
+          "card": null,
+          "kernel_driver": null,
+          "name": "Canary GPU of canaryuser",
+          "driver": null,
+          "drives_endpoint": true,
+          "profiles": {
+           "state": "known",
+           "value": [],
+           "confidence": "measured",
+           "provenance": {
+            "layer": "decode",
+            "source": {
+             "kind": "api",
+             "api": "Win32",
+             "call": "canaryuser"
+            },
+            "read_at_ms": 1795262765032
+           }
+          },
+          "driver_gap": null
+         }
+        ]
+       }
+      }
+     ],
+     "effective": [
+      {
+       "presentation_path": "dxgi_exclusive_fullscreen",
+       "availability": {
+        "state": "read"
+       },
+       "caps": {},
+       "limited_by": []
+      }
+     ],
+     "paths": [
+      {
+       "presentation_path": "dxgi_flip_hdr",
+       "content": null,
+       "bottleneck": null,
+       "hops": [
+        {
+         "kind": "display_driver",
+         "label": "canaryuser's driver",
+         "format": {
+          "state": "known",
+          "value": {
+           "width": 3840,
+           "height": 2160,
+           "rate_millihz": 60000,
+           "color_format": "rgb",
+           "bit_depth": 10,
+           "hdr": null,
+           "colorimetry": null,
+           "range": null
+          },
+          "confidence": "measured",
+          "provenance": {
+           "layer": "kernel_driver",
+           "source": {
+            "kind": "api",
+            "api": "Win32",
+            "call": "canaryuser"
+           },
+           "read_at_ms": 1795262765032
+          }
+         },
+         "rate_kbps": null,
+         "ceiling_kbps": null,
+         "losses": []
+        }
+       ]
+      },
+      {
+       "presentation_path": "dxgi_flip",
+       "content": null,
+       "bottleneck": null,
+       "hops": [
+        {
+         "kind": "display_driver",
+         "label": "canaryuser's driver",
+         "format": {
+          "state": "known",
+          "value": {
+           "width": 3840,
+           "height": 2160,
+           "rate_millihz": 60000,
+           "color_format": "rgb",
+           "bit_depth": 10,
+           "hdr": null,
+           "colorimetry": null,
+           "range": null
+          },
+          "confidence": "measured",
+          "provenance": {
+           "layer": "kernel_driver",
+           "source": {
+            "kind": "api",
+            "api": "Win32",
+            "call": "canaryuser"
+           },
+           "read_at_ms": 1795262765032
+          }
+         },
+         "rate_kbps": null,
+         "ceiling_kbps": null,
+         "losses": []
+        }
+       ]
+      },
+      {
+       "presentation_path": "gdi",
+       "content": null,
+       "bottleneck": null,
+       "hops": [
+        {
+         "kind": "display_driver",
+         "label": "canaryuser's driver",
+         "format": {
+          "state": "known",
+          "value": {
+           "width": 3840,
+           "height": 2160,
+           "rate_millihz": 60000,
+           "color_format": "rgb",
+           "bit_depth": 10,
+           "hdr": null,
+           "colorimetry": null,
+           "range": null
+          },
+          "confidence": "measured",
+          "provenance": {
+           "layer": "kernel_driver",
+           "source": {
+            "kind": "api",
+            "api": "Win32",
+            "call": "canaryuser"
+           },
+           "read_at_ms": 1795262765032
+          }
+         },
+         "rate_kbps": null,
+         "ceiling_kbps": null,
+         "losses": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "content": null,
+   "recommendations": [
+    {
+     "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "presentation_path": "dxgi_flip",
+     "mode": {
+      "width": 3840,
+      "height": 2160,
+      "refresh_millihz": 60000,
+      "interlaced": false,
+      "timing": null,
+      "vic": null,
+      "hdmi_vic": null,
+      "preferred": false,
+      "ycbcr420": "no",
+      "sources": [
+       "os"
+      ]
+     },
+     "color_format": "rgb",
+     "bit_depth": 10,
+     "hdr": null,
+     "target_peak_nits": null,
+     "compromises": [],
+     "unverified": [],
+     "changes_desktop_mode": true
+    }
+   ],
+   "findings": [
+    {
+     "code": "EDID_MISSING",
+     "severity": "warning",
+     "endpoint": "win:DISPLAY\\EXC1234\\5&1A2B3C4D&0&UID4352",
+     "presentation_path": "dxgi_flip_hdr",
+     "hop": "display_driver",
+     "confidence": "measured",
+     "evidence": [
+      {
+       "label": "e.sink.hdr.formats",
+       "value": [
+        "hdr10"
+       ],
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "derived",
+         "from": "the EDID of canaryuser"
+        },
+        "read_at_ms": 1795262765032
+       }
+      },
+      {
+       "label": "e.sink.model",
+       "value": "ExampleCo View 27 of canaryuser",
+       "provenance": {
+        "layer": "sink_chain",
+        "source": {
+         "kind": "derived",
+         "from": "the EDID of canaryuser"
+        },
+        "read_at_ms": 1795262765032
+       }
+      }
+     ],
+     "hint": null
+    }
+   ]
+  },
+  "truncated": false
+ }
+}

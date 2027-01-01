@@ -1,0 +1,81 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-attachment-omitted-relay",
+  "kind": "render",
+  "description": "Relay mode sends the count of left-out details with the field, so the relay can print it.",
+  "spec": [
+    "render.md#modes",
+    "relay.md#request"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "ui",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 120
+      },
+      "fields": [
+        {
+          "id": "attach.inputcaps",
+          "class": "S2",
+          "status": "kept",
+          "value": {
+            "format": "inputcaps-report-v1",
+            "schema_version": "1.2.0"
+          },
+          "omitted": 3
+        },
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "The pad does nothing"
+        }
+      ],
+      "ledger": [],
+      "summary": [],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "relay",
+        "relay_url": "https://relay.example.com/v1/report"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "ok",
+    "output": {
+      "http": {
+        "schema": "icereport.http/1",
+        "method": "POST",
+        "url": "https://relay.example.com/v1/report",
+        "headers": [
+          [
+            "accept",
+            "application/json"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "user-agent",
+            "icereport"
+          ]
+        ],
+        "body": "{\"draft\":{\"category\":\"ui\",\"fields\":[{\"id\":\"attach.inputcaps\",\"omitted\":3,\"status\":\"kept\",\"value\":{\"format\":\"inputcaps-report-v1\",\"schema_version\":\"1.2.0\"}},{\"id\":\"user.description\",\"status\":\"kept\",\"value\":\"The pad does nothing\"}],\"schema\":\"icereport.draft/1\",\"summary\":[]},\"repo\":\"example-org/example-app\",\"schema\":\"icereport.relay/1\"}"
+      }
+    }
+  }
+}

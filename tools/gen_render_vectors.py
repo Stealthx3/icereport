@@ -57,7 +57,8 @@ def inline_safe(s):
 def section(s, content, truncated):
     fence = fence_for(s["content"])
     body = content + ("\n[truncated]" if truncated else "")
-    return (f"\n<details><summary>{inline_safe(s['title'])} (<code>{s['id']}</code>)</summary>\n\n"
+    note = f"_Details left out: at least {s['omitted']}._\n\n" if s["omitted"] else ""
+    return (f"\n<details><summary>{inline_safe(s['title'])} (<code>{s['id']}</code>)</summary>\n\n{note}"
             f"{fence}{s['lang']}\n{body}\n{fence}\n\n</details>\n")
 
 
@@ -120,6 +121,7 @@ def render(draft, cfg):
     cat = draft["category"]
     kept = {f["id"]: f["value"] for f in draft["fields"] if f["status"] == "kept"}
     order = [f["id"] for f in draft["fields"] if f["status"] == "kept"]
+    omitted = {f["id"]: f["omitted"] for f in draft["fields"] if "omitted" in f}
     pvr = cfg.get("private_vulnerability_reporting", False)
     private = cfg.get("private", False)
     advisory = cat == "security" and pvr
@@ -135,7 +137,7 @@ def render(draft, cfg):
     h += ("\nNothing was redacted.\n" if not draft["summary"] else
           "\nRedacted before sending: " + ", ".join(f"{s['type']} ×{s['count']}" for s in draft["summary"]) + ".\n")
     secs = [{"title": CATALOG[i]["title"] if i in CATALOG else i, "id": i,
-             "lang": "text" if isinstance(kept[i], str) else "json",
+             "omitted": omitted.get(i, 0), "lang": "text" if isinstance(kept[i], str) else "json",
              "content": kept[i] if isinstance(kept[i], str) else jcs(kept[i])} for i in order]
     full, _ = body(h, secs, lambda b: u16(b) <= BODY_LIMIT,
                    lambda n: f"\n_{n} field(s) cut or left out: the report reached GitHub's body limit._\n")
@@ -154,7 +156,8 @@ def render(draft, cfg):
         # The relay renders the report itself; the app sends only kept values and the summary.
         m = {"schema": "icereport.relay/1", "repo": f"{o}/{r}",
              "draft": {"schema": "icereport.draft/1", "category": cat,
-                       "fields": [{"id": i, "status": "kept", "value": kept[i]} for i in order],
+                       "fields": [{"id": i, "status": "kept", "value": kept[i]} | ({"omitted": omitted[i]} if i in omitted else {})
+                                  for i in order],
                        "summary": draft["summary"]}}
         return {"schema": "icereport.http/1", "method": "POST", "url": cfg["relay_url"],
                 "headers": [["accept", "application/json"], ["content-type", "application/json"], ["user-agent", "icereport"]],
@@ -178,6 +181,8 @@ def draft(category, fields, summary=(), policy="warn"):
         e = {"id": fid, "class": CATALOG[fid]["class"] if fid in CATALOG else "S2", "status": status}
         if status == "kept":
             e["value"] = f[2]
+            if len(f) > 3:
+                e["omitted"] = f[3]
         elif status == "dropped":
             e["reason"] = f[2]
         fs.append(e)
@@ -239,6 +244,13 @@ vec("render-security-public-refused", "A security report to a public repository 
 vec("render-security-private-repo", "A private repository may take a security report as an ordinary issue.", sec,
     {**CFG, "mode": "token", "private": True}, spec=["render.md#modes"], tags=["t42"])
 moved = STACK.replace("line 42", "line 57").replace("line 7,", "line 9,").replace("Errno 2", "Errno 13")
+CAPS = draft("ui", [("attach.inputcaps", "kept", {"format": "inputcaps-report-v1", "schema_version": "1.2.0"}, 3),
+                    ("user.description", "kept", "The pad does nothing")])
+vec("render-attachment-omitted", "An attachment some details were left out of says at least how many, above its value; "
+    "a field with nothing left out says nothing.", CAPS, {**CFG, "mode": "token"}, spec=["render.md#body", "caps.md#omitted"])
+vec("render-attachment-omitted-relay", "Relay mode sends the count of left-out details with the field, so the relay "
+    "can print it.", CAPS, {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report"},
+    spec=["render.md#modes", "relay.md#request"])
 vec("render-fingerprint-stable", "The same fault at other line numbers gets the same fingerprint as "
     "render-token-issue's report.", draft("crash", [("error.stacktrace", "kept", moved)]),
     {**CFG, "mode": "token"}, spec=["render.md#fingerprint"], tags=["t46"])

@@ -2,6 +2,8 @@
   "schema": "icereport.strings/1",
   "locale": "en",
   "strings": {
+    "attachment.omitted": "Details left out: at least {n}.",
+    "attachment.summary_only": "The full report was too large, so only its summary is included.",
     "automated_decisions": "No automated decisions about you are made from this report.",
     "category.crash": "crash",
     "category.custom": "problem",

@@ -7,6 +7,7 @@ Usage: python3 -I tools/check_spec.py        (needs the `jsonschema` package, dr
 """
 import json
 import pathlib
+import re
 import sys
 
 from jsonschema import Draft202012Validator
@@ -79,6 +80,19 @@ for f in catalog["fields"]:
             problems.append(f"catalog {f['id']}: S1 ladder level without fingerprint_bits")
     if "lines" in f["params"] and "lines" not in f.get("defaults", {}):
         problems.append(f"catalog {f['id']}: lines param without defaults.lines")
+
+# Caps intake: every attachment format has its allowlist (spec/caps.md)
+for f in catalog["fields"]:
+    for fmt in f.get("formats", []):
+        path = SPEC / "caps" / f"{fmt}.json"
+        if not path.exists():
+            problems.append(f"catalog {f['id']}: format {fmt} has no allowlist at spec/caps/{fmt}.json")
+            continue
+        doc = json.loads(path.read_text())
+        if doc.get("schema") != "icereport.caps-allowlist/1" or doc.get("format") != fmt:
+            problems.append(f"spec/caps/{fmt}.json: schema or format member is wrong")
+        if not re.fullmatch(r"[0-9a-f]{40}", str((doc.get("generated_from") or {}).get("commit"))):
+            problems.append(f"spec/caps/{fmt}.json: generated_from.commit must be a full commit id")
 
 # Profiles
 profiles = check(PRO, SPEC / "catalog/profiles.json") or {"profiles": []}

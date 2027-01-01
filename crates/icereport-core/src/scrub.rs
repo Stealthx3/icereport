@@ -219,6 +219,19 @@ impl<'a> Scrubber<'a> {
         (out, reps)
     }
 
+    /// The placeholder for an identifier found by position rather than by scanning (a Caps
+    /// allowlist's identifier member): `<TYPE#n>`, numbered with every other value of that type
+    /// in the report. `kind` must be a pseudonymized type.
+    pub fn pseudonym(&mut self, kind: PiiType, raw: &str) -> String {
+        debug_assert!(kind.pseudonymized());
+        let mut normalized = normalize(raw);
+        let mut c = detect::canonical(kind, &normalized);
+        let n = self.number(kind, &c);
+        c.zeroize();
+        normalized.zeroize();
+        format!("<{}#{n}>", kind.as_str())
+    }
+
     /// Records a replacement made without scanning (a secret-keyed JSON member, a card-number
     /// integer): the placeholder for `kind`, which must be a redacted type.
     #[must_use]

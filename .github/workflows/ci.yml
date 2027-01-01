@@ -29,6 +29,10 @@ jobs:
         run: |
           for g in gen_catalog gen_profiles gen_validate_vectors; do python -I tools/$g.py; done
           git diff --exit-code -- spec
+      # A library's change must not turn a pull request here red: this only warns. A release needs it clean.
+      - name: Caps allowlists are as new as the libraries' schemas (warning only)
+        continue-on-error: true
+        run: python -I tools/gen_caps_allowlists.py --check
   rust:
     name: fmt, clippy, test, wasm, core purity
     runs-on: ubuntu-latest

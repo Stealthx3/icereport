@@ -7,7 +7,7 @@
     "request.md#validation"
   ],
   "requires": {
-    "catalog": "1.0.0"
+    "catalog": "1.1.0"
   },
   "input": {
     "request_text": "{\"schema\":\"icereport.request/1\",\"category\":\"crash\",\"category\":\"security\",\"fields\":[{\"id\":\"app.version\"}]}"
