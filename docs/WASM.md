@@ -18,12 +18,17 @@ await init();
 const key = crypto.getRandomValues(new Uint8Array(32)); // fresh for every report
 const draft = Draft.prepare(JSON.stringify({ request, values }), key);
 const github = Connector.create("github", JSON.stringify(config));
-// Show draft.json() and notice(github, …); then, once the user agrees:
+// Show draft.json() and notice(github, …); then, once the user agrees (the claims take the
+// notice's digest, and its destination_id as destination):
 const token = grant(ledger, keys, JSON.stringify(claims));
 const plan = submit(draft, token, ledger, keys, JSON.stringify(context), github);
-// Store ledger.json() now, before sending anything. Then execute JSON.parse(plan.step()).request
-// and call plan.respond(status, body), until there is a receipt.
+// Store ledger.json() now, before sending anything. Then, until there is a receipt:
+const { method, url, headers, body } = JSON.parse(plan.step()).request;
+const answer = await fetch(url, { method, headers, body, redirect: "manual" });
+plan.respond(answer.status, await answer.text());
 ```
+
+**Keep `redirect: "manual"`.** `fetch` follows redirects by default, and that would take the report to an address the user never agreed to. A browser then gives a redirect the status 0, Node the real one; `respond` takes neither for a sent report. The example leaves out two things: a request with `secret` also needs `Authorization: Bearer …`, and for the method `OPEN` (`url` mode) you open `url` in a new tab and then call `plan.respond(0, "")`.
 
 [`tests/run.mjs`](../crates/icereport-wasm/tests/run.mjs) runs the whole flow. The component has the same names through jco.
 

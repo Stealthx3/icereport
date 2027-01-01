@@ -110,6 +110,8 @@ const claims = {
   basis: "consent",
   capture: { method: "user_action", preview: true },
   notice: JSON.parse(notice).digest,
+  // Where the notice said the report goes. Left out until the notice has it (pull request 30).
+  destination: JSON.parse(notice).notice.destination_id,
   profile: { packs: packs.rule_packs, region: "DE" },
   separate: ["cross_border", "public_destination"],
   subject: { child: false, parental_consent: false },
