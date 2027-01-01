@@ -32,7 +32,9 @@ Text of the release page: [release-notes/v0.1.0.md](release-notes/v0.1.0.md) · 
 
 `lib/libicereport.so` links to the library. The same checksums are in the archive, as `share/doc/icereport/SHA256SUMS`.
 
-**The same source gives the same archive, byte for byte.** CI builds each commit twice, in two folders, and compares. The checksums above are from CI on Ubuntu 24.04. Any change to the library, the bindings or the example changes them, so they are compared once more before the tag. A build on another system (the lab has Debian 13) hasn't been compared yet.
+**The same source gives the same archive, byte for byte.** CI builds each commit twice, in two folders, and compares. The checksums above are from CI on Ubuntu 24.04. Any change to the library, the bindings or the example changes them, so they are compared once more before the tag.
+
+**Debian 13 gives another library, and that is expected.** The lab built the same source on 2027-01-01 (archive `d24217443e1bfbb36f97ba43b2284ed8fcba9804b358ea86c1139d6f812a2774`): every other file is the same. The Rust compiler and the linker are the same too. But each system's GCC and C library add their own few bytes of start-up code, and Debian's are shorter, which moves the addresses behind them. The library also names the GCC version. So the released file is always CI's, from Ubuntu 24.04.
 
 ## Before the yes
 
@@ -40,7 +42,8 @@ Text of the release page: [release-notes/v0.1.0.md](release-notes/v0.1.0.md) · 
 | --- | --- |
 | CI: all tests, licences, known vulnerabilities, no build paths, size under 1.5 MB, PII scan | Done |
 | The lists for InputCaps and DisplayCaps reports are as new as the libraries | Done 2027-01-01. Repeat on the day |
-| Lab: `scripts/gate.sh` and all five fuzz targets on `main` | **Open**, planned for 2027-01-02 |
+| Lab: `scripts/gate.sh` on `main` (8c12df25) | Passed 2027-01-01 |
+| Lab: fuzzing, 10 minutes per target | `json_roundtrip` and `request_parse` passed on 2027-01-01. **Open:** `prepare_input`, `scrub_canary`, `c_abi` |
 | Steam Deck, laptop, IceFin's KDE runtime ([list](BINDINGS.md#to-check-on-real-hardware)) | **Open**; the release page says so |
 | Gate 3: a report sent to the real GitHub ([E2E.md](E2E.md)) | **Open**; the release page says that apps shouldn't send by themselves yet |
 

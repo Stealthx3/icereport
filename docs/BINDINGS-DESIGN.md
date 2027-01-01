@@ -47,6 +47,7 @@ It loads through IceFin's `SuiteLibrary`, with one exception to build in: `ICEFI
 - **A pinned release**, as with the Caps libraries: a Flatpak module with the release archive's address and SHA-256, installing `libicereport.so.1`, its licence and those of the Rust crates inside it.
 - **The archive holds** the library, `icereport.h`, `icereport.hpp`, the Kotlin source and the licence files. Each app copies the binding source of that release into its repository, as IceBreaker does with `sigil-jvm`.
 - **Licence:** IceBreaker is under GPL 3 and IceFin under GPL 2. Both can take icereport under MIT.
+- **On Flathub** the library is built from source instead: its rules ask for that ([BINDINGS.md](BINDINGS.md#flathub)).
 - **Built on Ubuntu 24.04**, like DisplayCaps (glibc 2.39), so it loads in the same runtimes. **x86_64 only** at first.
 
 **When the library is missing**, or has another ABI number, the app starts and works as usual. "Report a problem" stays visible and says: "This build can't make reports." It offers a link to the repository's plain issue page, and IceFin still has *Copy report*. An app never falls back to sending text that icereport hasn't censored.

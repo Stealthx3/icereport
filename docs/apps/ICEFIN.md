@@ -25,6 +25,7 @@ What IceFin Player's own session needs to build "Report a problem". Start when r
 ```
 
 - **Don't load it with `Suite::open` and `Suite::close`.** `close` calls `dlclose`, and this library must stay loaded until the app ends. It also isn't a part of IceCaps.
+- On Flathub the library has to be built from source: [BINDINGS.md](../BINDINGS.md#flathub).
 - C++17, nothing else. Guide: [BINDINGS.md](../BINDINGS.md#c).
 
 ## 2. The calls, in this order

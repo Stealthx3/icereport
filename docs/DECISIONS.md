@@ -152,6 +152,7 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2027-01-01** · decision · `device.model` goes without the product name when that looks like a serial number (coordinator's review of #39). The rule also hits some real codes, such as ten-character laptop type numbers; then only the vendor is given
 - **2027-01-01** · action · Prepared the 0.1.0 pre-release, asked for by the coordinator: archive script, release page, checksums ([RELEASE.md](RELEASE.md)). Nothing is tagged or published; that is the owner's (question 1 of the design)
 - **2027-01-01** · decision · The changelog starts with 0.1.0 and describes it as a whole. Steps between unreleased versions, also the ones marked "Breaking", are gone from it: nobody could have used them. This log and the pull requests have them
+- **2027-01-01** · finding · Flathub asks for building from source, so the release's finished library is only for the apps' own Flatpak repositories ([BINDINGS.md](BINDINGS.md#flathub))
 
 ## Open questions
 
