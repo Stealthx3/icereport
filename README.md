@@ -6,7 +6,7 @@
 **73% complete** · 31 of 42 tasks · Phase 3 — GitHub connector and relay · [Full progress page →](docs/progress/index.html)
 <!-- progress:end -->
 
-**Progress page:** [docs/PROGRESS.md](docs/PROGRESS.md) · **Current phase:** 3 (GitHub connector and relay)
+**Progress page:** [docs/PROGRESS.md](docs/PROGRESS.md) · **Current phase:** 4 (bindings and packaging); gate 3 is still open
 
 icereport is a lightweight, portable bug-report library that apps bundle. The host app asks for specific diagnostics. icereport collects only those, scrubs identifying information, warns the app about anything it probably doesn't need, and submits the report after the app has obtained the user's consent. By default, reports go to GitHub Issues.
 
@@ -20,16 +20,16 @@ icereport is a lightweight, portable bug-report library that apps bundle. The ho
 
 ## Features
 
-Planned for v1.0 (nothing is built yet; see the [plan](docs/PLAN.md)):
+Built, unless marked *(planned)*; see the [plan](docs/PLAN.md):
 
 - Request manifest with a field catalog and sensitivity classes S0 to S3
 - Layered scrubber: known-value matching, path rules, pattern and secret detectors, an allowlist, and a redaction ledger
 - Minimization findings MIN-001 to MIN-008, with `warn` (default), `strict` and `auto-trim` policy modes
 - Consent toolkit: `ConsentToken`, consent ledger, notice generator, versioned jurisdiction rule packs, privacy-signal readers
-- Disclosure generators: Apple privacy manifest fragments, Google Play Data safety answers, a record-of-processing entry
+- *(planned)* Disclosure generators: Apple privacy manifest fragments, Google Play Data safety answers, a record-of-processing entry
 - Sans-I/O connectors (the core never opens a socket). GitHub Issues is the default, through a self-hosted relay, a direct token or a prefilled issue URL
-- Bindings: C ABI, WASM, then the languages used by the first consumers (IceBreaker's desktop client Argosy Desktop, and IceFin Player), then Kotlin, Swift, Python, .NET, Go, Flutter and React Native
-- After 1.0: NER and OCR scrubber plugins, a consent-manager bridge, GitLab, Jira, Linear and webhook connectors
+- Bindings: C ABI, C++ and Kotlin on the JVM, for IceBreaker and IceFin Player on Linux. *(planned)* WASM, Swift, Python, .NET, Go, Flutter and React Native, and other systems
+- *(planned)* After 1.0: NER and OCR scrubber plugins, a consent-manager bridge, GitLab, Jira, Linear and webhook connectors
 
 ## Screenshots
 
@@ -66,7 +66,7 @@ docs/                    plan, decision log, threat model, progress page, guides
 
 ## Status
 
-Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model and the workspace exist, and the conformance-vector format is frozen. Phase 1 (core and scrubber) passed its gate on 2026-12-27: the scrubber meets every recall target on the corpus with zero canary leaks, and fuzzing runs nightly. Phase 2 (the consent toolkit) passed its gate on 2026-12-27: consent tokens, the consent ledger, rule packs for Strategy A, GDPR, US states, COPPA, DPDP, PIPL and the children and health modes, notices and signal readers, with `submit()` refusing missing, narrow, expired and replayed tokens. Phase 3 (the GitHub connector and relay) is under way. The next release is a consumer-ready 0.x for the IceSuite 2.0 apps; v1.0 follows an external review. See the [progress page](docs/PROGRESS.md) and the [decision log](docs/DECISIONS.md).
+Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model and the workspace exist, and the conformance-vector format is frozen. Phase 1 (core and scrubber) passed its gate on 2026-12-27: the scrubber meets every recall target on the corpus with zero canary leaks, and fuzzing runs nightly. Phase 2 (the consent toolkit) passed its gate on 2026-12-27: consent tokens, the consent ledger, rule packs for Strategy A, GDPR, US states, COPPA, DPDP, PIPL and the children and health modes, notices and signal readers, with `submit()` refusing missing, narrow, expired and replayed tokens. Phase 3 (the GitHub connector and relay) is built and waits for its run against the real GitHub. Phase 4 (bindings) is under way: the C library, C++ and Kotlin are done. Version 0.1.0, a pre-release for IceBreaker and IceFin, is prepared but not published ([RELEASE.md](docs/RELEASE.md)); v1.0 follows an external review. See the [progress page](docs/PROGRESS.md) and the [decision log](docs/DECISIONS.md).
 
 ## Documentation
 

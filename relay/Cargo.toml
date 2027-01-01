@@ -3,7 +3,7 @@
 # reach the core workspace (deny.toml there bans them). See spec/relay.md and relay/README.md.
 [package]
 name = "icereport-relay-server"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"

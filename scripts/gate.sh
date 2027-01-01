@@ -24,6 +24,7 @@ step "test, as released"; cargo test --workspace --locked --release
 step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
 step "C ABI: header, exports, example"; bash scripts/gen-header.sh --check; bash scripts/check-c-abi.sh
 step "language bindings"; bash scripts/check-bindings.sh
+step "release archive"; bash scripts/package-release.sh
 step "relay server (its own workspace)"
 (cd relay && cargo fmt --check && cargo clippy --locked -q --all-targets -- -D warnings && cargo test --locked -q && cargo deny --log-level error check && cargo audit -q --deny warnings)
 step "no build paths in released files"; bash scripts/check-build-paths.sh

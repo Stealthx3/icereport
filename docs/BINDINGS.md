@@ -47,6 +47,15 @@ icereport.prepare(input, reportKey).use { draft ->    // wipes `input`
 - **Close every handle**, best with `use`. Nothing else frees it. A closed handle refuses (`API_NULL`) and never crashes.
 - **Raw text goes in as bytes**, because a Java `String` can't be wiped. `prepare` wipes the array you pass and its own copies. Raw values your app holds as strings stay in memory until Java clears them.
 - **Half a surrogate pair** in a text is refused (`API_UTF8`). Java would otherwise write `?` for it without a word.
+- **Shrinkers.** JNA finds the C functions by the names of the methods in `Functions`. ProGuard or R8 would rename or remove them, and `load()` would then say `BINDING_MISSING`. An app that shrinks its code needs these rules:
+
+  ```
+  -keep class com.sun.jna.** { *; }
+  -keep interface icereport.Functions { *; }
+  -keep class icereport.SizeT { *; }
+  -dontwarn java.awt.**
+  ```
+
 - **Call from ordinary threads**, not from Java's virtual threads: an error's text belongs to the thread that made the call.
 
 ## Codes of the bindings
@@ -88,7 +97,7 @@ auto values = icereport::platform::collect({"os.family", "os.version", "hw.cpu"}
 
 ## To check on real hardware
 
-The pretend computers are made up. Before the first release, run the collector on:
+The pretend computers are made up. Before a release that isn't marked as a pre-release, run the collector on:
 
 - [ ] a Steam Deck, in Game Mode and on the desktop: which chassis type it reports decides between `handheld` and nothing; also model, processor and distribution
 - [ ] a laptop: chassis type and model, and with two graphics cards

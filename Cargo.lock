@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-api"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-connectors",
  "icereport-consent",
@@ -133,7 +133,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-connectors"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-connectors",
  "icereport-consent",
@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-consent"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hmac",
  "icereport-consent",
@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hmac",
  "icereport-spec",
@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-ffi"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-api",
  "icereport-core",
@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-relay"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hmac",
  "icereport-connectors",
@@ -187,21 +187,21 @@ dependencies = [
 
 [[package]]
 name = "icereport-spec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "icereport-uniffi"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-core",
 ]
 
 [[package]]
 name = "icereport-wasm"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-core",
 ]
