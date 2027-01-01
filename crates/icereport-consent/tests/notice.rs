@@ -176,6 +176,36 @@ fn refuses_a_notice_that_lacks_an_element() {
     );
 }
 
+/// Whatever name the host gives it, the notice shows the real address and who carries the report.
+#[test]
+fn the_notice_shows_where_the_report_really_goes() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let resolved = PackSet::select(&["strategy-a@0.1.0"])
+        .unwrap()
+        .resolve("DE")
+        .unwrap();
+    let relay = "https://relay.example.com:8443/v1/report";
+    let mut digests = Vec::new();
+    for (via, line) in [
+        ("browser", "You post it there yourself, in your browser"),
+        ("direct", "The app sends it there directly."),
+        (relay, "The app sends it through relay.example.com:8443, whose"),
+    ] {
+        let mut i = info(true, false, "DE");
+        i.destination_id.via = via.into();
+        let n = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap();
+        let text = json::to_canonical(&n.json).unwrap();
+        let want = format!("The address is github.com/example-org/example-app. {line}");
+        assert!(text.contains(&want), "{text}");
+        let id = Destination::from_json(n.json.get("destination_id").unwrap());
+        assert_eq!(id, Some(i.destination_id));
+        digests.push(n.digest);
+    }
+    digests.dedup();
+    assert_eq!(digests.len(), 3, "the digest covers the destination");
+}
+
 #[test]
 fn a_preview_says_what_an_attachment_left_out() {
     let field = |value: &str, omitted| DraftField {
