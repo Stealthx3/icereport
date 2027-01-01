@@ -19,7 +19,7 @@ Rule packs are versioned data files, one per consent strategy or jurisdiction: w
 | `age` | `child_under` (13–18), `child_mode: restricted` (S2 free text and all S3 off, no standing consent), `parental_consent` |
 | `signals` | GPC, OS diagnostics off, managed policy off, GPP opt-out, each mapped to `block_all`, `block_standing` or `require_per_report` |
 | `notice.required_elements` | What the generated notice must show; the generator refuses to produce a notice that lacks one |
-| `retention` | Default and maximum days |
+| `retention` | Default and maximum days. A GitHub issue has no default: see [notice.md](notice.md#output) |
 | `cross_border` | Whether sending abroad is flagged, and whether an in-country connector is required (PIPL) |
 | `restrictions` | `private_only_categories`; `connectors: self_hosted_only` (health mode) |
 | `sources` | Where each rule comes from, with the date it was checked |

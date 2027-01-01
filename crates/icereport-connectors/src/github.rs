@@ -289,27 +289,7 @@ impl GitHub {
         let title = self.title(&d);
         let fingerprint = fingerprint(&d);
         let header = header(&d, fingerprint.as_deref());
-        let sections: Vec<Section> = d
-            .kept
-            .iter()
-            .map(|(id, v)| Section {
-                title: self
-                    .catalog
-                    .get(id)
-                    .map_or_else(|| id.clone(), |e| e.title.clone()),
-                id: id.clone(),
-                lang: if matches!(v, Value::String(_)) {
-                    "text"
-                } else {
-                    "json"
-                },
-                content: match v {
-                    Value::String(s) => s.clone(),
-                    other => json::to_canonical(other).unwrap_or_default(),
-                },
-                omitted: d.omitted(id),
-            })
-            .collect();
+        let sections = sections(&d, &self.catalog);
         let capped = |b: &str| utf16_len(b) <= BODY_LIMIT;
         let limit_note = |n: usize| {
             format!("\n_{n} field(s) cut or left out: the report reached GitHub's body limit._\n")
@@ -437,13 +417,14 @@ impl GitHub {
                 secret: None,
                 clipboard: Some(format!("{title}\n\n{full}")),
             },
+            // No labels: GitHub lets only people who may label issues use them in a link, and
+            // the reporter usually can't.
             Mode::Url => {
                 let base = format!(
-                    "https://github.com/{}/{}/issues/new?title={}&labels={}&body=",
+                    "https://github.com/{}/{}/issues/new?title={}&body=",
                     self.owner,
                     self.repo,
-                    percent_encode(&title),
-                    percent_encode(&labels.join(","))
+                    percent_encode(&title)
                 );
                 let fits = |b: &str| base.len() + percent_encode(b).len() <= URL_LIMIT;
                 let note = |_n: usize| {
@@ -644,6 +625,44 @@ fn icereport_core_copy(v: &Value) -> Value {
                 .collect(),
         ),
     }
+}
+
+/// One section per kept field, in draft order.
+fn sections(d: &DraftView, catalog: &Catalog) -> Vec<Section> {
+    d.kept
+        .iter()
+        .map(|(id, v)| Section {
+            title: catalog
+                .get(id)
+                .map_or_else(|| id.clone(), |e| e.title.clone()),
+            id: id.clone(),
+            lang: if matches!(v, Value::String(_)) {
+                "text"
+            } else {
+                "json"
+            },
+            content: match v {
+                Value::String(s) => s.clone(),
+                other => json::to_canonical(other).unwrap_or_default(),
+            },
+            omitted: d.omitted(id),
+        })
+        .collect()
+}
+
+/// A scrubbed draft as readable markdown, for a file the user saves: an issue's body, never cut
+/// (spec/render.md#text). It names no destination and is no request, so it needs no consent.
+///
+/// # Errors
+/// `RENDER_DRAFT_SHAPE`, which a draft from `prepare()` never gives.
+pub fn draft_text(
+    draft: &icereport_core::Draft,
+    catalog: &Catalog,
+) -> Result<String, Vec<RenderError>> {
+    let d = DraftView::from_json(&draft.to_json())?;
+    let header = header(&d, fingerprint(&d).as_deref());
+    let whole = |_: &str| true;
+    Ok(markdown::body(&header, &sections(&d, catalog), &whole, &|_| String::new()).0)
 }
 
 fn header(d: &DraftView, fingerprint: Option<&str>) -> String {

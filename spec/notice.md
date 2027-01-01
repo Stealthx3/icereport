@@ -30,9 +30,10 @@ The notice tells the user, in plain language and before they consent, what a rep
 - **Destination.** The name the host gives it, then a line from the connector with the real address (`github.com/{owner}/{repo}` for `github:`) and who carries the report: the user in their browser, the app, or the relay, by its host, port and path (left out when it is only `/`). So a friendly name can't hide where a report goes, and two relays on one host don't read the same.
 - **`destination_id`.** The same destination for the token: the host copies it into the token's `destination`. It is part of the document, so the digest covers it.
 - **Fields.** One line per requested field: its catalog title (a custom field's description), its class in plain words, and the host's purpose where given.
+- **Retention.** A number of days ("kept for up to N days") is a promise, so the host states one only where somebody really deletes reports by then. GitHub keeps an issue until someone deletes it. So for `github:` without `retention_days` the notice says that the report stays until the maintainers delete it, for a public issue the user files in the browser also that they can edit or close it but not delete it, and then where to ask for deletion. For any other destination the rules' default applies.
 - **Digest.** `sha256:` and the hex SHA-256 of the notice's RFC 8785 form.
 
-The generator **refuses** to produce a notice it can't complete: `NOTICE_ELEMENT` at `/controller_contact` (no controller or contact), `/destination` (no destination name) or `/lawful_basis` (not one of the four bases), and `NOTICE_RETENTION` at `/retention_days` when the retention is below one day or above the rules' maximum.
+The generator **refuses** to produce a notice it can't complete: `NOTICE_ELEMENT` at `/controller_contact` (no controller or contact), `/destination` (no destination name) or `/lawful_basis` (not one of the four bases), and `NOTICE_RETENTION` at `/retention_days` when the retention is below one day or above the rules' maximum, when `retention_days` is given for a public GitHub repository that isn't reached through a relay, and when it is missing for `github:` although the rules have a maximum: "until someone deletes it" doesn't meet one. So a pack with a maximum (`gdpr`) needs a relay or a private repository whose operator deletes reports in time.
 
 ## String tables
 

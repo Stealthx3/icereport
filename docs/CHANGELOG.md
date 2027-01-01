@@ -22,9 +22,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - GitHub receipts (`icereport.receipt/1`), token-mode dedupe by fingerprint, and withdrawal requests.
 - Self-host relay: sans-I/O relay logic (`icereport-relay`) and a server in `relay/` with a Dockerfile; re-scrubs, rate-limits, dedupes and posts with a GitHub App installation token.
 - End-to-end harness for the Phase 3 gate (`e2e.yml`, `relay/examples/e2e.rs`, docs/E2E.md).
+- C ABI: `icereport_draft_text`, the report as readable markdown for a file the user saves.
 
 ### Changed
+- Links in `url` mode carry no labels: GitHub lets only people who may label issues use them.
 - The released C library and relay server no longer hold paths of the machine that built them (`scripts/build-release.sh`); CI checks the finished files.
+- **Breaking:** for GitHub the notice gives a number of days only when the host states `retention_days`, and otherwise says the report stays until the maintainers delete it. `retention_days` is refused for a public repository without a relay, and required where the rules have a maximum (`gdpr`). String tables need three new keys.
 - **Breaking:** consent tokens and ledger grants name their destination (`{id, via}`), a required member copied from the notice's new `destination_id`; `submit()` refuses another (`CONSENT_DESTINATION`). Documents stored before this are refused: a token without `destination` with `CONSENT_TOKEN_SHAPE`, a ledger with a grant that lacks it with `LEDGER_SHAPE` (the whole file, so nothing can be submitted or withdrawn with it), and a receipt without `via` with `API_INPUT` at `/receipt`. String tables need the three new `destination.` keys, and Rust's `Connector` trait has a new required method. The notice shows the real repository and who carries the report. The relay server no longer follows redirects, and hosts must not either.
 - **Breaking:** a `relay_url` with a query is refused (`RENDER_CONFIG`): the destination's name left the query out, so consent for `?tenant=a` would have passed for `?tenant=b`.
 - Pseudonym HMAC now uses RustCrypto `sha2`/`hmac`; the core's own SHA-256 module is removed (output unchanged).

@@ -291,6 +291,17 @@ pub unsafe extern "C" fn icereport_draft_digest(draft: *const IcereportDraft) ->
     string(|| Ok(unsafe { handle(draft, "draft") }?.0.digest()))
 }
 
+/// The report as readable markdown, for a file the user saves: the body an issue would have, never
+/// cut. It sends nothing and needs no consent token.
+///
+/// # Safety
+/// `draft` must be NULL or a live draft.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn icereport_draft_text(draft: *const IcereportDraft) -> *mut c_char {
+    // SAFETY: the caller's guarantee.
+    string(|| unsafe { handle(draft, "draft") }?.0.text())
+}
+
 /// What the preview says beside each attachment, by field id: that details were left out, or that
 /// only the summary is included. `strings_json` is an `icereport.strings/1` table; NULL is English.
 ///

@@ -14,7 +14,7 @@ pub mod markdown;
 #[doc(hidden)]
 pub mod relay_server_internal;
 
-pub use github::GitHub;
+pub use github::{GitHub, draft_text};
 pub use github_flow::{Dedupe, Plan, Receipt, ResponseError, Route, WITHDRAWN_NOTICE};
 pub use http::{HttpRequest, Method};
 

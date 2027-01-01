@@ -281,18 +281,6 @@ fn withdrawal_where_github_allows_it() {
     );
 }
 
-/// GitHub's documented query parameters for `issues/new` ("Creating an issue from a URL query").
-const DOCUMENTED: &[&str] = &[
-    "title",
-    "body",
-    "labels",
-    "assignees",
-    "milestone",
-    "projects",
-    "template",
-    "type",
-];
-
 fn decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::new();
@@ -316,8 +304,10 @@ fn decode(s: &str) -> String {
     String::from_utf8(out).expect("UTF-8")
 }
 
+/// Of GitHub's documented parameters for `issues/new` ("Creating an issue from a URL query"), only
+/// those anyone may use: `labels`, `assignees` and others need rights the reporter doesn't have.
 #[test]
-fn prefilled_urls_use_only_documented_parameters() {
+fn prefilled_urls_use_only_parameters_anyone_may_use() {
     for (vector, cut) in [("render-url-issue", false), ("render-url-overflow", true)] {
         let p = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(format!("../../spec/vectors/render/{vector}.json"));
@@ -332,22 +322,14 @@ fn prefilled_urls_use_only_documented_parameters() {
         let mut seen = Vec::new();
         for pair in query.split('&') {
             let (k, val) = pair.split_once('=').expect("key=value");
-            assert!(
-                DOCUMENTED.contains(&k),
-                "{vector}: undocumented parameter {k}"
-            );
-            assert!(!seen.contains(&k), "{vector}: {k} twice");
             seen.push(k);
             let text = decode(val);
-            if k == "labels" {
-                assert!(text.split(',').all(|l| !l.is_empty()));
-            }
             if k == "body" {
                 assert!(text.contains("report**, filed with icereport"));
                 assert_eq!(text.contains("on your clipboard"), cut);
             }
         }
-        assert_eq!(seen, ["title", "labels", "body"]);
+        assert_eq!(seen, ["title", "body"], "{vector}");
         assert_eq!(
             req.clipboard.is_some(),
             cut,
