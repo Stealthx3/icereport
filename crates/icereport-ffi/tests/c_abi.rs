@@ -221,7 +221,10 @@ fn a_token_is_refused_by_another_destination() {
         assert_eq!(submit_to(&config), Err(refused.to_owned()), "{config}");
     }
     // GitHub ignores case in a repository's name.
-    assert_eq!(submit_to(&GITHUB.replace("example-app", "Example-App")), Ok(()));
+    assert_eq!(
+        submit_to(&GITHUB.replace("example-app", "Example-App")),
+        Ok(())
+    );
 }
 
 #[test]
