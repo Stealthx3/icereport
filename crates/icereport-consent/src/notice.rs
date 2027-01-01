@@ -50,6 +50,9 @@ const KEYS: &[&str] = &[
     "recipients.default",
     "title.retention",
     "retention",
+    "retention.until_deleted",
+    "retention.browser",
+    "retention.ask",
     "title.controller_contact",
     "controller_contact",
     "title.lawful_basis",
@@ -241,7 +244,8 @@ pub struct NoticeInfo {
     pub contact: String,
     /// Who receives reports, if not just the destination's maintainers.
     pub recipients: Option<String>,
-    /// How long reports are kept; `None`: the rules' default.
+    /// How many days reports are kept, for a host that really deletes them by then. `None`: until
+    /// someone deletes the issue on GitHub, the rules' default elsewhere.
     pub retention_days: Option<i64>,
     /// The lawful basis the host relies on.
     pub basis: String,
@@ -260,7 +264,8 @@ pub struct Notice {
 ///
 /// # Errors
 /// `NOTICE_ELEMENT` when the host's details can't fill a required element (a missing controller
-/// or contact), `NOTICE_RETENTION` when the retention is above the rules' maximum.
+/// or contact), `NOTICE_RETENTION` when the retention is above the rules' maximum, or is promised
+/// for a public issue that no relay stands behind.
 pub fn generate(
     request: &Request,
     catalog: &Catalog,
@@ -270,8 +275,19 @@ pub fn generate(
 ) -> Result<Notice, Vec<NoticeError>> {
     let r = &resolved.rules;
     let mut errs = Vec::new();
-    let days = info.retention_days.unwrap_or(r.retention.default_days);
-    if days < 1 || r.retention.max_days.is_some_and(|m| days > m) {
+    let public = !info.caps.private;
+    // GitHub keeps an issue until someone deletes it, so without a number from the host the
+    // notice promises none there.
+    let github = info.destination_id.id.starts_with("github:");
+    let days = info
+        .retention_days
+        .or((!github).then_some(r.retention.default_days));
+    let unkept = github && public && info.destination_id.relay().is_none() && days.is_some();
+    let over = match (days, r.retention.max_days) {
+        (Some(d), max) => d < 1 || max.is_some_and(|m| d > m),
+        (None, max) => max.is_some(),
+    };
+    if unkept || over {
         errs.push(nerr("NOTICE_RETENTION", "/retention_days"));
     }
     let required = |e: &str| r.notice.contains(e);
@@ -299,7 +315,6 @@ pub fn generate(
     let mut sections = Vec::new();
     // Public visibility is always shown, and first, when the destination is public (threat T43).
     // Where the report goes is always shown too: the token records it (threat T38).
-    let public = !info.caps.private;
     for element in NOTICE_ELEMENTS {
         let show = required(element)
             || *element == "destination"
@@ -364,7 +379,18 @@ pub fn generate(
                     .clone()
                     .unwrap_or_else(|| strings.get("recipients.default", &dest)),
             ],
-            "retention" => vec![strings.get("retention", &[("days", &days.to_string())])],
+            "retention" => match days {
+                Some(d) => vec![strings.get("retention", &[("days", &d.to_string())])],
+                None => {
+                    let mut lines = vec![strings.get("retention.until_deleted", &dest)];
+                    // The user's own issue, under their own account.
+                    if public && info.destination_id.via == "browser" {
+                        lines.push(strings.get("retention.browser", &[]));
+                    }
+                    lines.push(strings.get("retention.ask", &[("contact", &info.contact)]));
+                    lines
+                }
+            },
             "controller_contact" => vec![strings.get(
                 "controller_contact",
                 &[("controller", &info.controller), ("contact", &info.contact)],

@@ -48,7 +48,7 @@ Codes of this layer, beside the spec's `REQ_`, `PREP_`, `NOTICE_`, `CONSENT_`, `
 ## Input documents
 
 - **`icereport_prepare`**: `{request, values, known_values?, allowlist?}` ([draft.md](../spec/draft.md#input)).
-- **`icereport_notice`**: `{request, rule_packs, region, app, destination, controller, contact, basis, recipients?, retention_days?, strings?}` ([notice.md](../spec/notice.md)). Whether the destination is public, and its country, come from the connector handle.
+- **`icereport_notice`**: `{request, rule_packs, region, app, destination, controller, contact, basis, recipients?, retention_days?, strings?}` ([notice.md](../spec/notice.md)). Whether the destination is public, and its country, come from the connector handle. Give `retention_days` only if you really delete reports by then; for a public issue without a relay it is refused.
 - **`icereport_signals`**: `{gpc?, android_usage_and_diagnostics?, apple_share_analytics?, windows_allow_telemetry?, linux_problem_reporting?, managed_reporting_allowed?, gpp_opt_out?}`; leave out what you couldn't read ([signals.md](../spec/signals.md)).
 - **`icereport_grant`**: an `icereport.token/1` without `sig` ([consent.md](../spec/consent.md#token)).
 - **`icereport_submit`'s context**: `{rule_packs, region, signals, now, receipt_id, notice}`. `signals` and `notice` are required so a host can't forget them silently. `signals` is `[]` when there are none. `notice` is the digest of the notice shown, which the gate checks against the token; an explicit `null` goes without that check.
