@@ -646,10 +646,11 @@ fn real_caps_output_counts_only() {
             .get("ledger")
             .and_then(Value::as_array)
             .map_or(0, <[Value]>::len);
+        let left = omitted(&draft, field);
         let hits = heuristics(value);
         let rules: Vec<&str> = hits.iter().map(|(_, r)| *r).collect();
         eprintln!(
-            "report {n}: {field}, {before} bytes in, {after} kept, {ledger} ledger entries, {} heuristic hits {rules:?}",
+            "report {n}: {field}, {before} bytes in, {after} kept, {left} left out, {ledger} ledger entries, {} heuristic hits {rules:?}",
             hits.len()
         );
         total_hits += hits.len();
