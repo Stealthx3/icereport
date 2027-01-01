@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:002f25aac7d0627ecd11f8bf48d4137c4b2b973232e59527f43250037a73c03f",
+  "digest": "sha256:64d954170843bfba0154bdfe9ae15595e4da0ceaa70d16e6a1beda8a927ca19a",
   "notice": {
     "schema": "icereport.notice/1",
     "locale": "en",
@@ -10,6 +10,10 @@
         "strategy-a@0.1.0"
       ],
       "region": "US-NY"
+    },
+    "destination_id": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     },
     "sections": [
       {
@@ -44,7 +48,8 @@
         "element": "destination",
         "title": "Where it goes",
         "text": [
-          "the Example App issue tracker"
+          "the Example App issue tracker",
+          "The address is github.com/example-org/example-app. The app sends it there directly."
         ],
         "prominent": false
       },

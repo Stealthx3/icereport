@@ -462,6 +462,8 @@ fn load_config() -> Config {
         .build();
     let config: ureq::config::Config = ureq::Agent::config_builder()
         .http_status_as_error(false)
+        // A redirect would send a report to a repository nobody agreed to (spec/render.md#http).
+        .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(20)))
         .tls_config(tls)
         .build();

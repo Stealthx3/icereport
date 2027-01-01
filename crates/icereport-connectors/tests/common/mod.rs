@@ -56,8 +56,8 @@ pub struct Setup {
 }
 
 impl Setup {
-    /// A granted report token bound to `draft`.
-    pub fn new(draft: &Draft) -> Self {
+    /// A granted report token bound to `draft` and to where `connector` sends.
+    pub fn new(draft: &Draft, connector: &impl Connector) -> Self {
         let claims = Claims {
             kid: "host-1".into(),
             nonce: "00000000000000000000000000000001".into(),
@@ -67,6 +67,7 @@ impl Setup {
             draft: Some(draft_digest(draft)),
             category: "crash".into(),
             classes: vec![Class::S1, Class::S2],
+            destination: connector.destination(),
             basis: "consent".into(),
             capture_method: "user_action".into(),
             preview: true,

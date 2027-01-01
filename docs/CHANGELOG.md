@@ -24,4 +24,5 @@ All notable changes to this project are documented here. The format follows [Kee
 - End-to-end harness for the Phase 3 gate (`e2e.yml`, `relay/examples/e2e.rs`, docs/E2E.md).
 
 ### Changed
+- Consent tokens and ledger grants name their destination (`{id, via}`), copied from the notice's new `destination_id`; `submit()` refuses another (`CONSENT_DESTINATION`). The notice shows the real repository and who carries the report. The relay server no longer follows redirects.
 - Pseudonym HMAC now uses RustCrypto `sha2`/`hmac`; the core's own SHA-256 module is removed (output unchanged).

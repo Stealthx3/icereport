@@ -76,6 +76,10 @@
         "S1",
         "S2"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "consent",
       "capture": {
         "method": "user_action",
@@ -93,7 +97,7 @@
         "child": false,
         "parental_consent": false
       },
-      "sig": "hmac-sha256:doajF9OOnCnN7ghlZij2DNV-kh8IM_pQKjkCI6FZvzk"
+      "sig": "hmac-sha256:Tix5XItUf3DZ8j6IPtVrzoxd5dZ4eukenQEFUVmqMNM"
     },
     "ledger": [
       {
@@ -107,17 +111,21 @@
           "S1",
           "S2"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "expires_at": "2026-12-27T10:10:00.000Z",
         "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-        "hash": "sha256:1ac57f5020f6a373fb889a07642b894ccea91ad3b11a4d870fcb7d9ad5eee180"
+        "hash": "sha256:e827edf84efa39ae9fd5e7ba6637be913ef323cb33121cb47e75eb66f501630d"
       },
       {
         "seq": 2,
         "at": "2026-12-27T10:02:00.000Z",
         "event": "withdraw",
         "nonce": "00112233445566778899aabbccddeeff",
-        "prev": "sha256:1ac57f5020f6a373fb889a07642b894ccea91ad3b11a4d870fcb7d9ad5eee180",
-        "hash": "sha256:c1f13b1fb5827ff57159490d6a61a7eee51486bc1db90868a89a5292e6a7869c"
+        "prev": "sha256:e827edf84efa39ae9fd5e7ba6637be913ef323cb33121cb47e75eb66f501630d",
+        "hash": "sha256:b712a1ef2ade6f5de3260bf1895fd793ef4f3ed8f2dda76f2e4257a411c42c9e"
       }
     ],
     "rule_packs": [
@@ -128,6 +136,10 @@
       "private": true,
       "self_hosted": false,
       "country": "DE"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {

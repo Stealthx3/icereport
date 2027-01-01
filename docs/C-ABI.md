@@ -6,9 +6,9 @@
 
 1. `icereport_prepare`: the request, the raw values and a fresh 32-byte key in, a scrubbed **draft handle** out. Wipe your copy of the raw values.
 2. Show the preview: `icereport_draft_json` (exactly what would be sent) with `icereport_draft_notes` beside attachments, and the notice from `icereport_notice`.
-3. The user consents: `icereport_grant` signs the token and records the grant. Its claims hold `icereport_draft_digest` and the notice's `digest`.
+3. The user consents: `icereport_grant` signs the token and records the grant. Its claims hold `icereport_draft_digest` and, from `icereport_notice`'s output, the `digest` and the notice's `destination_id` (as `destination`).
 4. `icereport_submit`: the consent gate. It gives a **plan handle**, or refuses. **Store the ledger now**, before you send anything.
-5. Execute the request in `icereport_plan_step`, pass the response to `icereport_plan_respond`, and repeat until the step is a receipt. Store the receipt; `icereport_withdraw` takes it.
+5. Execute the request in `icereport_plan_step` without following redirects, pass the response to `icereport_plan_respond`, and repeat until the step is a receipt. Store the receipt; `icereport_withdraw` takes it.
 
 `icereport_submit` takes the draft handle, never JSON, and nothing else returns a request that sends a report. So a host can show a draft before any connector exists, but can't send one without the gate.
 
@@ -20,7 +20,7 @@
 - Pass NULL to `icereport_ledger_new` only when there is no stored ledger. After a failed read, stop: storing the new, empty ledger would overwrite the record of the user's consent.
 - `LEDGER_TIME` means the clock is behind the ledger's last entry. For a withdrawal, try again with that entry's `at` as `now`, so a withdrawal is never lost to a wrong clock.
 
-**The token doesn't name its destination.** The gate checks what kind of destination the connector is (public, self-hosted, country), not which repository. So pass `icereport_submit` the same connector handle you passed `icereport_notice`, and ask again when the destination changes.
+**The token names its destination**: the repository, and whether the user, the app or a relay sends the report ([consent.md](../spec/consent.md#destination)). Copy it from the notice the user saw, not from your configuration. `icereport_submit` refuses a connector for any other destination (`CONSENT_DESTINATION`), so ask again when the repository, the mode or the relay changes; a standing consent ends there too.
 
 ## Conventions
 

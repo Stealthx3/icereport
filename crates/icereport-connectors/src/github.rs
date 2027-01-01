@@ -6,7 +6,7 @@
 use crate::RenderError;
 use crate::http::{HttpRequest, Method, percent_encode};
 use crate::markdown::{self, Section, utf16_len};
-use icereport_consent::{Connector, ConnectorCaps, Consented};
+use icereport_consent::{Connector, ConnectorCaps, Consented, Destination};
 use icereport_core::Catalog;
 use icereport_core::json::{self, Value};
 use sha2::{Digest, Sha256};
@@ -745,6 +745,14 @@ impl Connector for GitHub {
             self_hosted: false,
             // GitHub stores repository data in the United States.
             country: Some("US".to_owned()),
+        }
+    }
+
+    fn destination(&self) -> Destination {
+        Destination {
+            // GitHub ignores case in both names.
+            id: format!("github:{}/{}", self.owner, self.repo).to_ascii_lowercase(),
+            via: self.via(),
         }
     }
 

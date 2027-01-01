@@ -3,6 +3,7 @@
 //! rule. Nothing reaches a connector unless all of them pass.
 
 use crate::GateError;
+use crate::destination::Destination;
 use crate::ledger::{Entry, Event, Ledger};
 use crate::pack::{ConsentLevel, Effect, PackSet, Resolved, Signal};
 use crate::token::{self, Keys, Parsed, Scope};
@@ -62,6 +63,8 @@ pub struct Decision {
     pub classes: Vec<Class>,
     /// The fields that will be sent, in draft order.
     pub fields: Vec<String>,
+    /// Where the user agreed to send them, which is where the connector sends them.
+    pub destination: Destination,
     /// Resolved packs and region.
     pub profile: (Vec<String>, String),
     /// The `use` entry the host appends to its ledger.
@@ -88,6 +91,7 @@ impl Decision {
                 ),
             ),
             ("fields", strings(&self.fields)),
+            ("destination", self.destination.to_json()),
             (
                 "profile",
                 obj(vec![
@@ -131,6 +135,9 @@ pub trait Connector {
     /// categories privately: a public GitHub repository sends `security` reports to its private
     /// vulnerability reporting.
     fn caps(&self, category: &str) -> ConnectorCaps;
+    /// Where its reports go and through whom (never taken from the request or the host's words).
+    /// The same place always gives the same bytes: the gate compares them with the token's.
+    fn destination(&self) -> Destination;
     /// Turns a consented draft into the connector's output.
     fn render(&self, consented: &Consented<'_>) -> Self::Output;
 }
@@ -159,6 +166,7 @@ pub fn submit<C: Connector>(
         Ok(&*ledger),
         ctx,
         &connector.caps(draft.request.category.as_str()),
+        &connector.destination(),
         Vec::new(),
     )?;
     ledger
@@ -179,8 +187,9 @@ pub fn decide(
     ledger: Result<&Ledger, Vec<GateError>>,
     ctx: &Context<'_>,
     caps: &ConnectorCaps,
+    destination: &Destination,
 ) -> Result<Decision, Vec<GateError>> {
-    run_json(draft, token, ledger, ctx, caps, Vec::new())
+    run_json(draft, token, ledger, ctx, caps, destination, Vec::new())
 }
 
 pub(crate) fn run_json(
@@ -189,9 +198,11 @@ pub(crate) fn run_json(
     ledger: Result<&Ledger, Vec<GateError>>,
     ctx: &Context<'_>,
     caps: &ConnectorCaps,
+    destination: &Destination,
     errs: Vec<GateError>,
 ) -> Result<Decision, Vec<GateError>> {
-    run(View::from_json(draft), token, ledger, ctx, caps, errs)
+    let view = View::from_json(draft);
+    run(view, token, ledger, ctx, caps, destination, errs)
 }
 
 /// What the gate reads from a draft.
@@ -262,6 +273,7 @@ fn run(
     ledger: Result<&Ledger, Vec<GateError>>,
     ctx: &Context<'_>,
     caps: &ConnectorCaps,
+    destination: &Destination,
     mut errs: Vec<GateError>,
 ) -> Result<Decision, Vec<GateError>> {
     // 1. Shape.
@@ -350,6 +362,9 @@ fn run(
     {
         fail("CONSENT_SCOPE", "/token/scope".into());
     }
+    if t.destination != *destination {
+        fail("CONSENT_DESTINATION", "/token/destination".into());
+    }
     if t.category != view.category {
         fail("CONSENT_CATEGORY", "/token/category".into());
     }
@@ -425,8 +440,9 @@ fn run(
         fail("CONSENT_FINDING", format!("/draft/findings/{i}"));
     }
     let st = ledger.status(&t.nonce);
-    let grant_matches = matches!(st.grant, Some(Event::Grant { scope, category, classes, expires_at })
-        if *scope == t.scope && *category == t.category && *classes == t.classes && *expires_at == t.expires_at);
+    let grant_matches = matches!(st.grant, Some(Event::Grant { scope, category, classes, destination, expires_at })
+        if *scope == t.scope && *category == t.category && *classes == t.classes
+            && *destination == t.destination && *expires_at == t.expires_at);
     if !grant_matches {
         fail("CONSENT_NOT_RECORDED", "/token/nonce".into());
     }
@@ -446,6 +462,7 @@ fn run(
         scope: t.scope,
         category: t.category,
         classes: t.classes,
+        destination: t.destination,
         fields: view
             .fields
             .into_iter()

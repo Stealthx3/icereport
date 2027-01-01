@@ -23,7 +23,7 @@ fn a_consented_report_becomes_one_github_request() {
     // GitHub keeps data in the US; a German user's report goes abroad.
     assert_eq!(github.caps("crash").country.as_deref(), Some("US"));
 
-    let mut setup = Setup::new(&draft);
+    let mut setup = Setup::new(&draft, &github);
     let (plan, _decision) = setup.submit(&draft, &github).unwrap();
     // No stack trace or error kind: no fingerprint, so no dedupe search.
     let Plan::Send {

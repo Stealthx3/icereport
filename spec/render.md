@@ -21,6 +21,7 @@ The only way from a draft to a sendable request is `submit()` (spec/consent.md#g
 - `headers`: sorted by name, lower case; never `authorization`.
 - `body`: the exact bytes to send, when there is a body (JSON bodies in RFC 8785 form).
 - `secret`: the name of the host secret to send as `Authorization: Bearer <secret>`.
+- **Redirects:** the host must not follow one. It would send the report, and with `307` or `308` its body, to an address the user never agreed to, perhaps with the secret. A redirect is a response like any other: `respond` refuses its status. So a renamed or transferred repository needs a new configuration, and with it new consent.
 - `clipboard`: text the host puts on the clipboard (prefilled-URL overflow, advisory text).
 
 A `render` vector's output is `{ "http": <description> }`.
@@ -70,7 +71,7 @@ Each step is still a request description or a parsed response; the host runs the
 
 ### Receipts: `icereport.receipt/1`
 
-`{schema, receipt_id, destination: "github:{owner}/{repo}", via, route, number?, ghsa?, url?, withdraw_token?}`. `route` is `issue`, `comment`, `private_vulnerability_report` or `url`. The receipt id is the consent decision's random id; nothing in a receipt names the user. `via` is how the report was sent: `browser` (`url` mode: the user files it), `direct` (`token` mode), or the relay, as `{scheme}://{host}{:port}{path}` with a lower-case host, without the scheme's default port and without the query, which may hold a key. The connector reads it from the response to the sending request: an issue's `number` and `html_url` (201), a comment's `id`, a private report's `ghsa_id`, or the relay's `icereport.relay-response/1` (`route`, `number`, `ghsa`, `withdraw_token`). A prefilled URL has no response, so its receipt has no number. A failed or malformed response is an error carrying the status code at most, never the response body.
+`{schema, receipt_id, destination, via, route, number?, ghsa?, url?, withdraw_token?}`. `route` is `issue`, `comment`, `private_vulnerability_report` or `url`. The receipt id is the consent decision's random id; nothing in a receipt names the user. `destination` and `via` are the `id` and `via` of the connector's [destination](consent.md#destination): `browser` in `url` mode, `direct` in `token` mode, else the relay. The connector reads it from the response to the sending request: an issue's `number` and `html_url` (201), a comment's `id`, a private report's `ghsa_id`, or the relay's `icereport.relay-response/1` (`route`, `number`, `ghsa`, `withdraw_token`). A prefilled URL has no response, so its receipt has no number. A failed or malformed response is an error carrying the status code at most, never the response body.
 
 ### Plan {#plan}
 
@@ -96,4 +97,4 @@ Relay mode dedupes on the relay, filtered to issues the App opened; a prefilled 
 | `issue`, `comment` (relay) | `POST {relay_url}` with `{schema: "icereport.relay/1", action: "withdraw", repo, route, number, withdraw_token}`; the relay checks the token it issued and applies the same rules |
 | `private_vulnerability_report`, `url` | None: only maintainers can close a private report, and the user filed a prefilled URL themselves |
 
-A receipt for another destination, or with another `via`, is never withdrawn: a withdraw token goes only to the relay that issued it. A host that moved to another relay, or away from one, withdraws its earlier reports with a connector configured for the old one. **Limit:** GitHub keeps an issue's edit history, so replaced text stays visible to people who can see the history until a maintainer deletes the issue or the history. The notice and the data-subject guide say so.
+A receipt for another destination (compared without case), or with another `via`, is never withdrawn: a withdraw token goes only to the relay that issued it. A host that moved to another relay, or away from one, withdraws its earlier reports with a connector configured for the old one. **Limit:** GitHub keeps an issue's edit history, so replaced text stays visible to people who can see the history until a maintainer deletes the issue or the history. The notice and the data-subject guide say so.

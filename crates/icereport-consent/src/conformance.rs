@@ -4,6 +4,7 @@
 //! which call [`submit`](crate::submit) with their own keys. It has no built-in key; the runner
 //! passes the keys a vector without `keys` uses.
 
+use crate::destination::Destination;
 use crate::gate::{self, ConnectorCaps, Context, Decision};
 use crate::pack::{PackSet, Signal};
 use crate::token::{Keys, TokenKey};
@@ -20,7 +21,7 @@ fn input_error(path: impl Into<String>) -> GateError {
 ///
 /// # Errors
 /// Every gate error. A malformed input member the vector schema rejects (`keys`, `signals`,
-/// `connector_caps`, `rule_packs`, `now`) is `CONSENT_INPUT` at its path; an unknown rule-pack
+/// `connector_caps`, `destination`, `rule_packs`, `now`) is `CONSENT_INPUT` at its path; an unknown rule-pack
 /// name is `CONSENT_PACKS` at `/rule_packs/<i>`. Never panics on input.
 pub fn decide_input(
     input: &Value,
@@ -97,6 +98,20 @@ pub fn decide_input(
             }
         }
     };
+    let destination = match input.get("destination") {
+        None => None,
+        Some(d) => {
+            let d = Destination::from_json(d);
+            if d.is_none() {
+                errs.push(input_error("/destination"));
+            }
+            d
+        }
+    }
+    .unwrap_or_else(|| Destination {
+        id: "github:example-org/example-app".to_owned(),
+        via: "direct".to_owned(),
+    });
     let mut refs = Vec::new();
     match input.get("rule_packs").and_then(Value::as_array) {
         Some(a) => {
@@ -143,6 +158,7 @@ pub fn decide_input(
         ledger.as_ref().map_err(Clone::clone),
         &ctx,
         &caps,
+        &destination,
         errs,
     )
 }

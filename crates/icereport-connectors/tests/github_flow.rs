@@ -11,15 +11,16 @@ use std::path::Path;
 
 fn dedupe_plan(extra: &str) -> Plan {
     let draft = crash_with_stack();
-    let mut setup = Setup::new(&draft);
-    setup.submit(&draft, &gh(extra)).unwrap().0.unwrap()
+    let g = gh(extra);
+    let mut setup = Setup::new(&draft, &g);
+    setup.submit(&draft, &g).unwrap().0.unwrap()
 }
 
 #[test]
 fn dedupe_is_a_plan_from_the_gate_and_ends_in_one_request() {
     let draft = crash_with_stack();
-    let mut setup = Setup::new(&draft);
     let g = gh(r#","mode":"token""#);
+    let mut setup = Setup::new(&draft, &g);
     let Plan::Dedupe(d) = setup.submit(&draft, &g).unwrap().0.unwrap() else {
         panic!("a crash with a stack has a fingerprint")
     };
@@ -223,6 +224,15 @@ fn withdrawal_where_github_allows_it() {
             ..base.clone()
         })
         .is_none()
+    );
+
+    // GitHub ignores case in a repository's name.
+    assert!(
+        g.withdraw(&Receipt {
+            destination: "github:Example-Org/Example-App".into(),
+            ..base.clone()
+        })
+        .is_some()
     );
 
     let relay = gh(r#","mode":"relay","relay_url":"https://relay.example.com/v1/report""#);

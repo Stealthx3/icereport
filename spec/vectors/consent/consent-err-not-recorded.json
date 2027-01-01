@@ -76,6 +76,10 @@
         "S1",
         "S2"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "consent",
       "capture": {
         "method": "user_action",
@@ -93,7 +97,7 @@
         "child": false,
         "parental_consent": false
       },
-      "sig": "hmac-sha256:doajF9OOnCnN7ghlZij2DNV-kh8IM_pQKjkCI6FZvzk"
+      "sig": "hmac-sha256:Tix5XItUf3DZ8j6IPtVrzoxd5dZ4eukenQEFUVmqMNM"
     },
     "rule_packs": [
       "strategy-a@0.1.0"
@@ -103,6 +107,10 @@
       "private": true,
       "self_hosted": false,
       "country": "DE"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {

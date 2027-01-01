@@ -358,8 +358,10 @@ impl Connector {
 /// The notice to show before consent (spec/notice.md). Input:
 /// `{request, rule_packs | rule_pack_documents, region, app, destination, controller, contact,
 /// basis, recipients?, retention_days?, strings?}`. The destination's visibility and country come
-/// from `connector`. Output: `{"notice": …, "digest": "sha256:…"}`; the digest goes into the
-/// token, and the notice's `profile` is the token's.
+/// from `connector`, and so does the notice's `destination_id`. Output:
+/// `{"notice": …, "digest": "sha256:…"}`. The digest goes into the token, and the notice's
+/// `profile` and `destination_id` are the token's `profile` and `destination`, so the token names
+/// what the user was shown.
 ///
 /// # Errors
 /// `API_INPUT` for a bad member, `REQ_…` under `/request`, `CONSENT_PACKS`, `CONSENT_REGION`, and
@@ -389,6 +391,7 @@ pub fn notice(connector: &Connector, input: &str) -> Result<String> {
     let mut info = NoticeInfo {
         app: i.need("app", Value::as_str).to_owned(),
         destination: i.need("destination", Value::as_str).to_owned(),
+        destination_id: connector.0.destination(),
         caps: connector.0.caps(""),
         controller: i.need("controller", Value::as_str).to_owned(),
         contact: i.need("contact", Value::as_str).to_owned(),

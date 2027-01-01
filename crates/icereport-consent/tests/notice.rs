@@ -5,7 +5,7 @@
 //! review the diff.
 
 use icereport_consent::notice::{self, NoticeInfo, Strings};
-use icereport_consent::{ConnectorCaps, PackSet};
+use icereport_consent::{ConnectorCaps, Destination, PackSet};
 use icereport_core::catalog::Class;
 use icereport_core::json::{self, Value};
 use icereport_core::prepare::{DraftField, FieldStatus};
@@ -26,6 +26,10 @@ fn info(private: bool, self_hosted: bool, country: &str) -> NoticeInfo {
     NoticeInfo {
         app: "Example App".into(),
         destination: "the Example App issue tracker".into(),
+        destination_id: Destination {
+            id: "github:example-org/example-app".into(),
+            via: "direct".into(),
+        },
         caps: ConnectorCaps {
             private,
             self_hosted,

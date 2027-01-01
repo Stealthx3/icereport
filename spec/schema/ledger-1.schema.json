@@ -14,6 +14,16 @@
     "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
     "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "nonce": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "destination": {
+      "description": "Where the report goes and through whom, as the connector names it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "via"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}:[!-@\\[-~]{1,256}$" },
+        "via": { "type": "string", "maxLength": 2048, "pattern": "^(browser|direct|https?://[^\\u0000- \\u007f-\\u009f?#]+)$" }
+      }
+    },
     "entry": {
       "type": "object",
       "required": ["seq", "at", "event", "nonce", "prev", "hash"],
@@ -27,7 +37,7 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "required": ["scope", "category", "classes", "expires_at"],
+          "required": ["scope", "category", "classes", "destination", "expires_at"],
           "properties": {
             "seq": true, "at": true, "prev": true, "hash": true,
             "event": { "const": "grant" },
@@ -35,6 +45,7 @@
             "scope": { "enum": ["report", "standing"] },
             "category": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
             "classes": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "enum": ["S0", "S1", "S2", "S3"] } },
+            "destination": { "$ref": "#/$defs/destination" },
             "expires_at": { "$ref": "#/$defs/time" }
           }
         },

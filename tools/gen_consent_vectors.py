@@ -29,6 +29,7 @@ NONCE = "00112233445566778899aabbccddeeff"
 GENESIS = "sha256:" + "0" * 64
 PACKS = ["strategy-a@0.1.0"]
 NOTICE = "sha256:" + hashlib.sha256(b"icereport suite notice v1").hexdigest()
+DEST = {"id": "github:example-org/example-app", "via": "direct"}
 PRIVATE_DE = {"private": True, "self_hosted": False, "country": "DE"}
 
 
@@ -66,6 +67,7 @@ def token(d, **changes):
         "draft": sha(d),
         "category": d["category"],
         "classes": sorted({f["class"] for f in d["fields"] if f["status"] == "kept"}),
+        "destination": DEST,
         "basis": "consent",
         "capture": {"method": "user_action", "preview": True},
         "notice": NOTICE,
@@ -92,7 +94,7 @@ def chain(events):
 
 def grant(t, at="2026-12-27T10:00:00.000Z"):
     return (at, {"event": "grant", "nonce": t["nonce"], "scope": t["scope"], "category": t["category"],
-                 "classes": t["classes"], "expires_at": t["expires_at"]})
+                 "classes": t["classes"], "destination": t["destination"], "expires_at": t["expires_at"]})
 
 
 def use(t, at, receipt="0000000000000000000000000a"):
@@ -124,6 +126,7 @@ def decision(inp):
         "scope": t["scope"],
         "category": t["category"],
         "classes": t["classes"],
+        "destination": inp["destination"],
         "fields": [f["id"] for f in d["fields"] if f["status"] == "kept"],
         "profile": t["profile"],
         "ledger_entry": entry,
@@ -134,7 +137,7 @@ def base(d=None, **tok):
     d = d or draft("prep-policy-auto-trim")
     t = token(d, **tok)
     return {"draft": d, "token": t, "ledger": chain([grant(t)]), "rule_packs": PACKS, "region": "DE",
-            "connector_caps": PRIVATE_DE}
+            "connector_caps": PRIVATE_DE, "destination": DEST}
 
 
 # ---- accepted ---------------------------------------------------------------------------------
@@ -319,6 +322,54 @@ vec("consent-err-many", "Every failing rule is reported, sorted by path then cod
      ("CONSENT_REPLAYED", "/token/nonce")])
 
 
+# ---- destination ------------------------------------------------------------------------------
+
+RELAY = {"id": DEST["id"], "via": "https://relay.example.com/v1/report"}
+TO = ["consent.md#destination", "consent.md#gate"]
+ELSEWHERE = [("CONSENT_DESTINATION", "/token/destination")]
+
+
+def moved(agreed, sends, d=None, **tok):
+    """Consent for `agreed`, and a connector that sends to `sends`."""
+    i = base(d, destination=agreed, **tok)
+    i["destination"] = sends
+    return i
+
+
+vec("consent-ok-relay", "The user agreed to send through this relay: accepted, and the decision names it.",
+    moved(RELAY, RELAY), spec=TO)
+vec("consent-err-destination-repository", "Consent for one repository doesn't cover another of the same kind.",
+    moved(DEST, {**DEST, "id": "github:example-org/another-app"}), ELSEWHERE, spec=TO)
+vec("consent-err-destination-relay", "The same repository through another relay: its operator can read the report, "
+    "and the user never agreed to that one.",
+    moved(RELAY, {**RELAY, "via": "https://relay-b.example.com/v1/report"}), ELSEWHERE, spec=TO)
+vec("consent-err-destination-relay-path", "One host can serve several relays, so the path counts.",
+    moved(RELAY, {**RELAY, "via": "https://relay.example.com/other/report"}), ELSEWHERE, spec=TO)
+vec("consent-err-destination-direct", "The user agreed to post the report themselves in the browser; the app may not "
+    "send it.", moved({**DEST, "via": "browser"}, DEST), ELSEWHERE, spec=TO)
+i = moved(DEST, {**DEST, "id": "github:example-org/another-app"}, draft("prep-generalize-time"), scope="standing",
+          expires_at="2027-01-26T10:00:00.000Z", profile={"packs": ["gdpr@0.1.0"], "region": "DE"})
+i["rule_packs"] = ["gdpr@0.1.0"]
+vec("consent-err-destination-standing", "Standing consent doesn't outlive a move to another repository.", i,
+    ELSEWHERE, spec=TO)
+i = base()
+i["ledger"] = chain([grant(token(i["draft"], destination=RELAY))])
+vec("consent-err-grant-destination", "The ledger's grant for this nonce recorded another destination than the token "
+    "claims.", i, [("CONSENT_NOT_RECORDED", "/token/nonce")], spec=TO)
+i = base()
+i["token"] = {k: v for k, v in i["token"].items() if k != "destination"}
+vec("consent-err-destination-missing", "A token that names no destination is malformed.", i,
+    [("CONSENT_TOKEN_SHAPE", "/token/destination")], spec=TO)
+i = base()
+i["token"] = token(i["draft"], destination={"id": "github:Example-Org/Example-App", "via": "direct"})
+vec("consent-err-destination-case", "An id is in lower case, as the connector gives it, so that equal destinations "
+    "are equal bytes.", i, [("CONSENT_TOKEN_SHAPE", "/token/destination")], spec=TO)
+i = base()
+i["ledger"] = chain([(at, {k: v for k, v in e.items() if k != "destination"}) for at, e in [grant(i["token"])]])
+vec("consent-err-ledger-destination", "A grant that doesn't say where the user agreed to send is malformed.", i,
+    [("LEDGER_SHAPE", "/ledger/0/destination")], spec=["consent.md#ledger"])
+
+
 # ---- golden tests per rule pack (rule-packs.md) -------------------------------------------------
 
 def pbase(configured, applied, region, d, caps, **tok):
@@ -326,7 +377,7 @@ def pbase(configured, applied, region, d, caps, **tok):
     tok.setdefault("profile", {"packs": sorted(applied), "region": region})
     t = token(d, **tok)
     return {"draft": d, "token": t, "ledger": chain([grant(t)]), "rule_packs": configured, "region": region,
-            "connector_caps": caps}
+            "connector_caps": caps, "destination": DEST}
 
 
 TIME = draft("prep-generalize-time")      # crash: S1, S1, S0

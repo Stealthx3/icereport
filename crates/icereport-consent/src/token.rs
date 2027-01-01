@@ -3,6 +3,7 @@
 //! HMAC-SHA-256 signature.
 
 use crate::GateError;
+use crate::destination::Destination;
 use crate::pack::{BASES, valid_region};
 use crate::util::{b64url, copy, is_digest, is_hex, obj, parse_time, ptr, strings, unb64url};
 use hmac::{Hmac, KeyInit, Mac};
@@ -128,6 +129,8 @@ pub struct Claims {
     pub category: String,
     /// Granted classes, sorted, unique.
     pub classes: Vec<Class>,
+    /// Where the user agreed to send, from the notice they saw (its `destination_id`).
+    pub destination: Destination,
     /// Lawful basis.
     pub basis: String,
     /// `user_action`, `standing_setting` or `parental`.
@@ -174,6 +177,7 @@ impl Claims {
                         .collect(),
                 ),
             ),
+            ("destination", self.destination.to_json()),
             ("basis", Value::string(&self.basis)),
             (
                 "capture",
@@ -302,6 +306,7 @@ const MEMBERS: &[&str] = &[
     "draft",
     "category",
     "classes",
+    "destination",
     "basis",
     "capture",
     "notice",
@@ -377,6 +382,10 @@ pub(crate) fn parse(v: &Value) -> Result<Parsed, Vec<GateError>> {
     if classes.is_none() {
         bad("/classes");
     }
+    let destination = v.get("destination").and_then(Destination::from_json);
+    if destination.is_none() {
+        bad("/destination");
+    }
     let basis = s("basis").filter(|x| BASES.contains(x));
     if basis.is_none() {
         bad("/basis");
@@ -445,8 +454,8 @@ pub(crate) fn parse(v: &Value) -> Result<Parsed, Vec<GateError>> {
     if !errs.is_empty() {
         return Err(errs);
     }
-    let (Some(kid), Some(nonce), Some(issued_at), Some(expires_at), Some(scope)) =
-        (kid, nonce, issued, expires, scope)
+    let (Some(kid), Some(nonce), Some(issued_at), Some(expires_at), Some(scope), Some(destination)) =
+        (kid, nonce, issued, expires, scope, destination)
     else {
         unreachable!("checked above")
     };
@@ -460,6 +469,7 @@ pub(crate) fn parse(v: &Value) -> Result<Parsed, Vec<GateError>> {
             draft: draft.map(str::to_owned),
             category: category.unwrap_or_default().to_owned(),
             classes: classes.unwrap_or_default(),
+            destination,
             basis: basis.unwrap_or_default().to_owned(),
             capture_method: method.unwrap_or_default().to_owned(),
             preview: preview.unwrap_or_default(),

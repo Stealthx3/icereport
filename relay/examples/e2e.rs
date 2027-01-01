@@ -98,6 +98,7 @@ fn main() {
         .build();
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
+        .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(30)))
         .tls_config(tls)
         .build()
@@ -175,6 +176,7 @@ fn main() {
             draft: Some(draft_digest(&draft)),
             category: draft.request.category.as_str().to_owned(),
             classes: classes.clone(),
+            destination: github.destination(),
             basis: "consent".into(),
             capture_method: "user_action".into(),
             preview: true,
