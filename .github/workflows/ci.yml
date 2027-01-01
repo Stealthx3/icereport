@@ -62,13 +62,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup show active-toolchain || rustup toolchain install
       - run: bash scripts/check-build-paths.sh
-      - name: temporary, the image
-        run: |
-          docker build -q -f relay/Dockerfile -t relay .
-          docker cp "$(docker create relay)":/usr/local/bin/icereport-relay r
-          ls -l r; echo "build paths: $(strings -a r | grep -cE '/home/|/root/|/usr/local/(cargo|rustup)|registry/src/|^/src/' || true)"
-          strings -a r | grep -oE 'relay/src/main\.rs|rustls-[0-9.]+/src/[a-z/_]+\.rs' | sort -u | head -4
-          docker run --rm relay || true
   relay:
     name: relay server
     runs-on: ubuntu-latest
