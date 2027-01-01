@@ -44,6 +44,15 @@ fn id(v: &Value) -> &str {
     v.get("id").and_then(Value::as_str).expect("id")
 }
 
+/// A vector's input as JSON text. Some hold numbers the canonical form refuses, so serde_json
+/// writes them.
+fn input_text(id: &str) -> String {
+    let path = root().join(format!("spec/vectors/prepare/{id}.json"));
+    let text = std::fs::read_to_string(path).expect("read");
+    let v: serde_json::Value = serde_json::from_str(&text).expect("vector");
+    v["input"].to_string()
+}
+
 /// The result a vector expects, as this ABI gives it: the output's only member, or the errors.
 fn expected(v: &Value) -> Result<String, String> {
     let e = v.get("expect").expect("expect");
@@ -75,7 +84,7 @@ fn validate_vectors_are_byte_identical() {
 #[test]
 fn prepare_vectors_are_byte_identical() {
     for v in vectors("prepare") {
-        let input = c(&canonical(v.get("input").expect("input")));
+        let input = c(&input_text(id(&v)));
         let key = v.get("fixed").and_then(|f| f.get("report_key"));
         let key = hex(key.and_then(Value::as_str).expect("report_key"));
         // SAFETY: a valid string, a buffer of its length, and a handle freed once.

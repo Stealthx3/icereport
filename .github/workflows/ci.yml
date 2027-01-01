@@ -52,8 +52,7 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: taiki-e/install-action@v2
         with:
-          tool: cbindgen
-      - run: cbindgen --version
+          tool: cbindgen@0.29.4
       - run: bash scripts/gen-header.sh --check
       - run: bash scripts/check-c-abi.sh
   relay:
