@@ -12,6 +12,7 @@
 use icereport_api::{self as api, ApiError};
 use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString, c_char};
+use std::io::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
@@ -59,7 +60,14 @@ fn guarded<T>(f: impl FnOnce() -> T) -> std::thread::Result<T> {
             if !GUARDED.try_with(Cell::get).unwrap_or(true) {
                 before(info);
             } else if let Some(at) = info.location() {
-                eprintln!("icereport: internal error at {}:{}", at.file(), at.line());
+                // Not `eprintln!`: it panics when stderr is closed, and a panic in here aborts the
+                // host.
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "icereport: internal error at {}:{}",
+                    at.file(),
+                    at.line()
+                );
             }
         }));
     });
@@ -625,5 +633,24 @@ mod tests {
             "{printed}"
         );
         assert!(printed.contains("ELSEWHERE"), "{printed}");
+    }
+
+    /// A panic hook that panics aborts the host, and `eprintln!` does when stderr can't be written.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_panic_is_an_error_when_stderr_is_closed() {
+        let full = std::fs::File::options()
+            .write(true)
+            .open("/dev/full")
+            .expect("opens");
+        let name = "tests::a_panic_is_an_error_and_its_text_is_not_printed";
+        let status = std::process::Command::new(std::env::current_exe().expect("path"))
+            .args([name, "--exact", "--nocapture"])
+            .env("ICEREPORT_TEST_PANIC", "1")
+            .stdout(std::process::Stdio::null())
+            .stderr(full)
+            .status()
+            .expect("runs");
+        assert!(status.success(), "{status}");
     }
 }
