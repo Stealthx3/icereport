@@ -52,7 +52,7 @@ The core has no clock, random source or storage: the host passes `now`, a fresh 
 | `subject` | `child`: the host knows the user is under the resolved `age.child_under`; `parental_consent`: a parent consented |
 | `sig` | `hmac-sha256:` and the unpadded base64url HMAC-SHA-256, under the key named by `kid`, of the RFC 8785 form of the token without `sig` |
 
-Unknown members are errors. A signing key is at least 32 bytes, comes from the host's secret store, and never crosses into a binary or a request (threat T37).
+Unknown members are errors. A signing key is at least 32 random bytes that only the host holds. A host with standing consent keeps it in its secret store. A host that asks for every report may instead make one at each start and hold it in memory only: an older token then fails the signature check, and the user is asked again. The key never crosses into a binary or a request (threat T37).
 
 ### Destination {#destination}
 

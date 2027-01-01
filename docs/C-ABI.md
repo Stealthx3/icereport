@@ -5,10 +5,14 @@
 ## The order of calls
 
 1. `icereport_prepare`: the request, the raw values and a fresh 32-byte key in, a scrubbed **draft handle** out. Wipe your copy of the raw values.
-2. Show the preview: `icereport_draft_json` (exactly what would be sent) with `icereport_draft_notes` beside attachments, and the notice from `icereport_notice`.
+2. Show the preview: `icereport_draft_json` (exactly what would be sent) with `icereport_draft_notes` beside attachments, and the notice from `icereport_notice`. To let the user save the report as a file, write `icereport_draft_text`: the same text an issue would have, never cut. It needs no consent, because it goes nowhere until the user passes the file on.
 3. The user consents: `icereport_grant` signs the token and records the grant. Its claims hold `icereport_draft_digest` and, from `icereport_notice`'s output, the `digest` and the notice's `destination_id` (as `destination`).
 4. `icereport_submit`: the consent gate. It gives a **plan handle**, or refuses. **Store the ledger now**, before you send anything.
 5. Execute the request in `icereport_plan_step` **without following redirects** (most HTTP clients follow them by default), pass the response to `icereport_plan_respond`, and repeat until the step is a receipt. Store the receipt; `icereport_withdraw` takes it.
+
+**An `OPEN` request** has the report in its address. The browser keeps that in its history and may sync it, so tell the user before the button that opens it. Your app only knows that the browser was opened, not that the user posted anything.
+
+**The signing key** (`icereport_keys_add`) is 32 random bytes that only the app knows. An app that asks for every report can make a new one at each start and keep it in memory. An app with standing consent needs the same key after a restart, so it keeps it in the system's secret store.
 
 `icereport_submit` takes the draft handle, never JSON, and nothing else returns a request that sends a report. So a host can show a draft before any connector exists, but can't send one without the gate.
 
