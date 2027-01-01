@@ -354,6 +354,75 @@ def test_a_name_in_the_computers_model(run, _):
     assert json.loads(draft)["fields"][0]["status"] == "dropped" and "Danas" not in draft, draft
 
 
+def test_the_apps_documents(run, _):
+    """examples/apps: what IceBreaker and IceFin copy works as docs/apps says, in every category."""
+    words = "Dana Lee on danas-pc (dana) saw media.example.org fail in /home/user/Videos"
+    values = {
+        "app.version": "2.0.0", "app.channel": "beta", "app.component": "settings",
+        "app.uptime": 4000, "os.family": "linux", "os.version": "13.2", "os.desktop": "kde",
+        "runtime.sandbox": "flatpak", "hw.cpu": "AMD-Example-0000X", "hw.ram": 16000,
+        "hw.gpu": "AMD-Radeon-0000", "hw.gpu_driver": "mesa/26.1.0",
+        "display.resolution": "1920x1080", "display.refresh": 60, "display.hdr": False,
+        "locale.language": "en", "media.playback": {"codec": "hevc", "title": words},
+        "log.tail": "\n".join(f"{i} {words}" for i in range(300)),
+        "user.description": words, "user.steps": words}
+    known = [{"kind": "display_name", "value": "Dana Lee"}, {"kind": "username", "value": "dana"},
+             {"kind": "hostname", "value": "danas-pc"},
+             {"kind": "hostname", "value": "media.example.org"}]
+    count = 0
+    for file in sorted((ROOT / "examples/apps").glob("*.json")):
+        app = json.loads(file.read_text())
+        run("connector", "github", app["connector"])
+        for category, request in app["requests"].items():
+            count += 1
+            where = f"{file.stem} {category}"
+            assert request["category"] == category
+            run("prepare", {"request": request, "values": values, "known_values": known}, KEY)
+            draft = json.loads(run("draft_json"))
+            assert all(f["status"] == "kept" for f in draft["fields"]), where
+            # MIN-001: HDR and refresh rate, which docs/apps explains. MIN-008: the names in the words.
+            codes = {f["code"] + ":" + f.get("field", "") for f in draft["findings"]}
+            assert codes <= {"MIN-001:display.hdr", "MIN-001:display.refresh",
+                             "MIN-008:user.description", "MIN-008:user.steps"}, (where, codes)
+            notice = json.loads(run("notice", {"request": request, **app["notice"]}))
+            lines = next(s for s in notice["notice"]["sections"] if s["element"] == "fields")["text"]
+            assert len(lines) == len(request["fields"]), where
+            run("keys")
+            run("keys_add", "app", KEY)
+            run("ledger", None)
+            packs = {k: app["notice"][k] for k in ("rule_packs", "region")}
+            token = run("grant", {
+                "schema": "icereport.token/1", "kid": "app", "nonce": "00" * 16, "scope": "report",
+                "issued_at": "2027-01-01T10:00:00.000Z", "expires_at": "2027-01-01T10:10:00.000Z",
+                "draft": run("draft_digest"), "category": category,
+                "classes": sorted({f["class"] for f in draft["fields"]}),
+                "destination": notice["notice"]["destination_id"], "basis": "consent",
+                "capture": {"method": "user_action", "preview": True}, "notice": notice["digest"],
+                "profile": notice["notice"]["profile"],
+                "separate": ["cross_border", "public_destination"],
+                "subject": {"child": False, "parental_consent": False}})
+            context = {**packs, "signals": [], "now": "2027-01-01T10:01:00.000Z",
+                       "receipt_id": "0" * 26, "notice": notice["digest"]}
+            texts = [run("draft_json"), run("draft_text")]
+            private = app["connector"]["private_vulnerability_reporting"]
+            if category == "security" and not private:
+                assert "CONSENT_CONNECTOR" in run.refused("submit", token, context), where
+            else:
+                run("submit", token, context)
+                step = json.loads(run("step"))["request"]
+                form = "security/advisories/new" if category == "security" else "issues/new?"
+                repo = f"https://github.com/{app['connector']['owner']}/{app['connector']['repo']}/"
+                assert step["method"] == "OPEN" and step["url"].startswith(repo + form), (where, step)
+                # Too long for a link, or the private form, which takes no text.
+                assert ("clipboard" in step) == (category != "ui"), where
+                texts += [step["url"], step.get("clipboard", "")]
+            texts.append(run("ledger_json"))
+            for text in texts:
+                assert not re.search("dana|example.org", text, re.I), (where, text[:300])
+    assert count == 6
+    return count
+
+
 def test_the_languages_own_rules(run, _):
     assert run("own") == "ok"
 
