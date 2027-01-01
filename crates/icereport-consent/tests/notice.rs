@@ -116,14 +116,10 @@ fn golden_notices() {
     let mut failures = Vec::new();
     for (name, packs, region, private, self_hosted, country) in CASES {
         let resolved = PackSet::select(packs).unwrap().resolve(region).unwrap();
-        let n = notice::generate(
-            &req,
-            &catalog,
-            &resolved,
-            &info(*private, *self_hosted, country),
-            &strings,
-        )
-        .expect("notice");
+        let mut info = info(*private, *self_hosted, country);
+        // Rules with a maximum need a host that states, and keeps, a number of days.
+        info.retention_days = resolved.rules.retention.max_days.map(|_| 365);
+        let n = notice::generate(&req, &catalog, &resolved, &info, &strings).expect("notice");
         let got = Value::Object(vec![
             ("digest".into(), Value::string(&n.digest)),
             ("notice".into(), n.json),
@@ -218,6 +214,57 @@ fn the_notice_shows_where_the_report_really_goes() {
     digests.sort();
     digests.dedup();
     assert_eq!(digests.len(), 5, "the digest covers the destination");
+}
+
+/// GitHub keeps an issue until someone deletes it. So the notice gives a number of days only when
+/// the host states one, and never for a public issue that no relay stands behind.
+#[test]
+fn a_number_of_days_is_promised_only_where_someone_keeps_it() {
+    const DAYS: &str = "It is kept for up to 30 days.";
+    const STAYS: &str =
+        "It stays there until the people who maintain the Example App issue tracker delete it.";
+    const YOURS: &str = "You can edit or close it yourself, but you can't delete it. Earlier versions may stay visible.";
+    const ASK: &str = "To have it deleted, ask here: privacy@example.com.";
+    let relay = "https://relay.example.com/v1/report";
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let text = |pack: &str, via: &str, private, days| {
+        let resolved = PackSet::select(&[pack]).unwrap().resolve("DE").unwrap();
+        let mut i = info(private, false, "US");
+        i.destination_id.via = via.into();
+        i.retention_days = days;
+        match notice::generate(&req, &catalog, &resolved, &i, &Strings::english()) {
+            Ok(n) => {
+                let sections = n.json.get("sections").and_then(Value::as_array).unwrap();
+                let element = |s: &&Value| s.get("element").unwrap().as_str() == Some("retention");
+                let section = sections.iter().find(element).unwrap();
+                let lines = section.get("text").and_then(Value::as_array).unwrap();
+                let lines: Vec<&str> = lines.iter().filter_map(Value::as_str).collect();
+                lines.join("|")
+            }
+            Err(errs) => errs.iter().map(ToString::to_string).collect(),
+        }
+    };
+    let refused = "NOTICE_RETENTION at /retention_days";
+    let a = "strategy-a@0.1.0";
+    for (pack, via, private, days, want) in [
+        (a, "browser", false, None, [STAYS, YOURS, ASK].join("|")),
+        (a, "direct", false, None, [STAYS, ASK].join("|")),
+        (a, relay, false, None, [STAYS, ASK].join("|")),
+        // A private advisory or repository: whether the user can edit it isn't known.
+        (a, "browser", true, None, [STAYS, ASK].join("|")),
+        (a, "browser", false, Some(30), refused.into()),
+        (a, "direct", false, Some(30), refused.into()),
+        (a, relay, false, Some(30), DAYS.into()),
+        (a, "direct", true, Some(30), DAYS.into()),
+        // GDPR's pack has a maximum, which "until someone deletes it" doesn't meet.
+        ("gdpr@0.1.0", "browser", false, None, refused.into()),
+        ("gdpr@0.1.0", "direct", true, None, refused.into()),
+        ("gdpr@0.1.0", relay, false, Some(30), DAYS.into()),
+    ] {
+        let got = text(pack, via, private, days);
+        assert_eq!(got, want, "{pack} {via} private={private} {days:?}");
+    }
 }
 
 /// The token records where the report goes, so the notice says it even when no rule pack asks.

@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:45b86bb5fb8999fb79572a4fde64667003e502780d0fd0461eb17991ce5acb35",
+  "digest": "sha256:27b95d26710f9b49f3fefb30ab651d6e3001eef9ff9482811cc8ef689f3c34b7",
   "notice": {
     "schema": "icereport.notice/1",
     "locale": "en",
@@ -72,7 +72,8 @@
         "element": "retention",
         "title": "How long it is kept",
         "text": [
-          "It is kept for up to 365 days."
+          "It stays there until the people who maintain the Example App issue tracker delete it.",
+          "To have it deleted, ask here: privacy@example.com."
         ],
         "prominent": false
       },
