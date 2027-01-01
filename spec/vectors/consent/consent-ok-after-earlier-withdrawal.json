@@ -76,6 +76,10 @@
         "S1",
         "S2"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "consent",
       "capture": {
         "method": "user_action",
@@ -93,7 +97,7 @@
         "child": false,
         "parental_consent": false
       },
-      "sig": "hmac-sha256:doajF9OOnCnN7ghlZij2DNV-kh8IM_pQKjkCI6FZvzk"
+      "sig": "hmac-sha256:Tix5XItUf3DZ8j6IPtVrzoxd5dZ4eukenQEFUVmqMNM"
     },
     "ledger": [
       {
@@ -115,9 +119,13 @@
           "S1",
           "S2"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "expires_at": "2026-12-27T10:10:00.000Z",
         "prev": "sha256:bae25c1d4a4035815b301e713f1f331796497d419446acf7af5761f67ddcba97",
-        "hash": "sha256:d94715cb64332d5937c12cecb0137d8df76c06a7b480be709c554d634e0b3051"
+        "hash": "sha256:8b53737f7fa11835d9ca51361176a3afc702bfe329e7059cb263777853f9812c"
       }
     ],
     "rule_packs": [
@@ -128,6 +136,10 @@
       "private": true,
       "self_hosted": false,
       "country": "DE"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {
@@ -143,6 +155,10 @@
           "S1",
           "S2"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "fields": [
           "os.version",
           "log.tail"
@@ -159,8 +175,8 @@
           "nonce": "00112233445566778899aabbccddeeff",
           "event": "use",
           "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
-          "prev": "sha256:d94715cb64332d5937c12cecb0137d8df76c06a7b480be709c554d634e0b3051",
-          "hash": "sha256:bb48a37b2d547a93fb2d3a1f90152181d987aba0dad98b542f8e07f5d57ae7c0"
+          "prev": "sha256:8b53737f7fa11835d9ca51361176a3afc702bfe329e7059cb263777853f9812c",
+          "hash": "sha256:9834ad2d54ebf66ad927c8e64edc37c3c2c15494b6d52f09a43de127d47ab6da"
         }
       }
     }

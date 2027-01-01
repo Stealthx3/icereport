@@ -86,6 +86,10 @@
       "classes": [
         "S0"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "legitimate_interest",
       "capture": {
         "method": "user_action",
@@ -103,7 +107,7 @@
         "child": false,
         "parental_consent": false
       },
-      "sig": "hmac-sha256:tLZWlUPaejt7wClx_xowCfed70N95lwbDk0ifqbipvA"
+      "sig": "hmac-sha256:l8SNEXejjvEVYs8m6uRb5cydUjK1Vm6ArUlcrYpu5D8"
     },
     "ledger": [
       {
@@ -116,9 +120,13 @@
         "classes": [
           "S0"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "expires_at": "2026-12-27T10:10:00.000Z",
         "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-        "hash": "sha256:557c67955c992e0caf22027f4b1709e1d6913d079341b8f370baa25320fc74fe"
+        "hash": "sha256:fdbc0b9f03c2c85bf9f76746185f7786f712b080230f59e7a9d403b2d52ab456"
       }
     ],
     "rule_packs": [
@@ -129,6 +137,10 @@
       "private": true,
       "self_hosted": false,
       "country": "DE"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {
@@ -143,6 +155,10 @@
         "classes": [
           "S0"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "fields": [
           "app.version"
         ],
@@ -158,8 +174,8 @@
           "nonce": "00112233445566778899aabbccddeeff",
           "event": "use",
           "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
-          "prev": "sha256:557c67955c992e0caf22027f4b1709e1d6913d079341b8f370baa25320fc74fe",
-          "hash": "sha256:4195cca5eb37fb2a7048adf4ade7159b61b6e825dc5166357585ae8de6e96561"
+          "prev": "sha256:fdbc0b9f03c2c85bf9f76746185f7786f712b080230f59e7a9d403b2d52ab456",
+          "hash": "sha256:ff392e451ef138a905b6c3aec8e0494209a6fae40b576d86b8991523fa8a8dc7"
         }
       }
     }

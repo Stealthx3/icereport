@@ -12,15 +12,19 @@
 
 use icereport_connectors::{GitHub, HttpRequest, Method, Plan, Route};
 use icereport_consent::{
-    Claims, Context, Keys, Ledger, PackSet, Scope, TokenKey, draft_digest, mint, submit,
+    Claims, Connector as _, Context, Keys, Ledger, PackSet, Scope, TokenKey, draft_digest, mint,
+    submit,
 };
 use icereport_core::json::{self, Value};
 use icereport_core::prepare::FieldStatus;
 use icereport_core::{Catalog, ReportKey, prepare_input};
 use ring::rand::{SecureRandom, SystemRandom};
 use std::io::Write;
-use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// The relay server's own client, so a redirect is refused in the same way.
+#[path = "../src/http.rs"]
+mod http;
 
 fn env(k: &str) -> Option<String> {
     std::env::var(k).ok().filter(|v| !v.is_empty())
@@ -89,19 +93,7 @@ fn main() {
     let private = env("ICEREPORT_E2E_PRIVATE").as_deref() == Some("true");
     let catalog = Catalog::standard().expect("catalog");
     let rng = SystemRandom::new();
-    // rustls on ring, as in the relay (its ring provider lacks post-quantum key exchange).
-    #[allow(deprecated)]
-    let ring_provider = rustls::crypto::ring::default_provider();
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::Rustls)
-        .unversioned_rustls_crypto_provider(Arc::new(ring_provider))
-        .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(30)))
-        .tls_config(tls)
-        .build()
-        .into();
+    let agent = http::agent(Duration::from_secs(30));
 
     // A synthetic report: a prepare vector's input (synthetic values only, PII standard).
     let path = concat!(
@@ -175,6 +167,7 @@ fn main() {
             draft: Some(draft_digest(&draft)),
             category: draft.request.category.as_str().to_owned(),
             classes: classes.clone(),
+            destination: github.destination(),
             basis: "consent".into(),
             capture_method: "user_action".into(),
             preview: true,

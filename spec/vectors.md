@@ -43,7 +43,7 @@ spec/vectors/
 | `validate` | `request` (any JSON value) or `request_text` (the raw document) | `{ "request": <normalized request> }` ([request.md](request.md#normalized-form)) | none | Phase 0 (this spec) |
 | `prepare` | `request`, `values` (by field id, encoded per [catalog.md](catalog.md#value-encoding)), `known_values`, `allowlist` | `{ "draft": … }`: the scrubbed payload, redaction ledger and findings | `report_key`, `now`, `nonce` | Phase 1 (`icereport.draft/1`) |
 | `render` | `draft`, `connector` (`id`, `config`) | `{ "http": … }`: the HTTP request description the host would execute | as needed | Phase 3 (`icereport.http/1`, [render.md](render.md#http)) |
-| `consent` | `draft`, `token`, `ledger`, `rule_packs` (`id@version`), `region`, `connector_caps`; optional `keys`, `signals`, `notice` (added in Phase 2, [consent.md](consent.md#conformance-vectors)) | `{ "decision": … }`: accepted, with what may be sent | `now`, `receipt_id` | Phase 2 (`icereport.consent/1`, [consent.md](consent.md#decision)) |
+| `consent` | `draft`, `token`, `ledger`, `rule_packs` (`id@version`), `region`, `connector_caps`; optional `keys`, `signals`, `notice` (added in Phase 2) and `destination` (added in Phase 4) ([consent.md](consent.md#conformance-vectors)) | `{ "decision": … }`: accepted, with what may be sent | `now`, `receipt_id` | Phase 2 (`icereport.consent/1`, [consent.md](consent.md#decision)) |
 
 Until a kind's output schema exists, its vectors may only expect `error` outcomes whose codes are already defined; an `ok` vector for that kind waits for the schema.
 

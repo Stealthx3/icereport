@@ -76,6 +76,10 @@
         "S1",
         "S2"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "consent",
       "capture": {
         "method": "user_action",
@@ -93,7 +97,7 @@
         "child": false,
         "parental_consent": false
       },
-      "sig": "hmac-sha256:7ks1o-hv2jwqkyi1bhF2j87sjjmN_QjF7QRH9z__UBs"
+      "sig": "hmac-sha256:KNeo2PyWZVNAQPKo0oDOiFGBSNsUIeKzktJwCBmLios"
     },
     "ledger": [
       {
@@ -107,9 +111,13 @@
           "S1",
           "S2"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "expires_at": "2026-12-27T10:10:00.000Z",
         "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-        "hash": "sha256:5a58e2bd7c09ec1310bb337c5b7b714f5cdbc9080fd402441e8bc3b82b5af74e"
+        "hash": "sha256:d468779054ecde7f8579d73a72747f8e43be03207550225f953133c354cd63a9"
       }
     ],
     "rule_packs": [
@@ -120,6 +128,10 @@
       "private": true,
       "self_hosted": false,
       "country": "DE"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {

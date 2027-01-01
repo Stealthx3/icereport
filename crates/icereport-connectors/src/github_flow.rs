@@ -6,6 +6,7 @@
 use crate::RenderError;
 use crate::github::{GitHub, Mode, TOKEN_SECRET};
 use crate::http::{HttpRequest, Method, percent_encode};
+use icereport_consent::Connector as _;
 use icereport_core::json::{self, Value};
 
 /// The receipt schema id.
@@ -43,7 +44,7 @@ impl Route {
 pub struct Receipt {
     /// The random receipt id from the consent decision.
     pub receipt_id: String,
-    /// `github:{owner}/{repo}`.
+    /// `github:{owner}/{repo}`, in lower case ([`Connector::destination`]).
     pub destination: String,
     /// How it was sent ([`GitHub::via`]): `browser`, `direct` or the relay.
     pub via: String,
@@ -177,10 +178,6 @@ fn https_url(v: &Value, key: &str) -> Option<String> {
 }
 
 impl GitHub {
-    fn destination(&self) -> String {
-        format!("github:{}/{}", self.owner(), self.repo())
-    }
-
     fn api(&self, path: &str) -> String {
         format!(
             "https://api.github.com/repos/{}/{}/{path}",
@@ -273,7 +270,7 @@ impl GitHub {
     ) -> Result<Receipt, ResponseError> {
         let mut r = Receipt {
             receipt_id: receipt_id.to_owned(),
-            destination: self.destination(),
+            destination: self.destination().id,
             via: self.via(),
             route,
             number: None,
@@ -334,7 +331,8 @@ impl GitHub {
     /// see the history until a maintainer deletes it.
     #[must_use]
     pub fn withdraw(&self, receipt: &Receipt) -> Option<HttpRequest> {
-        if receipt.destination != self.destination() || receipt.via != self.via() {
+        let own = self.destination();
+        if !receipt.destination.eq_ignore_ascii_case(&own.id) || receipt.via != own.via {
             return None;
         }
         match (self.mode(), receipt.route, receipt.number) {

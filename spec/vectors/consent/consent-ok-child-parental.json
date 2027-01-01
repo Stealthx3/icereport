@@ -77,6 +77,10 @@
         "S0",
         "S1"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "consent",
       "capture": {
         "method": "parental",
@@ -94,7 +98,7 @@
         "child": true,
         "parental_consent": true
       },
-      "sig": "hmac-sha256:uWbTqxaD_KWyto-QADlk35Q2mx2xX78vrPGplWcvAAU"
+      "sig": "hmac-sha256:m3W3mSV37QfWmTC4W0YGkH0w6L8vY8VbecZqdgOKd2E"
     },
     "ledger": [
       {
@@ -108,9 +112,13 @@
           "S0",
           "S1"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "expires_at": "2026-12-27T10:10:00.000Z",
         "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-        "hash": "sha256:e749e93d2bdd832c7cb89f06c9af063e3bfafb1dfd4a8f704b74083f74c17672"
+        "hash": "sha256:f9987baaa486ff86fafbe7de5c60aac1f43598cf7dd472f9c5df11b61d07e800"
       }
     ],
     "rule_packs": [
@@ -121,6 +129,10 @@
       "private": true,
       "self_hosted": false,
       "country": "DE"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {
@@ -136,6 +148,10 @@
           "S0",
           "S1"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "fields": [
           "time.occurred",
           "locale.timezone",
@@ -153,8 +169,8 @@
           "nonce": "00112233445566778899aabbccddeeff",
           "event": "use",
           "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
-          "prev": "sha256:e749e93d2bdd832c7cb89f06c9af063e3bfafb1dfd4a8f704b74083f74c17672",
-          "hash": "sha256:fb7da162e6493d32bdd22487554ef0b6ceb8fb0ae439fcede037a40d89bcb7ec"
+          "prev": "sha256:f9987baaa486ff86fafbe7de5c60aac1f43598cf7dd472f9c5df11b61d07e800",
+          "hash": "sha256:bd66bcaac0eb88c8441b5c5c5450468c4c3da2bb6bca085bb87845a5e8a455f2"
         }
       }
     }

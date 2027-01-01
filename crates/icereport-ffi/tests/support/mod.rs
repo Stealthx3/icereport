@@ -63,9 +63,13 @@ pub fn member(json: &str, name: &str) -> String {
     json[at..].split('"').next().expect("closed").to_owned()
 }
 
+/// `notice` is the output of `icereport_notice`: its digest and where it says the report goes.
 pub fn claims(draft: &str, notice: &str, classes: &str) -> String {
+    let at = notice.find(r#""destination_id":{"#).expect("destination") + 17;
+    let destination = &notice[at..=at + notice[at..].find('}').expect("closed")];
+    let notice = member(notice, "digest");
     format!(
-        r#"{{"schema":"icereport.token/1","kid":"host-1","nonce":"{NONCE}","issued_at":"2026-12-27T10:00:00.000Z","expires_at":"2026-12-27T10:10:00.000Z","scope":"report","draft":"{draft}","category":"crash","classes":[{classes}],"basis":"consent","capture":{{"method":"user_action","preview":true}},"notice":"{notice}","profile":{{"packs":["strategy-a@0.1.0"],"region":"DE"}},"separate":["cross_border","public_destination"],"subject":{{"child":false,"parental_consent":false}}}}"#
+        r#"{{"schema":"icereport.token/1","kid":"host-1","nonce":"{NONCE}","issued_at":"2026-12-27T10:00:00.000Z","expires_at":"2026-12-27T10:10:00.000Z","scope":"report","draft":"{draft}","category":"crash","classes":[{classes}],"destination":{destination},"basis":"consent","capture":{{"method":"user_action","preview":true}},"notice":"{notice}","profile":{{"packs":["strategy-a@0.1.0"],"region":"DE"}},"separate":["cross_border","public_destination"],"subject":{{"child":false,"parental_consent":false}}}}"#
     )
 }
 
@@ -114,7 +118,7 @@ impl Host {
         // SAFETY: live handles and valid strings.
         unsafe {
             let digest = take(icereport_draft_digest(self.draft))?;
-            let claims = c(&claims(&digest, &member(&self.notice, "digest"), classes));
+            let claims = c(&claims(&digest, &self.notice, classes));
             take(icereport_grant(self.ledger, self.keys, claims.as_ptr()))
         }
     }

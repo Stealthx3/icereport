@@ -7,6 +7,7 @@
 
 #[cfg(feature = "conformance")]
 pub mod conformance;
+pub mod destination;
 pub mod gate;
 pub mod ledger;
 pub mod notice;
@@ -15,6 +16,7 @@ pub mod signals;
 pub mod token;
 mod util;
 
+pub use destination::Destination;
 pub use gate::{Connector, ConnectorCaps, Consented, Context, Decision, decide, submit};
 pub use ledger::{Ledger, LedgerError};
 pub use notice::{Notice, NoticeError, NoticeInfo, Strings};

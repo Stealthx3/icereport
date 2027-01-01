@@ -124,6 +124,7 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 | T35 | Children's data under adult rules | Children mode from rule packs (S2 free text and S3 off, parental-consent hook, no standing consent) | D, P2 | Golden tests |
 | T36 | A privacy signal (GPC, OS diagnostics off, managed policy) is ignored | Signals mapped to effects in rule packs; signal readers in bindings | D, P2 | Golden tests per signal |
 | T37 | The token signing key ships in the binary | Host-held key from its secret store; docs and a build lint warn. The host passes the key in across B1 (`icereport_keys_add`); it is wiped when the handle is freed, and no call returns it | P2 | Lint test |
+| T38 | Consent for one destination is used for another: a second connector, a changed configuration, a standing consent after a move, or another relay, whose operator can read the report | The connector names its destination (repository, and browser, app or relay); the notice shows it whatever name the host gives; the token and the ledger's grant record it from the notice; the gate refuses another (`CONSENT_DESTINATION`). A relay address has no query, and hosts don't follow redirects. **Residual:** a host that holds the key can still sign a destination the user wasn't shown | P4 | `consent` vectors `consent-err-destination-*`; `render-config-url-query`; `crates/icereport-ffi/tests/c_abi.rs`; `relay/src/http.rs`; notice golden tests |
 
 ### 5.4 Rendering and destinations (G6, and the issue as an attack surface)
 

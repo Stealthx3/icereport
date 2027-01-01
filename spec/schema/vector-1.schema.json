@@ -191,6 +191,10 @@
         },
         "region": { "type": "string", "pattern": "^([A-Z]{2}(-[A-Z0-9]{1,3})?|unknown)$" },
         "connector_caps": { "type": "object" },
+        "destination": {
+          "description": "Optional, added in Phase 4: where the connector sends, {id, via}. Absent: github:example-org/example-app, direct (consent.md).",
+          "type": "object"
+        },
         "keys": {
           "description": "Optional, added in Phase 2 under the freeze's rule for optional inputs: token verification keys by kid, lower-case hex, at least 32 bytes. Absent: the suite key (consent.md).",
           "type": "object",

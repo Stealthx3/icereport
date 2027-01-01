@@ -91,7 +91,7 @@ fn consent_vectors() {
 fn malformed_runner_input_is_an_error_not_a_panic() {
     let catalog = Catalog::standard().expect("catalog");
     let input = json::parse(
-        r#"{"draft":{},"rule_packs":["strategy-a@0.1.0",7],"keys":{"k":"zz"},"signals":["nope"],"connector_caps":{"private":"yes"}}"#,
+        r#"{"draft":{},"rule_packs":["strategy-a@0.1.0",7],"keys":{"k":"zz"},"signals":["nope"],"connector_caps":{"private":"yes"},"destination":{"id":"github:a/b"}}"#,
     )
     .unwrap();
     let errs = decide_input(
@@ -108,6 +108,7 @@ fn malformed_runner_input_is_an_error_not_a_panic() {
         ("CONSENT_INPUT", "/keys/k"),
         ("CONSENT_INPUT", "/signals/0"),
         ("CONSENT_INPUT", "/connector_caps"),
+        ("CONSENT_INPUT", "/destination"),
         ("CONSENT_INPUT", "/rule_packs/1"),
     ] {
         assert!(got.contains(&want), "{want:?} missing from {got:?}");

@@ -77,6 +77,10 @@
         "S1",
         "S2"
       ],
+      "destination": {
+        "id": "github:example-org/example-app",
+        "via": "direct"
+      },
       "basis": "consent",
       "capture": {
         "method": "user_action",
@@ -97,7 +101,7 @@
         "child": false,
         "parental_consent": false
       },
-      "sig": "hmac-sha256:XXIfphoDK0TfFkjEaRz3IaMUsibM-h0KM4-6-YYPPL8"
+      "sig": "hmac-sha256:JhPKzXxaTL4O2P_TGMwjwS2nb3n9Nz6WFFZ0uZrrLek"
     },
     "ledger": [
       {
@@ -111,9 +115,13 @@
           "S1",
           "S2"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "expires_at": "2026-12-27T10:10:00.000Z",
         "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-        "hash": "sha256:1ac57f5020f6a373fb889a07642b894ccea91ad3b11a4d870fcb7d9ad5eee180"
+        "hash": "sha256:e827edf84efa39ae9fd5e7ba6637be913ef323cb33121cb47e75eb66f501630d"
       }
     ],
     "rule_packs": [
@@ -124,6 +132,10 @@
       "private": false,
       "self_hosted": false,
       "country": "US"
+    },
+    "destination": {
+      "id": "github:example-org/example-app",
+      "via": "direct"
     }
   },
   "expect": {
@@ -139,6 +151,10 @@
           "S1",
           "S2"
         ],
+        "destination": {
+          "id": "github:example-org/example-app",
+          "via": "direct"
+        },
         "fields": [
           "os.version",
           "log.tail"
@@ -155,8 +171,8 @@
           "nonce": "00112233445566778899aabbccddeeff",
           "event": "use",
           "receipt_id": "01j9zq4v7e3k8m2n5p6r7s8t9v",
-          "prev": "sha256:1ac57f5020f6a373fb889a07642b894ccea91ad3b11a4d870fcb7d9ad5eee180",
-          "hash": "sha256:ec32487d9be227ea992848f5451360583efbecab25d24588ff71aa5d49f8b580"
+          "prev": "sha256:e827edf84efa39ae9fd5e7ba6637be913ef323cb33121cb47e75eb66f501630d",
+          "hash": "sha256:7f13ed18bc64b5840098ed78c77bd08d54de63ffe74c1bde0c2ba88a3dbf3beb"
         }
       }
     }

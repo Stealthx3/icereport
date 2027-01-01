@@ -6,7 +6,7 @@
 use crate::RenderError;
 use crate::http::{HttpRequest, Method, percent_encode};
 use crate::markdown::{self, Section, utf16_len};
-use icereport_consent::{Connector, ConnectorCaps, Consented};
+use icereport_consent::{Connector, ConnectorCaps, Consented, Destination};
 use icereport_core::Catalog;
 use icereport_core::json::{self, Value};
 use sha2::{Digest, Sha256};
@@ -75,9 +75,10 @@ fn valid_repo(s: &str) -> bool {
 /// (`localhost`, `127.0.0.1` or `[::1]`, for development and the end-to-end test). The host is
 /// parsed, not prefix-matched, and userinfo (anything before an `@` in the authority) is
 /// refused, so `http://localhost:1` followed by `@evil.example/` can't send a report in plain
-/// text to a remote host.
+/// text to a remote host. So is a query: a destination's name leaves it out, so consent for
+/// `?tenant=a` would pass for `?tenant=b`.
 fn valid_relay_url(u: &str) -> bool {
-    if u.len() > 2000 || u.contains(['#', ' ', '\\']) || u.chars().any(char::is_control) {
+    if u.len() > 2000 || u.contains(['?', '#', ' ', '\\']) || u.chars().any(char::is_control) {
         return false;
     }
     let (https, rest) = if let Some(r) = u.strip_prefix("https://") {
@@ -87,7 +88,7 @@ fn valid_relay_url(u: &str) -> bool {
     } else {
         return false;
     };
-    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
+    let authority = &rest[..rest.find('/').unwrap_or(rest.len())];
     if authority.is_empty() || authority.contains('@') {
         return false;
     }
@@ -120,10 +121,8 @@ fn valid_relay_url(u: &str) -> bool {
 }
 
 /// How a valid relay URL is named and compared in a receipt: scheme, lower-case host, port unless it
-/// is the scheme's own, and path, since one host can serve several relays. The query is left out: it
-/// may hold a key, and the host stores the receipt.
+/// is the scheme's own, and path, since one host can serve several relays.
 fn relay_name(u: &str) -> String {
-    let u = u.split('?').next().unwrap_or_default();
     let (scheme, rest) = u.split_once("://").unwrap_or_default();
     let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
     let path = if path.is_empty() { "/" } else { path };
@@ -748,6 +747,14 @@ impl Connector for GitHub {
         }
     }
 
+    fn destination(&self) -> Destination {
+        Destination {
+            // GitHub ignores case in both names.
+            id: format!("github:{}/{}", self.owner, self.repo).to_ascii_lowercase(),
+            via: self.via(),
+        }
+    }
+
     fn render(&self, consented: &Consented<'_>) -> Self::Output {
         self.plan(&consented.draft().to_json())
     }
@@ -762,9 +769,9 @@ mod tests {
         for (url, name) in [
             ("https://R.Example.com", "https://r.example.com/"),
             ("https://r.example.com:443/", "https://r.example.com/"),
-            ("https://r.example.com:0443?k=1", "https://r.example.com/"),
+            ("https://r.example.com:0443", "https://r.example.com/"),
             ("https://r.example.com:80/A", "https://r.example.com:80/A"),
-            ("https://r.example.com/a?k=/x:1", "https://r.example.com/a"),
+            ("https://r.example.com/a/x:1", "https://r.example.com/a/x:1"),
             ("http://localhost:80/a", "http://localhost/a"),
             ("http://[::1]/a", "http://[::1]/a"),
             ("http://[::1]:8080/a", "http://[::1]:8080/a"),
@@ -806,6 +813,9 @@ mod tests {
             "ftp://localhost/v1/report",
             "https:///v1/report",
             "https://relay.example.com/a b",
+            // A query, which the destination's name can't tell apart.
+            "https://relay.example.com/v1/report?tenant=a",
+            "https://relay.example.com?",
         ]) {
             assert!(!valid_relay_url(bad), "{bad}");
         }
