@@ -39,5 +39,5 @@ opt-level = 2
 lto = true
 codegen-units = 1
 strip = "symbols"
-# A number that overflows stops the call (ICEREPORT_PANIC) instead of going on with a wrong value.
+# A number that overflows stops the call (API_INTERNAL) instead of going on with a wrong value.
 overflow-checks = true

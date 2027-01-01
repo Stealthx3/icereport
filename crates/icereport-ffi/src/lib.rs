@@ -108,9 +108,16 @@ fn object<T>(f: impl FnOnce() -> api::Result<T>) -> *mut T {
     call(std::ptr::null_mut(), || Ok(Box::into_raw(Box::new(f()?))))
 }
 
-/// A poisoned lock only means an earlier call panicked; the value behind it is still whole.
+/// Keys or a ledger. A poisoned lock only means an earlier call panicked; the value behind it is
+/// still whole, because each change is one step at the call's end.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A plan. After a panic nobody knows how far it came, and going on could send the report twice,
+/// so it refuses every call.
+fn unbroken(m: &Mutex<api::Plan>) -> api::Result<MutexGuard<'_, api::Plan>> {
+    m.lock().map_err(|_| ApiError::new("API_INTERNAL", ""))
 }
 
 /// An optional string argument: `None` for NULL.
@@ -585,7 +592,7 @@ pub unsafe extern "C" fn icereport_plan_free(plan: *mut IcereportPlan) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_plan_decision(plan: *const IcereportPlan) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| Ok(lock(&unsafe { handle(plan, "plan") }?.0).decision()))
+    string(|| Ok(unbroken(&unsafe { handle(plan, "plan") }?.0)?.decision()))
 }
 
 /// What to do now: `{"request": …}` to execute (`icereport.http/1`), or `{"receipt": …}` to keep
@@ -600,7 +607,7 @@ pub unsafe extern "C" fn icereport_plan_decision(plan: *const IcereportPlan) -> 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_plan_step(plan: *const IcereportPlan) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| lock(&unsafe { handle(plan, "plan") }?.0).step())
+    string(|| unbroken(&unsafe { handle(plan, "plan") }?.0)?.step())
 }
 
 /// Hands over the response to the current request and returns the next step. `body` may be NULL
@@ -620,7 +627,7 @@ pub unsafe extern "C" fn icereport_plan_respond(
         let plan = unsafe { handle(plan, "plan") }?;
         // SAFETY: the caller's guarantee.
         let body = unsafe { text(body, "body") }?.unwrap_or_default();
-        lock(&plan.0).respond(status, body)
+        unbroken(&plan.0)?.respond(status, body)
     })
 }
 

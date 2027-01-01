@@ -26,6 +26,11 @@
 
 namespace icereport {
 
+// For the calls that give only an error's text; Result::internal() for the others.
+inline bool is_internal(const std::string &error) {
+  return error.rfind("{\"errors\":[{\"code\":\"API_INTERNAL\"", 0) == 0;
+}
+
 // A value, or why there is none: `{"errors":[{"code","path"}]}`, never with a value from a report.
 template <class T> class Result {
 public:
@@ -46,6 +51,10 @@ public:
   T *operator->() { return &*value_; }
   const T *operator->() const { return &*value_; }
   const std::string &error() const { return error_; }
+  // A bug in icereport, not a refusal. This report is over: let go of its draft and plan, store the
+  // ledger, and don't send anything again. Keys, ledger and connector go on. A plan refuses every
+  // later call by itself. See "After API_INTERNAL" in docs/C-ABI.md.
+  bool internal() const { return is_internal(error_); }
 
 private:
   Result() = default;

@@ -24,6 +24,7 @@ show_preview(*draft->json());
 - **Handles free themselves** and can be moved, not copied.
 - **Never `dlclose` the library.**
 - **Wiping:** `prepare` wipes the text you pass in. Your JSON library's copies and the collected values are yours; `icereport::wipe` overwrites a string.
+- **A bug in icereport** is a result with `internal()` true. Then this report is over: drop its draft and plan, store the ledger, send nothing again. A plan refuses further calls by itself ([C-ABI.md](C-ABI.md#after-api_internal)).
 - **Store the ledger** after `grant`, `withdraw` and `submit`, whatever the answer, and before you open the browser. If a stored ledger can't be read, don't start an empty one: the app can't make reports then.
 
 The binding adds three error codes of its own:
