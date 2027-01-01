@@ -212,8 +212,8 @@ pub unsafe extern "C" fn icereport_prepare(
     object(|| {
         // SAFETY: the caller's guarantee.
         let key = unsafe { bytes(report_key, report_key_len, "report_key") }?;
-        let key = <[u8; 32]>::try_from(key)
-            .map_err(|_| ApiError::new("API_INPUT", "/report_key_len"))?;
+        let key =
+            <[u8; 32]>::try_from(key).map_err(|_| ApiError::new("API_INPUT", "/report_key_len"))?;
         // SAFETY: the caller's guarantee.
         let input = unsafe { need(input_json, "input_json") }?;
         api::Draft::prepare(input, key).map(IcereportDraft)
@@ -264,7 +264,9 @@ pub unsafe extern "C" fn icereport_draft_notes(
         // SAFETY: the caller's guarantee.
         let draft = unsafe { handle(draft, "draft") }?;
         // SAFETY: the caller's guarantee.
-        draft.0.notes(unsafe { text(strings_json, "strings_json") }?)
+        draft
+            .0
+            .notes(unsafe { text(strings_json, "strings_json") }?)
     })
 }
 

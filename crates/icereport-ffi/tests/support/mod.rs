@@ -95,8 +95,7 @@ impl Host {
                 KEY.as_ptr(),
                 KEY.len()
             ));
-            let notice =
-                take(icereport_notice(connector, notice_input.as_ptr())).expect("notice");
+            let notice = take(icereport_notice(connector, notice_input.as_ptr())).expect("notice");
             Self {
                 draft: draft.expect("draft"),
                 connector,

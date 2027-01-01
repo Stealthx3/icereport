@@ -209,7 +209,13 @@ fn resolve(packs: &PackSet, region: &str) -> Result<Resolved> {
 pub fn validate(request: &str) -> Result<String> {
     Request::parse(request.as_bytes(), catalog()?)
         .map(|r| text(&r.to_json()))
-        .map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code.as_str(), e.path)).collect()))
+        .map_err(|errs| {
+            ApiError(
+                errs.into_iter()
+                    .map(|e| (e.code.as_str(), e.path))
+                    .collect(),
+            )
+        })
 }
 
 /// A prepared draft: scrubbed, and the only thing [`submit`] sends.
@@ -359,13 +365,14 @@ pub fn notice(connector: &Connector, input: &str) -> Result<String> {
     let strings = i.opt("strings", |s| s.as_object().map(|_| text(s)));
     i.done()?;
     let catalog = catalog()?;
-    let request = Request::from_value(request.unwrap_or(&Value::Null), catalog).map_err(|errs| {
-        ApiError(
-            errs.into_iter()
-                .map(|e| (e.code.as_str(), format!("/request{}", e.path)))
-                .collect(),
-        )
-    })?;
+    let request =
+        Request::from_value(request.unwrap_or(&Value::Null), catalog).map_err(|errs| {
+            ApiError(
+                errs.into_iter()
+                    .map(|e| (e.code.as_str(), format!("/request{}", e.path)))
+                    .collect(),
+            )
+        })?;
     info.caps = connector.0.caps(request.category.as_str());
     let resolved = resolve(&packs(&v, "")?, region)?;
     let strings = string_table(strings.as_deref())?;
@@ -562,7 +569,8 @@ pub fn submit(
     };
     let (plan, decision) =
         consent::submit(&draft.0, token.as_ref(), &mut ledger.0, &ctx, &connector.0)?;
-    let plan = plan.map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
+    let plan =
+        plan.map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
     Ok(Plan {
         connector: connector.0.clone(),
         decision,

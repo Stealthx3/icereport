@@ -111,9 +111,8 @@ fn a_consented_report_reaches_its_receipt_and_is_withdrawn() {
         );
         assert_eq!(take(icereport_plan_step(plan)), Ok(step));
 
-        let created = c(
-            r#"{"number":42,"html_url":"https://github.com/example-org/example-app/issues/42"}"#,
-        );
+        let created =
+            c(r#"{"number":42,"html_url":"https://github.com/example-org/example-app/issues/42"}"#);
         let sent = take(icereport_plan_respond(plan, 201, created.as_ptr())).expect("receipt");
         assert!(sent.starts_with(r#"{"receipt":{"#) && sent.contains(r#""number":42"#));
         assert!(take(icereport_plan_respond(plan, 201, created.as_ptr())).is_err());
@@ -223,10 +222,7 @@ fn bad_arguments_are_errors_not_crashes() {
                 r#"{{"errors":[{{"code":"API_NULL","path":"/{name}"}}]}}"#
             ))
         };
-        assert_eq!(
-            take(icereport_validate(null())),
-            null_error("request_json")
-        );
+        assert_eq!(take(icereport_validate(null())), null_error("request_json"));
         assert_eq!(take(icereport_draft_json(null())), null_error("draft"));
         assert_eq!(take(icereport_ledger_json(null())), null_error("ledger"));
         assert_eq!(take(icereport_plan_step(null())), null_error("plan"));
@@ -258,7 +254,9 @@ fn bad_arguments_are_errors_not_crashes() {
 /// The fuzz target's oracle on the spec's own documents, and on a few that aren't JSON.
 #[test]
 fn every_call_takes_any_document() {
-    for doc in ["", "{}", "[]", "null", "*", "{\"a\":", "\u{fffd}", NONCE, CONTEXT, GITHUB, REQUEST] {
+    for doc in [
+        "", "{}", "[]", "null", "*", "{\"a\":", "\u{fffd}", NONCE, CONTEXT, GITHUB, REQUEST,
+    ] {
         every_call(doc.as_bytes());
     }
     every_call(&[0xFF, 0xFE]);
@@ -274,7 +272,8 @@ fn every_call_takes_any_document() {
 
 #[test]
 fn the_abi_number_is_the_same_everywhere() {
-    let build = std::fs::read_to_string(root().join("crates/icereport-ffi/build.rs")).expect("read");
+    let build =
+        std::fs::read_to_string(root().join("crates/icereport-ffi/build.rs")).expect("read");
     assert!(build.contains(&format!("libicereport.so.{ICEREPORT_ABI_VERSION}\"")));
     assert_eq!(icereport_abi_version(), ICEREPORT_ABI_VERSION);
     // SAFETY: a valid static string.

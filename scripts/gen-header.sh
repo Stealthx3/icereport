@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 out=include/icereport.h
 new="$(mktemp)"; trap 'rm -f "$new"' EXIT
 (cd crates/icereport-ffi && cbindgen --quiet --config cbindgen.toml --output "$new" .)
+sed -i '/^\/\/ # Safety$/d' "$new"  # a Rust heading; the rules under it stay
 if [ "${1:-}" = --check ]; then
   diff -uN "$out" "$new" || { echo "gen-header: $out is not up to date; run scripts/gen-header.sh"; exit 1; }
   echo "gen-header: up to date"
