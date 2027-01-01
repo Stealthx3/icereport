@@ -53,6 +53,7 @@ crates/
   icereport-api/         the one host-facing API (JSON in, JSON out) every binding wraps
   icereport-ffi/         C ABI (header: include/icereport.h, guide: docs/C-ABI.md)
   icereport-wasm/        WASM component and browser build
+  icereport-wasm-bindings/  The component's generated bindings, nothing by hand
   icereport-uniffi/      Kotlin, Swift, Python bindings
   icereport-relay/       self-host relay template
 rule-packs/              versioned jurisdiction rule packs

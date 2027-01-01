@@ -243,9 +243,16 @@ name = "icereport-wasm"
 version = "0.0.0"
 dependencies = [
  "icereport-api",
+ "icereport-wasm-bindings",
  "wasm-bindgen",
- "wit-bindgen",
  "zeroize",
+]
+
+[[package]]
+name = "icereport-wasm-bindings"
+version = "0.0.0"
+dependencies = [
+ "wit-bindgen",
 ]
 
 [[package]]

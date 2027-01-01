@@ -16,14 +16,14 @@ crate-type = ["cdylib", "rlib"]
 # other target, the crate is empty.
 [features]
 browser = ["dep:wasm-bindgen"]
-component = ["dep:wit-bindgen"]
+component = ["dep:icereport-wasm-bindings"]
 
 [dependencies]
 icereport-api = { workspace = true }
+icereport-wasm-bindings = { path = "../icereport-wasm-bindings", optional = true }
 zeroize = { workspace = true }
 # Exact: the wasm-bindgen command line tool must be the same version (scripts/build-wasm.sh).
 wasm-bindgen = { version = "=0.2.132", optional = true }
-wit-bindgen = { version = "0.64", default-features = false, features = ["macros", "realloc"], optional = true }
 
 [lints]
 workspace = true

@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The component build: the interface of `wit/icereport.wit`.
+//! The component build: the interface of `icereport-wasm-bindings/wit/icereport.wit`.
 
-#[allow(missing_docs, unsafe_code, clippy::all)]
-mod bindings {
-    wit_bindgen::generate!({ world: "icereport", path: "wit" });
-    export!(Component with_types_in self);
-    use super::Component;
-}
-
-use bindings::exports::icereport::host::api as wit;
 use icereport_api as api;
+use icereport_wasm_bindings::exports::icereport::host::api as wit;
 use std::cell::RefCell;
 use zeroize::Zeroizing;
 
@@ -28,6 +21,8 @@ fn problems(e: api::ApiError) -> Vec<wit::Problem> {
 }
 
 struct Component;
+icereport_wasm_bindings::export!(Component with_types_in icereport_wasm_bindings);
+
 struct Draft(api::Draft);
 struct Connector(api::Connector);
 // A component's resources are shared; one call runs at a time, so a `RefCell` is never contended.
