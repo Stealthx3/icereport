@@ -582,6 +582,44 @@ fn numbers_from_replayed_captures_stay_inside_their_report() {
     }
 }
 
+/// The summary refuses a `platform` device's name, because it has no bus type to judge it by. When
+/// the snapshot keeps the same device's name, nothing was left out.
+#[test]
+fn a_name_the_snapshot_keeps_is_not_counted_for_the_summary() {
+    let known = |v: &str| format!(r#"{{"state":"known","value":{v},"confidence":"measured"}}"#);
+    let device = |n: usize, bus: &str| {
+        let head = format!(
+            r#""id":"input:platform-{n}","origin":"physical","transport":{}"#,
+            known(r#""platform""#)
+        );
+        let name = format!(r#""name":{}"#, known(r#"{"plain":"Example Keys"}"#));
+        (
+            format!("{{{head},{name}}}"),
+            format!(r#"{{{head},"identity":{{"bustype":{},{name}}}}}"#, known(bus)),
+        )
+    };
+    let count = |buses: &[&str]| {
+        let (summary, snapshot): (Vec<_>, Vec<_>) =
+            buses.iter().enumerate().map(|(n, b)| device(n, b)).unzip();
+        let text = format!(
+            r#"{{"format":"inputcaps-report-v1","schema_version":"1.1.0","summary":{{"devices":[{}]}},"snapshot":{{"schema_version":"1.1.0","devices":[{}]}}}}"#,
+            summary.join(","),
+            snapshot.join(",")
+        );
+        let draft = prepare_report("attach.inputcaps", json::parse(&text).expect("json"));
+        let kept = json::to_canonical(kept_value(&draft, "attach.inputcaps")).expect("canonical");
+        (
+            omitted(&draft, "attach.inputcaps"),
+            kept.matches("Example Keys").count(),
+        )
+    };
+    // BUS_I8042 (17) is known not to be Bluetooth; 5 is Bluetooth, so both copies go: one detail.
+    assert_eq!(count(&["17"]), (0, 1));
+    assert_eq!(count(&["17", "17"]), (0, 2));
+    assert_eq!(count(&["5"]), (1, 0));
+    assert_eq!(count(&["17", "5"]), (1, 1));
+}
+
 /// A member nobody knows that is `null` held nothing, so nothing was left out.
 #[test]
 fn an_unknown_member_that_is_null_is_not_counted() {
