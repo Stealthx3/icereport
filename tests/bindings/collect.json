@@ -1,0 +1,159 @@
+{
+  "about": "Pretend computers for the platform collectors: every language's collector must give exactly these values. A file's text stands under its path; `offset` is the time zone in minutes. `expect` has every field the collector can know; what is missing there must be left out. All of it is made up.",
+  "cases": [
+    {
+      "id": "desktop-outside-a-sandbox",
+      "files": {
+        "/etc/os-release": "PRETTY_NAME=\"Example 24.04 LTS\"\nID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n",
+        "/sys/class/dmi/id/chassis_type": "3\n",
+        "/sys/class/dmi/id/sys_vendor": "Micro-Star International Co., Ltd.\n",
+        "/sys/class/dmi/id/product_name": "MS-0X00\n",
+        "/proc/cpuinfo": "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 7 0000X 8-Core Processor\nflags\t\t: fpu\n\nprocessor\t: 1\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 7 0000X 8-Core Processor\n\n",
+        "/proc/meminfo": "MemTotal:       16384000 kB\nMemFree:         1000000 kB\n",
+        "/sys/class/drm/card1/device/vendor": "0x1002\n",
+        "/sys/class/drm/card1-DP-1/status": "connected\n",
+        "/sys/class/drm/renderD128/device/vendor": "0x10de\n",
+        "/sys/class/drm/version": "drm 1.1.0 20060810\n"
+      },
+      "env": { "XDG_CURRENT_DESKTOP": "ubuntu:GNOME" },
+      "offset": -480,
+      "expect": {
+        "os.family": "linux",
+        "os.distro": "ubuntu",
+        "os.version": "24.04",
+        "os.desktop": "gnome",
+        "runtime.sandbox": "none",
+        "device.form_factor": "desktop",
+        "device.model": "MicroStar-MS-0X00",
+        "hw.cpu": "AMD-Ryzen-7-0000X",
+        "hw.cpu_cores": 2,
+        "hw.ram": 16000,
+        "hw.gpu": "AMD",
+        "locale.timezone": "UTC-08:00"
+      }
+    },
+    {
+      "id": "handheld-in-a-flatpak-in-game-mode",
+      "files": {
+        "/.flatpak-info": "[Application]\nname=org.example.App\n",
+        "/etc/os-release": "ID=org.freedesktop.platform\nVERSION_ID=26.08\n",
+        "/run/host/os-release": "ID=steamos\nVERSION_ID='3.7.1'\n",
+        "/sys/class/dmi/id/chassis_type": "11\n",
+        "/sys/class/dmi/id/sys_vendor": "ExampleCo\n",
+        "/sys/class/dmi/id/product_name": "Vista_X100 (64 GB)\n",
+        "/proc/cpuinfo": "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Custom APU 0000\n\n",
+        "/proc/meminfo": "MemTotal:       15000000 kB\n",
+        "/sys/class/drm/card0/device/vendor": "0x1002\n"
+      },
+      "env": { "XDG_CURRENT_DESKTOP": "gamescope", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0", "APPIMAGE": "/x.AppImage" },
+      "offset": 0,
+      "expect": {
+        "os.family": "linux",
+        "os.distro": "steamos",
+        "os.version": "3.7.1",
+        "os.desktop": "gamescope",
+        "runtime.sandbox": "flatpak",
+        "device.form_factor": "handheld",
+        "device.model": "ExampleCo-Vista-X100-64-GB",
+        "hw.cpu": "AMD-Custom-APU-0000",
+        "hw.cpu_cores": 1,
+        "hw.ram": 14648,
+        "hw.gpu": "AMD",
+        "locale.timezone": "UTC+00:00"
+      }
+    },
+    {
+      "id": "flatpak-without-the-hosts-file-never-names-the-runtime",
+      "files": {
+        "/.flatpak-info": "[Application]\n",
+        "/etc/os-release": "ID=org.freedesktop.platform\nVERSION_ID=26.08\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "flatpak" }
+    },
+    {
+      "id": "laptop-with-nvidia-on-a-rolling-release",
+      "files": {
+        "/etc/os-release": "# a comment\nID=old\nID=\"arch\"\nBUILD_ID=rolling\n",
+        "/sys/class/dmi/id/chassis_type": "10\n",
+        "/sys/class/dmi/id/sys_vendor": "ExampleCo Inc.\n",
+        "/sys/class/dmi/id/product_name": "To Be Filled By O.E.M.\n",
+        "/proc/cpuinfo": "processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-00000K CPU @ 3.40GHz\n\n",
+        "/proc/meminfo": "MemTotal:       lots\n",
+        "/sys/class/drm/card0/device/vendor": "0x10de\n",
+        "/sys/class/drm/card1/device/vendor": "0x10de\n",
+        "/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  000.35.03  Release Build  (example)  Fri Jan  1 00:00:00 UTC 2027\nGCC version:  gcc version 15.0.0\n"
+      },
+      "env": { "XDG_CURRENT_DESKTOP": "KDE", "APPIMAGE": "/x.AppImage" },
+      "offset": 345,
+      "expect": {
+        "os.family": "linux",
+        "os.distro": "arch",
+        "os.desktop": "kde",
+        "runtime.sandbox": "appimage",
+        "device.form_factor": "laptop",
+        "device.model": "ExampleCo",
+        "hw.cpu": "Intel-Core-i7-00000K",
+        "hw.cpu_cores": 1,
+        "hw.gpu": "NVIDIA",
+        "hw.gpu_driver": "nvidia/000.35.03",
+        "locale.timezone": "UTC+05:45"
+      }
+    },
+    {
+      "id": "two-different-gpus-are-unknown",
+      "files": {
+        "/sys/class/drm/card0/device/vendor": "0x8086\n",
+        "/sys/class/drm/card1/device/vendor": "0x10de\n",
+        "/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX x86_64 Kernel Module  000.54.14  Fri Jan  1 00:00:00 UTC 2027\n"
+      },
+      "env": { "SNAP": "/snap/example/1" },
+      "offset": -210,
+      "expect": { "os.family": "linux", "runtime.sandbox": "snap", "locale.timezone": "UTC-03:30" }
+    },
+    {
+      "id": "a-gpu-nobody-knows-beside-a-known-one",
+      "files": {
+        "/sys/class/drm/card0/device/vendor": "0x1002\n",
+        "/sys/class/drm/card1/device/vendor": "0x1af4\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none" }
+    },
+    {
+      "id": "values-that-are-no-tokens-are-left-out",
+      "files": {
+        "/etc/os-release": "ID=\"dana's own\"\nVERSION_ID=\"1 \\\"beta\\\"\"\n",
+        "/sys/class/dmi/id/chassis_type": "1\n",
+        "/sys/class/dmi/id/sys_vendor": "System manufacturer\n",
+        "/sys/class/dmi/id/product_name": "Example\n",
+        "/proc/cpuinfo": "processor\t: 0\nvendor_id\t: ExampleVendor\nmodel name\t: Example CPU\n\n",
+        "/proc/meminfo": ""
+      },
+      "env": { "XDG_CURRENT_DESKTOP": "my desktop" },
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none", "hw.cpu_cores": 1 }
+    },
+    {
+      "id": "an-empty-computer",
+      "files": {},
+      "env": { "SNAP": "" },
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none" }
+    }
+  ],
+  "gpu_models": [
+    ["AMD Radeon RX 0000 XTX (RADV NAVI00)", "AMD-Radeon-RX-0000-XTX"],
+    ["AMD Radeon RX 0000/0000 XT (radeonsi, navi00, LLVM 20.1.2, DRM 3.64, 7.0.0)", "AMD-Radeon-RX-0000-0000-XT"],
+    ["Radeon RX 000 Series", "AMD-Radeon-RX-000-Series"],
+    ["NVIDIA GeForce RTX 0000/PCIe/SSE2", "NVIDIA-GeForce-RTX-0000"],
+    ["GeForce GTX 0000/PCIe/SSE2", "NVIDIA-GeForce-GTX-0000"],
+    ["Mesa Intel(R) Arc(tm) A000 Graphics (DG0)", "Intel-Arc-A000-Graphics"],
+    ["Mesa DRI Intel(R) HD Graphics 0000 (XXX GT0)", "Intel-HD-Graphics-0000"],
+    ["llvmpipe (LLVM 20.1.2, 256 bits)", "llvmpipe"],
+    ["Some Other GPU", ""],
+    ["", ""]
+  ]
+}
