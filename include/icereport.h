@@ -4,6 +4,13 @@
 // Strings are NUL-terminated UTF-8. A returned `char *` is owned by the caller: free it with
 // icereport_string_free. A returned `const char *` is borrowed. Every `*_free` ignores NULL.
 // On failure a call returns NULL or false, and icereport_last_error says why on that thread.
+//
+// Don't change a returned string before freeing it (strtok does): its length is read again.
+// Any thread may use any handle, but don't free one another thread is using. Handles don't depend
+// on each other: free them in any order.
+//
+// New members in returned JSON and new error codes don't raise the ABI version: ignore what you
+// don't know.
 
 #ifndef ICEREPORT_H
 #define ICEREPORT_H
@@ -44,7 +51,8 @@ uint32_t icereport_abi_version(void);
 const char *icereport_version(void);
 
 // Why the last call on this thread failed: `{"errors":[{"code","path"}]}`, codes and paths only,
-// never a value. Empty after a call that succeeded. Borrowed until this thread's next call.
+// never a value; an `API_JSON` error also has the byte `offset`. Empty after a call that
+// succeeded. Borrowed until this thread's next call.
 const char *icereport_last_error(void);
 
 // Frees a string this library returned. NULL is ignored.
@@ -135,7 +143,8 @@ bool icereport_keys_add(icereport_keys *keys, const char *kid, const uint8_t *ke
 void icereport_keys_free(icereport_keys *keys);
 
 // The consent ledger from the host's stored `icereport.ledger/1` document; NULL starts an empty
-// one.
+// one. Keep one live handle per ledger: two loaded from the same document would each accept the
+// same token once.
 //
 // `ledger_json` must be NULL or a NUL-terminated string.
 icereport_ledger *icereport_ledger_new(const char *ledger_json);
@@ -145,8 +154,8 @@ icereport_ledger *icereport_ledger_new(const char *ledger_json);
 // `ledger` must be NULL or a live ledger, not used again.
 void icereport_ledger_free(icereport_ledger *ledger);
 
-// The ledger as JSON. Store it after `icereport_grant`, `icereport_submit` (also when that
-// failed) and `icereport_ledger_withdraw`.
+// The ledger as JSON. Store it after `icereport_grant`, `icereport_ledger_withdraw` and
+// `icereport_submit` (also when that failed), there before the plan's request is executed.
 //
 // `ledger` must be NULL or a live ledger.
 char *icereport_ledger_json(const icereport_ledger *ledger);
@@ -167,7 +176,11 @@ char *icereport_grant(icereport_ledger *ledger,
 
 // The consent gate: the only way from a draft to a request. It refuses a missing, narrow, expired,
 // withdrawn or already used token (`token_json` NULL is a missing one). On success the use is in
-// the ledger before the report is rendered. Store the ledger after every call.
+// the ledger before the report is rendered. Store the ledger after every call, and before you
+// execute the plan's request: otherwise a crash in between leaves the token unused on disk.
+//
+// `context_json` must have `signals` (`[]` for none) and `notice`, the digest of the notice
+// shown; an explicit `null` there goes without that check.
 //
 // The handles must be NULL or live, the strings NULL or NUL-terminated.
 icereport_plan *icereport_submit(const icereport_draft *draft,

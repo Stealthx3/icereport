@@ -187,7 +187,8 @@ pub extern "C" fn icereport_version() -> *const c_char {
 }
 
 /// Why the last call on this thread failed: `{"errors":[{"code","path"}]}`, codes and paths only,
-/// never a value; an `API_JSON` error also has the byte `offset`. Empty after a call that succeeded. Borrowed until this thread's next call.
+/// never a value; an `API_JSON` error also has the byte `offset`. Empty after a call that
+/// succeeded. Borrowed until this thread's next call.
 #[unsafe(no_mangle)]
 pub extern "C" fn icereport_last_error() -> *const c_char {
     LAST_ERROR
@@ -296,9 +297,7 @@ pub unsafe extern "C" fn icereport_draft_notes(
         // SAFETY: the caller's guarantee.
         let draft = unsafe { handle(draft, "draft") }?;
         // SAFETY: the caller's guarantee.
-        draft
-            .0
-            .notes(unsafe { text(strings_json, "strings") }?)
+        draft.0.notes(unsafe { text(strings_json, "strings") }?)
     })
 }
 
@@ -530,12 +529,8 @@ pub unsafe extern "C" fn icereport_submit(
             )
         };
         // SAFETY: the caller's guarantee, for both.
-        let (token, context) = unsafe {
-            (
-                text(token_json, "token")?,
-                need(context_json, "context")?,
-            )
-        };
+        let (token, context) =
+            unsafe { (text(token_json, "token")?, need(context_json, "context")?) };
         api::submit(
             &draft.0,
             token,
@@ -625,7 +620,10 @@ mod tests {
         let printed = String::from_utf8_lossy(&out.stderr);
         assert!(out.status.success(), "{printed}");
         assert!(!printed.contains("CANARY"), "{printed}");
-        assert!(printed.contains("icereport: internal error at "), "{printed}");
+        assert!(
+            printed.contains("icereport: internal error at "),
+            "{printed}"
+        );
         assert!(printed.contains("ELSEWHERE"), "{printed}");
     }
 }
