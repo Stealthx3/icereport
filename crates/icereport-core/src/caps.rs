@@ -1395,8 +1395,73 @@ mod tests {
                 r#"{"either":["scalar",{"ref":"x"}]}"#,
                 "id in either, through refs",
             ),
+            ("", r#"{"either":["name","scalar"]}"#, "name in either"),
+            (
+                "",
+                r#"{"either":[{"device":{"a":"scalar"}},"scalar"]}"#,
+                "device in either",
+            ),
+            (
+                r#""x":{"device":{"a":"scalar"}}"#,
+                r#"{"device":{"a":{"array":{"ref":"x"}}}}"#,
+                "device in device, through a ref",
+            ),
         ] {
             assert!(Allowlist::parse(&doc(defs, root)).is_err(), "{why}");
         }
+    }
+
+    /// A synthetic allowlist whose devices have the members `summary` and `snapshot` name, over a
+    /// report of one USB device with the members `a` and `b` there. The result is its count.
+    ///
+    /// The rules are set after `parse`, so shapes it refuses can be tried too.
+    fn count(summary: &str, snapshot: &str, a: &str, b: &str) -> usize {
+        let mut list = Allowlist::parse(
+            r#"{"schema":"icereport.caps-allowlist/1","format":"f","schema_major":1,"device_index":["snapshot","devices"],"wrapper":{"confidence":["measured"],"reason":["busy"]},"root":"scalar"}"#,
+        )
+        .expect("allowlist");
+        let half = |device: &str| {
+            format!(r#"{{"object":{{"schema_version":"token","devices":{{"array":{device}}}}}}}"#)
+        };
+        let root = format!(
+            r#"{{"object":{{"schema_version":"token","summary":{},"snapshot":{}}}}}"#,
+            half(summary),
+            half(snapshot)
+        );
+        list.root = parse_rule(&json::parse(&root).expect("json"), "/root").expect("rule");
+        let report = format!(
+            r#"{{"schema_version":"1.0","summary":{{"devices":[{{"id":"dev-1",{a}}}]}},"snapshot":{{"schema_version":"1.0","devices":[{{"id":"dev-1","origin":"physical","transport":{{"state":"known","value":"usb"}},{b}}}]}}}}"#
+        );
+        let report = json::parse(&report).expect("report");
+        let key = crate::ReportKey::new([7; 32]);
+        let mut scrubber = Scrubber::new(&[], &[], &key);
+        let list = Box::leak(Box::new(list));
+        intake(list, &report, "attach.test", &mut scrubber)
+            .expect("rebuilt")
+            .omitted
+    }
+
+    const SNAPSHOT: &str =
+        r#"{"device":{"id":{"id":"ID"},"origin":"drop","transport":"drop","name":"name"}}"#;
+    const NAME: &str = r#""name":{"plain":"Example Pad"}"#;
+
+    #[test]
+    fn the_count_of_left_out_parts_never_goes_below_zero() {
+        // The name is refused, but the alternative after it takes the value: nothing is left out,
+        // and there is one refused name to excuse.
+        let either = r#"{"device":{"id":{"id":"ID"},"name":{"either":["name",{"object":{"plain":"label"}}]}}}"#;
+        assert_eq!(count(either, SNAPSHOT, NAME, NAME), 0);
+    }
+
+    #[test]
+    fn a_name_lost_with_its_device_excuses_nothing() {
+        let summary = r#"{"device":{"id":{"id":"ID"},"name":"name"}}"#;
+        let a = format!(r#"{NAME},"unknown":1"#);
+        // The snapshot keeps the device and its name: only the unknown member is left out.
+        assert_eq!(count(summary, SNAPSHOT, &a, NAME), 1);
+        // It loses the device, for want of `class`. Left out: the summary's name and unknown
+        // member, and the snapshot's device, which may be one of the two again.
+        let required = r#"{"device":{"id":{"id":"ID"},"origin":"drop","transport":"drop","name":"name","class":"label"},"required":["class"]}"#;
+        assert_eq!(count(summary, required, &a, NAME), 2);
     }
 }
