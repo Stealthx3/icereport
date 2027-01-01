@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # provision.sh — idempotent setup of the build guest (lab-icereport-main). Runs inside the guest only.
 # Usage: scripts/lab.sh run 'bash scripts/provision.sh'
-# Installs: build deps, Rust by rust-toolchain.toml (with the wasm targets), cargo-deny, cargo-audit,
+# Installs: build deps, a JDK 21 (Kotlin binding), Rust by rust-toolchain.toml (with the wasm targets), cargo-deny, cargo-audit,
 # cargo-fuzz (on a nightly), cbindgen, wasm-bindgen-cli and check-jsonschema for the spec files.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -qq
 sudo apt-get install -y -qq build-essential pkg-config git curl jq python3 python3-venv \
-  libssl-dev >/dev/null
+  libssl-dev openjdk-21-jdk-headless >/dev/null
 # Keep the thin disk thin.
 sudo systemctl enable --now fstrim.timer >/dev/null 2>&1 || true
 if ! command -v rustup >/dev/null && [ ! -x "$HOME/.cargo/bin/rustup" ]; then

@@ -240,6 +240,8 @@ public:
   // `resolve` gives a function's address by name, or NULL: dlsym, usually. Refuses a library with
   // another ABI number (BINDING_ABI) or without one of the functions (BINDING_MISSING).
   static Result<Library> load(const std::function<void *(const char *)> &resolve) {
+    if (!resolve)
+      return Result<Library>::fail(detail::error("BINDING_MISSING", "icereport_abi_version"));
     auto f = std::make_shared<detail::Functions>();
     const char *missing = nullptr;
     auto find = [&](auto &function, const char *name) {

@@ -261,16 +261,35 @@ inline bool is_placeholder(const std::string &s) {
   return known.count(t) > 0 || t.rfind("to be filled", 0) == 0;
 }
 
+// A serial number some makers, or an owner's own firmware, put where the name belongs: between
+// hyphens six or more digits alone, or eight or more characters with four or more digits. It also
+// catches a few real model codes; then the model says less, never more.
+inline bool is_serial(const std::string &word) {
+  std::size_t length = 0, digits = 0;
+  for (std::size_t i = 0; i <= word.size(); ++i) {
+    if (i < word.size() && word[i] != '-') {
+      ++length;
+      if (is_digit(word[i])) ++digits;
+      continue;
+    }
+    if ((digits >= 6 && digits == length) || (digits >= 4 && length >= 8)) return true;
+    length = digits = 0;
+  }
+  return false;
+}
+
 inline Maybe device_model(const System &s) {
   Maybe vendor = s.read("/sys/class/dmi/id/sys_vendor");
   if (!vendor || is_placeholder(*vendor)) return {};
   std::vector<std::string> w = words(*vendor);
-  if (w.empty()) return {};
+  if (w.empty() || is_serial(w[0])) return {};
   w.resize(1); // without "Inc." and the like; in one word, because the first word is the vendor
   w[0].erase(std::remove(w[0].begin(), w[0].end(), '-'), w[0].end());
   Maybe product = s.read("/sys/class/dmi/id/product_name");
-  if (product && !is_placeholder(*product))
-    for (std::string &x : words(*product)) w.push_back(std::move(x));
+  if (product && !is_placeholder(*product)) {
+    std::vector<std::string> name = words(*product);
+    if (std::none_of(name.begin(), name.end(), is_serial)) w.insert(w.end(), name.begin(), name.end());
+  }
   return join(w);
 }
 
