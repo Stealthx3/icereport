@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Self-host relay: sans-I/O relay logic (`icereport-relay`) and a server in `relay/` with a Dockerfile; re-scrubs, rate-limits, dedupes and posts with a GitHub App installation token.
 - End-to-end harness for the Phase 3 gate (`e2e.yml`, `relay/examples/e2e.rs`, docs/E2E.md).
 - C ABI: `icereport_draft_text`, the report as readable markdown for a file the user saves.
+- C++17 binding (`include/icereport.hpp`) and a collector for the platform fields on Linux (`include/icereport_platform.hpp`), with tests every language binding shares ([BINDINGS.md](BINDINGS.md)).
 
 ### Changed
 - The released C library is under 1.5 MB (1,480,040 bytes on Linux x86-64, 1,623,264 before), comes without symbols and checks for overflowing numbers. CI enforces the limit.
