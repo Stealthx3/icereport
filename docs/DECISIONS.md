@@ -150,6 +150,8 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2027-01-01** · decision · After `API_INTERNAL`, veto open: the report is over, the app isn't. A plan that panicked refuses every call (test first, seen to fail: it still gave its request); ledger, keys, connector and draft stay usable, since each change to a ledger is one append at the call's end. Enforced in the library, so every binding has it. Raw text may stay in freed memory after a panic in `prepare()`: joins the 1.0 list. Correction: the error code is `API_INTERNAL`; `ICEREPORT_PANIC`, named in #38, doesn't exist
 - **2027-01-01** · decision · Kotlin binding, veto open: a refusal is an exception, handles are closed with `use`, raw text goes in as bytes. No cleaner frees a forgotten handle: it could run while a call still uses the handle. Tested with Kotlin 2.3.20 and JNA 5.14.0, as IceBreaker ships them; deliberate breaks all found
 - **2027-01-01** · decision · `device.model` goes without the product name when that looks like a serial number (coordinator's review of #39). The rule also hits some real codes, such as ten-character laptop type numbers; then only the vendor is given
+- **2027-01-01** · action · Prepared the 0.1.0 pre-release, asked for by the coordinator: archive script, release page, checksums ([RELEASE.md](RELEASE.md)). Nothing is tagged or published; that is the owner's (question 1 of the design)
+- **2027-01-01** · decision · The changelog starts with 0.1.0 and describes it as a whole. Steps between unreleased versions, also the ones marked "Breaking", are gone from it: nobody could have used them. This log and the pull requests have them
 
 ## Open questions
 

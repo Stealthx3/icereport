@@ -35,8 +35,11 @@ def main():
                  if f.is_file() and re.match(r"(?i)(licen[cs]e|copying|copyright|notice|unlicense)", f.name)]
         if not files:
             sys.exit(f"no licence file in {name}")
-        for f in files:
-            text = f.read_text(encoding="utf-8").strip().replace("\r\n", "\n")
+        found = [f.read_text(encoding="utf-8").strip().replace("\r\n", "\n") for f in files]
+        # Not a choice: this one always applies.
+        if "AND Unicode-3.0" in p["license"] and not any("UNICODE LICENSE" in t for t in found):
+            sys.exit(f"no Unicode licence in {name}")
+        for text in found:
             texts.setdefault(text, []).append(name)
     assert lines, "no crate found"
     print("libicereport holds these Rust crates. Where a crate offers a choice (\"OR\"), icereport takes")
