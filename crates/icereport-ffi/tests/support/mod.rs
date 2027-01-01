@@ -178,7 +178,7 @@ pub fn every_call(data: &[u8]) {
             icereport_connector_free(p);
         });
         assert!(made(icereport_connector_new(d, d)).is_err());
-        take(icereport_connector_caps(host.connector, d)).map_or((), drop);
+        let _ = take(icereport_connector_caps(host.connector, d));
         let _ = take(icereport_notice(host.connector, d));
         let _ = take(icereport_withdraw(host.connector, d));
         let added = icereport_keys_add(host.keys, d, data.as_ptr(), data.len());
