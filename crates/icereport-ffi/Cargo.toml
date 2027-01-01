@@ -10,12 +10,19 @@ repository.workspace = true
 publish.workspace = true
 
 [lib]
+name = "icereport"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Gives the shared library its soname, libicereport.so.<ABI version>. Off by default: an app that
+# bundles the library by file name doesn't want one.
+soname = []
+
 [dependencies]
-icereport-core = { workspace = true }
+icereport-api = { workspace = true }
 
 [dev-dependencies]
+icereport-core = { workspace = true }
 
 [lints]
 workspace = true

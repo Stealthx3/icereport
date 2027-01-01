@@ -16,6 +16,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 icereport-core = { path = "../crates/icereport-core" }
+icereport-ffi = { path = "../crates/icereport-ffi" }
 unicode-normalization = { version = "0.1", default-features = false }
 
 [workspace]
@@ -45,6 +46,13 @@ bench = false
 [[bin]]
 name = "scrub_canary"
 path = "fuzz_targets/scrub_canary.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "c_abi"
+path = "fuzz_targets/c_abi.rs"
 test = false
 doc = false
 bench = false

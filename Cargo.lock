@@ -123,6 +123,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "icereport-api"
+version = "0.0.0"
+dependencies = [
+ "icereport-connectors",
+ "icereport-consent",
+ "icereport-core",
+]
+
+[[package]]
 name = "icereport-connectors"
 version = "0.0.0"
 dependencies = [
@@ -160,6 +169,7 @@ dependencies = [
 name = "icereport-ffi"
 version = "0.0.0"
 dependencies = [
+ "icereport-api",
  "icereport-core",
 ]
 

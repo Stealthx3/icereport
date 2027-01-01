@@ -50,7 +50,8 @@ crates/
   icereport-core/        pipeline, collectors, scrubber, minimization findings
   icereport-consent/     tokens, ledger, rule packs, notices, disclosure generators
   icereport-connectors/  GitHub (default) and others behind features
-  icereport-ffi/         C ABI + header
+  icereport-api/         the one host-facing API (JSON in, JSON out) every binding wraps
+  icereport-ffi/         C ABI (header: include/icereport.h, guide: docs/C-ABI.md)
   icereport-wasm/        WASM component and browser build
   icereport-uniffi/      Kotlin, Swift, Python bindings
   icereport-relay/       self-host relay template
@@ -73,6 +74,7 @@ Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model 
 - [Progress page](docs/PROGRESS.md)
 - [Decision & action log](docs/DECISIONS.md)
 - [Changelog](docs/CHANGELOG.md)
+- [C ABI guide](docs/C-ABI.md)
 - [Usage plan](docs/USAGE-PLAN.md)
 - [Standards followed](docs/standards/)
 

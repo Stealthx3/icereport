@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [json_roundtrip, request_parse, prepare_input, scrub_canary]
+        target: [json_roundtrip, request_parse, prepare_input, scrub_canary, c_abi]
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal

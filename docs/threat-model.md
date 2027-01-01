@@ -157,7 +157,7 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 | T60 | ReDoS from hostile input | Linear-time regex engine only; schema patterns avoid look-around so linear engines accept them | D, P1 | Engine choice; fuzzing |
 | T61 | Memory exhaustion from huge inputs | Hard limits: 64 KiB request, per-field `max_bytes`, line caps before scrubbing, JSON depth ≤ 32, 64 fields, payload budget | D, P1 | `err-too-large`; size vectors; fuzzing |
 | T62 | Parser crash (panic) takes down the host | No panics across B1 (caught and turned into error codes in the FFI); fuzzing of every parser with the canary oracle | P1, P4 | cargo-fuzz nightly; FFI tests |
-| T63 | Memory-safety bugs at the FFI boundary | `unsafe` only in `icereport-ffi`, each block with a safety comment and fuzz coverage; ownership rules documented per function | P4 | Fuzz targets per entry point; Miri where possible |
+| T63 | Memory-safety bugs at the FFI boundary | `unsafe` only in `icereport-ffi`, each block with a safety comment and fuzz coverage; ownership rules documented per function | P4 | `crates/icereport-ffi/tests/c_abi.rs`; the fuzz target `c_abi` runs every entry point under AddressSanitizer; Miri not run |
 | T64 | Duplicate JSON keys or non-canonical input make bindings disagree | Duplicate keys rejected; canonical output (JCS); integer-only outputs | D | `err-json-duplicate-key`; conformance suite |
 
 ### 5.7 Supply chain (A11)

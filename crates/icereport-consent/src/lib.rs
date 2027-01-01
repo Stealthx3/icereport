@@ -19,7 +19,7 @@ pub use gate::{Connector, ConnectorCaps, Consented, Context, Decision, decide, s
 pub use ledger::{Ledger, LedgerError};
 pub use notice::{Notice, NoticeError, NoticeInfo, Strings};
 pub use pack::{PackSet, Resolved, Signal};
-pub use token::{Claims, Keys, Scope, TokenKey, mint};
+pub use token::{Claims, Keys, Scope, TokenKey, mint, mint_json};
 pub use util::{format_time, parse_time};
 
 /// The wire schema id this crate implements.

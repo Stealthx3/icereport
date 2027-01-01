@@ -58,6 +58,50 @@ pub struct Receipt {
 }
 
 impl Receipt {
+    /// Reads a receipt the host stored (`icereport.receipt/1`); `None` when it isn't one.
+    #[must_use]
+    pub fn from_json(v: &Value) -> Option<Self> {
+        const MEMBERS: [&str; 8] = [
+            "schema",
+            "receipt_id",
+            "destination",
+            "route",
+            "number",
+            "ghsa",
+            "url",
+            "withdraw_token",
+        ];
+        let known = v
+            .as_object()?
+            .iter()
+            .all(|(k, _)| MEMBERS.contains(&k.as_str()));
+        if !known || v.get("schema")?.as_str()? != RECEIPT_SCHEMA_ID {
+            return None;
+        }
+        let text = |k: &str| match v.get(k) {
+            None => Some(None),
+            Some(s) => s.as_str().map(|s| Some(s.to_owned())),
+        };
+        Some(Self {
+            receipt_id: text("receipt_id")??,
+            destination: text("destination")??,
+            route: match v.get("route")?.as_str()? {
+                "issue" => Route::Issue,
+                "comment" => Route::Comment,
+                "private_vulnerability_report" => Route::Advisory,
+                "url" => Route::Url,
+                _ => return None,
+            },
+            number: match v.get("number") {
+                None => None,
+                Some(_) => Some(number(v, "number")?),
+            },
+            ghsa: text("ghsa")?,
+            url: text("url")?,
+            withdraw_token: text("withdraw_token")?,
+        })
+    }
+
     /// The receipt as JSON.
     #[must_use]
     pub fn to_json(&self) -> Value {

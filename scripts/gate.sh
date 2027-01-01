@@ -18,6 +18,7 @@ step "fmt";     cargo fmt --all --check
 step "clippy";  cargo clippy --workspace --all-targets --locked -- -D warnings
 step "test";    cargo test --workspace --locked
 step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
+step "C ABI: header, exports, example"; bash scripts/gen-header.sh --check; bash scripts/check-c-abi.sh
 step "relay server (its own workspace)"
 (cd relay && cargo fmt --check && cargo clippy --locked -q --all-targets -- -D warnings && cargo test --locked -q && cargo deny --log-level error check && cargo audit -q --deny warnings)
 step "fuzz targets build (nightly)"

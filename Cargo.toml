@@ -16,6 +16,7 @@ icereport-spec = { path = "crates/icereport-spec" }
 icereport-core = { path = "crates/icereport-core" }
 icereport-consent = { path = "crates/icereport-consent" }
 icereport-connectors = { path = "crates/icereport-connectors" }
+icereport-api = { path = "crates/icereport-api" }
 serde_json = "1"
 proptest = { version = "1", default-features = false, features = ["std"] }
 unicode-normalization = { version = "0.1", default-features = false }

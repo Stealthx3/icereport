@@ -11,16 +11,16 @@ cd "$(dirname "$0")/.."
 . "$HOME/.cargo/env" 2>/dev/null || true
 secs="${1:-300}"; shift || true
 [[ "$secs" =~ ^[1-9][0-9]*$ ]] || { echo "fuzz: seconds must be a positive integer" >&2; exit 2; }
-all=(json_roundtrip request_parse prepare_input scrub_canary)
+all=(json_roundtrip request_parse prepare_input scrub_canary c_abi)
 targets=("$@"); [ ${#targets[@]} -gt 0 ] || targets=("${all[@]}")
 for t in "${targets[@]}"; do
   [[ " ${all[*]} " == *" $t "* ]] || { echo "fuzz: unknown target: $t" >&2; exit 2; }
 done
 
 # Seeds: the spec's example requests, and every vector's input re-serialized.
-mkdir -p fuzz/corpus/{json_roundtrip,request_parse,prepare_input,scrub_canary}
+mkdir -p fuzz/corpus/{json_roundtrip,request_parse,prepare_input,scrub_canary,c_abi}
 for f in spec/examples/requests/*.json; do
-  for t in json_roundtrip request_parse; do cp "$f" "fuzz/corpus/$t/$(basename "$f")"; done
+  for t in json_roundtrip request_parse c_abi; do cp "$f" "fuzz/corpus/$t/$(basename "$f")"; done
 done
 python3 -I - <<'PY'
 import json, pathlib
@@ -28,12 +28,18 @@ for p in sorted(pathlib.Path("spec/vectors/prepare").glob("*.json")):
     inp = json.loads(p.read_text())["input"]
     doc = json.dumps(inp, ensure_ascii=False).encode()
     pathlib.Path(f"fuzz/corpus/prepare_input/{p.stem}.json").write_bytes(doc)
+    pathlib.Path(f"fuzz/corpus/c_abi/{p.stem}.json").write_bytes(doc)
     for k in range(12):
         pathlib.Path(f"fuzz/corpus/scrub_canary/{p.stem}-{k}").write_bytes(bytes([k, 128]) + doc)
 for p in sorted(pathlib.Path("spec/vectors/validate").glob("*.json")):
     inp = json.loads(p.read_text())["input"]
     doc = inp["request_text"].encode() if "request_text" in inp else json.dumps(inp["request"]).encode()
     pathlib.Path(f"fuzz/corpus/request_parse/{p.stem}.json").write_bytes(doc)
+for p in sorted(pathlib.Path("spec/vectors/consent").glob("*.json")):
+    inp = json.loads(p.read_text())["input"]
+    for m in ("token", "ledger"):
+        if m in inp:
+            pathlib.Path(f"fuzz/corpus/c_abi/{p.stem}-{m}.json").write_bytes(json.dumps(inp[m]).encode())
 PY
 
 cd fuzz
