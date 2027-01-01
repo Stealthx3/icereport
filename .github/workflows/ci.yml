@@ -34,7 +34,7 @@ jobs:
         continue-on-error: true
         run: python -I tools/gen_caps_allowlists.py --check
   rust:
-    name: fmt, clippy, test, wasm, core purity
+    name: fmt, clippy, test, core purity
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +42,6 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
       - run: bash scripts/check-core-purity.sh
   c-abi:
     name: C header, exports and example
@@ -55,6 +54,19 @@ jobs:
           tool: cbindgen@0.29.4
       - run: bash scripts/gen-header.sh --check
       - run: bash scripts/check-c-abi.sh
+  wasm:
+    name: WebAssembly component and browser build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.132,wasm-tools@1.264.0
+      - run: bash scripts/check-wasm.sh
   relay:
     name: relay server
     runs-on: ubuntu-latest

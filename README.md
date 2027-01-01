@@ -53,6 +53,7 @@ crates/
   icereport-api/         the one host-facing API (JSON in, JSON out) every binding wraps
   icereport-ffi/         C ABI (header: include/icereport.h, guide: docs/C-ABI.md)
   icereport-wasm/        WASM component and browser build
+  icereport-wasm-bindings/  The component's generated bindings, nothing by hand
   icereport-uniffi/      Kotlin, Swift, Python bindings
   icereport-relay/       self-host relay template
 rule-packs/              versioned jurisdiction rule packs
@@ -75,6 +76,7 @@ Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model 
 - [Decision & action log](docs/DECISIONS.md)
 - [Changelog](docs/CHANGELOG.md)
 - [C ABI guide](docs/C-ABI.md)
+- [WebAssembly guide](docs/WASM.md)
 - [Usage plan](docs/USAGE-PLAN.md)
 - [Standards followed](docs/standards/)
 

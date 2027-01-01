@@ -26,5 +26,5 @@ cc -std=c99 "${warn[@]}" -Iinclude examples/c/report.c "$CARGO_TARGET_DIR/releas
 for b in shared cpp static; do
   LD_LIBRARY_PATH="$t" "$t/$b" > "$t/$b.out" || { cat "$t/$b.out"; fail "the example failed ($b)"; }
 done
-cmp "$t/shared.out" "$t/static.out" && cmp "$t/shared.out" "$t/cpp.out" || fail "the builds print different output"
+for b in shared cpp static; do diff -u examples/report.expected "$t/$b.out" || fail "$b printed another report"; done
 echo "c-abi: OK ($(echo "$declared" | wc -l) functions, soname libicereport.so.$abi, $(stat -c %s "$so") bytes)"

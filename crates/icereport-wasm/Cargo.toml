@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "icereport-wasm"
-description = "The WebAssembly build of the icereport core: a WASI P2 component and a browser build."
+description = "The WebAssembly builds of the icereport core: a component (WASI P2's component model) and a browser build."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,10 +9,21 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-[dependencies]
-icereport-core = { workspace = true }
+[lib]
+crate-type = ["cdylib", "rlib"]
 
-[dev-dependencies]
+# One of the two, for wasm32-unknown-unknown (scripts/build-wasm.sh). Without either, and on every
+# other target, the crate is empty.
+[features]
+browser = ["dep:wasm-bindgen"]
+component = ["dep:icereport-wasm-bindings"]
+
+[dependencies]
+icereport-api = { workspace = true }
+icereport-wasm-bindings = { path = "../icereport-wasm-bindings", optional = true }
+zeroize = { workspace = true }
+# Exact: the wasm-bindgen command line tool must be the same version (scripts/build-wasm.sh).
+wasm-bindgen = { version = "=0.2.132", optional = true }
 
 [lints]
 workspace = true
