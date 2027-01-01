@@ -44,6 +44,17 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
       - run: bash scripts/check-core-purity.sh
+  c-abi:
+    name: C header, exports and example
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cbindgen@0.29.4
+      - run: bash scripts/gen-header.sh --check
+      - run: bash scripts/check-c-abi.sh
   relay:
     name: relay server
     runs-on: ubuntu-latest

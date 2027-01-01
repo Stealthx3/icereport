@@ -21,7 +21,9 @@ cd "$(dirname "$0")/.."
 rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install
 rustup show >/dev/null
 rustup toolchain install nightly --profile minimal >/dev/null 2>&1 || true
-for tool in cargo-deny cargo-audit cargo-fuzz cbindgen wasm-bindgen-cli; do
+# cbindgen's output is checked in (include/icereport.h), so its version is pinned, as in ci.yml.
+cbindgen --version 2>/dev/null | grep -qx "cbindgen 0.29.4" || cargo install --locked cbindgen --version 0.29.4 --quiet
+for tool in cargo-deny cargo-audit cargo-fuzz wasm-bindgen-cli; do
   bin="$tool"; [ "$tool" = wasm-bindgen-cli ] && bin=wasm-bindgen
   command -v "$bin" >/dev/null || cargo install --locked "$tool" --quiet
 done

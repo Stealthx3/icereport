@@ -229,6 +229,30 @@ pub fn mint(claims: &Claims, key: &TokenKey) -> Result<Value, Vec<GateError>> {
     Ok(token)
 }
 
+/// Signs a token given as JSON without its `sig`, with the key its `kid` names. Returns the token
+/// and its claims, for [`Ledger::grant`](crate::Ledger::grant).
+///
+/// # Errors
+/// As [`mint`], with a `sig` member refused too; `CONSENT_SIGNATURE` at `/token/kid` when `keys`
+/// has no such key.
+pub fn mint_json(unsigned: &Value, keys: &Keys) -> Result<(Value, Claims), Vec<GateError>> {
+    let mut token = copy(unsigned);
+    if unsigned.get("sig").is_some() {
+        return Err(vec![GateError::new("CONSENT_TOKEN_SHAPE", "/token/sig")]);
+    }
+    if let Value::Object(m) = &mut token {
+        m.push((
+            "sig".into(),
+            Value::string("hmac-sha256:".to_owned() + &b64url(&[0; 32])),
+        ));
+    }
+    let claims = parse(&token)?.claims;
+    let key = keys
+        .get(&claims.kid)
+        .ok_or_else(|| vec![GateError::new("CONSENT_SIGNATURE", "/token/kid")])?;
+    Ok((mint(&claims, key)?, claims))
+}
+
 fn sign(unsigned: &Value, key: &TokenKey) -> String {
     let text = json::to_canonical(unsigned).expect("token members are strings and booleans");
     let mut mac = key.mac();

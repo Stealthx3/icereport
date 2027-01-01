@@ -5,7 +5,7 @@
 # third-party crate outside scripts/core-deps.allow. Run from the repo root (in the lab guest).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-core=(icereport-spec icereport-core icereport-consent)
+core=(icereport-spec icereport-core icereport-consent icereport-connectors icereport-api)
 fail=0
 for c in "${core[@]}"; do
   if grep -rnE 'std::(fs|net|process|thread|env)\b|\btokio\b|\basync[[:space:]]+fn\b|\.await\b|unsafe[[:space:]]*\{' "crates/$c/src"; then
