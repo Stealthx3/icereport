@@ -2,7 +2,7 @@
   "schema": "icereport.vector/1",
   "id": "render-url-issue",
   "kind": "render",
-  "description": "Prefilled-URL mode: a short report fits the URL whole, so nothing goes to the clipboard.",
+  "description": "Prefilled-URL mode: a short report fits the URL whole, so nothing goes to the clipboard. The link carries no labels, not even configured ones: GitHub lets only people who may label issues use them.",
   "spec": [
     "render.md#modes"
   ],
@@ -63,7 +63,10 @@
         "owner": "example-org",
         "repo": "example-app",
         "app": "Example App",
-        "mode": "url"
+        "mode": "url",
+        "labels": [
+          "needs triage"
+        ]
       }
     }
   },
@@ -73,7 +76,7 @@
       "http": {
         "schema": "icereport.http/1",
         "method": "OPEN",
-        "url": "https://github.com/example-org/example-app/issues/new?title=Example%20App%3A%20crash%20report%20%282.0.1%29&labels=icereport%2Ccategory%3Acrash&body=%3C%21--%20icereport%3Afingerprint%3Dff7ddc86504f390d%20--%3E%0A%2A%2Acrash%20report%2A%2A%2C%20filed%20with%20icereport%20%C2%B7%203%20field%28s%29%0A%0ARedacted%20before%20sending%3A%20EMAIL%20%C3%971%2C%20USERNAME%20%C3%971.%0A%0A%3Cdetails%3E%3Csummary%3EApp%20version%20%28%3Ccode%3Eapp.version%3C%2Fcode%3E%29%3C%2Fsummary%3E%0A%0A%60%60%60text%0A2.0.1%0A%60%60%60%0A%0A%3C%2Fdetails%3E%0A%0A%3Cdetails%3E%3Csummary%3EStack%20trace%20%28%3Ccode%3Eerror.stacktrace%3C%2Fcode%3E%29%3C%2Fsummary%3E%0A%0A%60%60%60text%0ATraceback%20%28most%20recent%20call%20last%29%3A%0A%20%20File%20%22app%2Fmain.py%22%2C%20line%2042%2C%20in%20run%0A%20%20%20%20load%28%2Fhome%2F%3CUSERNAME%231%3E%2Fnotes.txt%29%0A%20%20File%20%22app%2Fio.py%22%2C%20line%207%2C%20in%20load%0AOSError%3A%20%5BErrno%202%5D%20No%20such%20file%3A%20%2Fhome%2F%3CUSERNAME%231%3E%2Fnotes.txt%0A%60%60%60%0A%0A%3C%2Fdetails%3E%0A%0A%3Cdetails%3E%3Csummary%3EUser%27s%20description%20%28%3Ccode%3Euser.description%3C%2Fcode%3E%29%3C%2Fsummary%3E%0A%0A%60%60%60text%0ASaving%20to%20%2Fhome%2F%3CUSERNAME%231%3E%2Fnotes.txt%20failed%20for%20%3CEMAIL%231%3E%0A%60%60%60%0A%0A%3C%2Fdetails%3E%0A",
+        "url": "https://github.com/example-org/example-app/issues/new?title=Example%20App%3A%20crash%20report%20%282.0.1%29&body=%3C%21--%20icereport%3Afingerprint%3Dff7ddc86504f390d%20--%3E%0A%2A%2Acrash%20report%2A%2A%2C%20filed%20with%20icereport%20%C2%B7%203%20field%28s%29%0A%0ARedacted%20before%20sending%3A%20EMAIL%20%C3%971%2C%20USERNAME%20%C3%971.%0A%0A%3Cdetails%3E%3Csummary%3EApp%20version%20%28%3Ccode%3Eapp.version%3C%2Fcode%3E%29%3C%2Fsummary%3E%0A%0A%60%60%60text%0A2.0.1%0A%60%60%60%0A%0A%3C%2Fdetails%3E%0A%0A%3Cdetails%3E%3Csummary%3EStack%20trace%20%28%3Ccode%3Eerror.stacktrace%3C%2Fcode%3E%29%3C%2Fsummary%3E%0A%0A%60%60%60text%0ATraceback%20%28most%20recent%20call%20last%29%3A%0A%20%20File%20%22app%2Fmain.py%22%2C%20line%2042%2C%20in%20run%0A%20%20%20%20load%28%2Fhome%2F%3CUSERNAME%231%3E%2Fnotes.txt%29%0A%20%20File%20%22app%2Fio.py%22%2C%20line%207%2C%20in%20load%0AOSError%3A%20%5BErrno%202%5D%20No%20such%20file%3A%20%2Fhome%2F%3CUSERNAME%231%3E%2Fnotes.txt%0A%60%60%60%0A%0A%3C%2Fdetails%3E%0A%0A%3Cdetails%3E%3Csummary%3EUser%27s%20description%20%28%3Ccode%3Euser.description%3C%2Fcode%3E%29%3C%2Fsummary%3E%0A%0A%60%60%60text%0ASaving%20to%20%2Fhome%2F%3CUSERNAME%231%3E%2Fnotes.txt%20failed%20for%20%3CEMAIL%231%3E%0A%60%60%60%0A%0A%3C%2Fdetails%3E%0A",
         "headers": []
       }
     }

@@ -165,7 +165,7 @@ def render(draft, cfg):
     if advisory:
         return {"schema": "icereport.http/1", "method": "OPEN", "url": f"https://github.com/{o}/{r}/security/advisories/new",
                 "headers": [], "clipboard": f"{title}\n\n{full}"}, None
-    base = f"https://github.com/{o}/{r}/issues/new?title={pct(title)}&labels={pct(','.join(labels))}&body="
+    base = f"https://github.com/{o}/{r}/issues/new?title={pct(title)}&body="
     short, cut = body(h, secs, lambda b: len(base) + len(pct(b)) <= URL_LIMIT,
                       lambda n: "\n_The rest of the report is on your clipboard: paste it here before you submit._\n")
     d = {"schema": "icereport.http/1", "method": "OPEN", "url": base + pct(short), "headers": []}
@@ -215,8 +215,9 @@ vec("render-relay-issue", "Relay mode: the app sends the relay only the kept val
     "the app. No secret, since the relay holds the GitHub App key.", CRASH,
     {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report"},
     spec=["render.md#modes", "relay.md#request"], tags=["t49"])
-vec("render-url-issue", "Prefilled-URL mode: a short report fits the URL whole, so nothing goes to the clipboard.",
-    CRASH, {**CFG, "mode": "url"}, spec=["render.md#modes"], tags=["t45"])
+vec("render-url-issue", "Prefilled-URL mode: a short report fits the URL whole, so nothing goes to the clipboard. "
+    "The link carries no labels, not even configured ones: GitHub lets only people who may label issues use them.",
+    CRASH, {**CFG, "mode": "url", "labels": ["needs triage"]}, spec=["render.md#modes"], tags=["t45"])
 vec("render-hostile", "Mentions, refs, HTML, links and backtick runs in a value stay inside a fence longer than "
     "any run, so none of them renders.", draft("crash", [("log.tail", "kept", HOSTILE), ("app.state", "kept", {"a": "@team", "n": 3})]),
     {**CFG, "mode": "token", "labels": ["needs triage"]}, spec=["render.md#body"], tags=["t40"])
