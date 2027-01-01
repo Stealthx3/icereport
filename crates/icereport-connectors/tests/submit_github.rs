@@ -60,7 +60,10 @@ fn a_saved_report_reads_like_the_issue_and_is_never_cut() {
     };
     let (request, _) = dedupe.resolve(200, r#"{"total_count":0,"items":[]}"#);
     let body = json::parse(&request.body.unwrap()).unwrap();
-    assert_eq!(body.get("body").and_then(Value::as_str), Some(&*text(&draft)));
+    assert_eq!(
+        body.get("body").and_then(Value::as_str),
+        Some(&*text(&draft))
+    );
 
     let long = |n| "the picture freezes again and again\\n".repeat(n);
     let (tail, excerpt) = (long(1700), long(850));
@@ -68,7 +71,11 @@ fn a_saved_report_reads_like_the_issue_and_is_never_cut() {
         r#"{{"request":{{"schema":"icereport.request/1","category":"crash","budget":{{"max_bytes":1000000}},"fields":[{{"id":"log.tail","purpose":"events before the fault","params":{{"lines":5000}}}},{{"id":"log.excerpt","purpose":"events around the fault","params":{{"lines":2000}}}}]}},"values":{{"log.tail":"{tail}tail-end","log.excerpt":"{excerpt}excerpt-end"}}}}"#
     );
     let t = text(&prepare(json::parse(&input).unwrap()));
-    assert!(t.len() > icereport_connectors::github::BODY_LIMIT, "{}", t.len());
+    assert!(
+        t.len() > icereport_connectors::github::BODY_LIMIT,
+        "{}",
+        t.len()
+    );
     assert!(t.contains("tail-end") && t.contains("excerpt-end"));
 }
 

@@ -1,6 +1,6 @@
 # The first two apps: design proposal for PLAN 4.2
 
-**Status: proposal, 1 January 2027.** Nothing here is built. It covers IceBreaker (`icebreaker-client`, main of 31 December) and IceFin Player (`icefin-player`, main of 1 January). [Questions for the owner](#questions-for-the-owner) are at the end.
+**Status: 1 January 2027.** Reviewed by the coordinator, whose answers are worked in; questions 1, 3 and 4 wait for the owner. The apps' parts aren't built. It covers IceBreaker (`icebreaker-client`, main of 31 December) and IceFin Player (`icefin-player`, main of 1 January). [Questions for the owner](#questions-for-the-owner) are at the end.
 
 **In short**
 
@@ -8,7 +8,7 @@
 - The first version sends a report in two ways only: **open it in the browser**, where the user posts it under their own account, or **save it as a file**. It needs no GitHub App, token or relay.
 - Nothing is read until the user opens the report window.
 - IceFin's consent window must be **native**, not part of the web page.
-- Four things in icereport should change first: links without labels, the library's size, a readable text for the saved file, and a release to pin.
+- Four things in icereport change first: links without labels, the library's size, a readable text for the saved file, and a release to pin.
 
 ## 1. Language
 
@@ -97,7 +97,7 @@ Both apps use the same steps, in their own look.
 
 1. **Report a problem** (button). IceFin: Client Settings → Hardware, beside *Copy report*. IceBreaker: Settings → About.
 2. **Describe.** What kind: looks or behaves wrong (`ui`), plays or runs badly (`performance`), security problem (`security`). Then two text boxes: what happened, and how to repeat it. Both may stay empty, so a report is possible without a keyboard.
-3. **Check and send.** The notice's summary, then each field with its exact text, its censored parts marked and a switch to leave it out. Below that the whole notice, and **two separate switches, both off**: "Anyone can read this report" and "It may be stored in another country". Then *Open in browser*, *Save as file* and *Cancel*. *Open in browser* works only with both switches on. Any change makes a new draft and a new notice, and turns both switches off again.
+3. **Check and send.** The notice's summary, then each field with its exact text, its censored parts marked and a switch to leave it out. Below that the whole notice, and **two separate switches, both off**: "Anyone can read this report" and "It may be stored in another country". Then *Open in browser*, *Save as file* and *Cancel*. Right above *Open in browser* stands: "The report's text becomes part of the web address. Your browser keeps it in its history and may sync it to your other devices. *Save as file* avoids that." *Open in browser* works only with both switches on. Any change makes a new draft and a new notice, and turns both switches off again.
 4. **What happens next.** "Your browser has the report. It isn't sent until you post it there." If the text didn't fit into the link, it also says that the whole report is on the clipboard and must be pasted. *Save as file* is offered here too, for when no browser opens.
 5. **Save as file**: the system's file dialog.
 6. **Can't make reports**: the message from part 2, also used when the ledger can't be read or written. In that case no browser is opened.
@@ -107,12 +107,19 @@ Both apps use the same steps, in their own look.
 - **IceBreaker** has what it needs: a stack of input handlers for windows over windows, and a text entry window for gamepads. Its portal file dialog only opens files, so "save" has to be added.
 - **IceFin's report window must be a native Qt Quick layer.** Its interface is a web page that may come from the user's server, and every page there can call the app's `window.api`. If the consent buttons were in the page, a script from a bad server or plugin could press them or read the text before it is censored. So the page may only *ask to open* the window. Nothing about the report goes back to the page. The layer sits inside the main window, so Game Mode has only one window to show. While it is open, controller, remote and CEC input goes to it and not to the page; today all of it goes to the page, so this is new work in IceFin.
 
+**Requirements for IceFin's window**, each with a test that runs a hostile page:
+
+1. **No made-up input.** Only real key, mouse, touch, controller, remote and CEC events reach the window. Nothing a page can call through `window.api`, and no event a page's script creates, moves its focus, presses a button or types into it.
+2. **The page can't cover or close it.** It is drawn above the page and everything the page can show, also in full screen. A page that reloads, navigates or asks for full screen changes nothing about it.
+3. **The page can't trap the person.** After a *Cancel*, requests from the page are ignored for 60 seconds, unless a real press on the page came right before. A request while the window is open does nothing.
+
+
 ### What stays on the disk
 
 | | Where | Notes |
 | --- | --- | --- |
-| Consent ledger | `icereport/ledger.json` in the app's data folder (in a Flatpak, under `~/.var/app/<app id>/data`) | Times, kinds of data, destination. No report text. Written to a new file and renamed, readable by the user only, stored **before** the browser opens. IceFin: one for all its profiles. IceBreaker's factory reset deletes it with everything else |
-| Signing key | Memory only | 32 random bytes each time the app starts. Each consent is for one report and would last 10 minutes, so no key needs to be kept. [consent.md](../spec/consent.md#token) says "from the host's secret store" and needs a sentence for this case |
+| Consent ledger | `icereport/ledger.json` in the app's data folder (in a Flatpak, under `~/.var/app/<app id>/data`) | Times, kinds of data, destination. No report text. Its "use" entry means "handed to the browser", not "posted": the app can't know that, and never says it. Written to a new file and renamed, readable by the user only, stored **before** the browser opens. IceFin: one for all its profiles. IceBreaker's factory reset deletes it with everything else |
+| Signing key | Memory only | 32 random bytes each time the app starts. Each consent is for one report and would last 10 minutes, so no key needs to be kept ([consent.md](../spec/consent.md#token)) |
 | Draft, raw values, report key | Memory only | Gone when the window closes |
 | Withdraw token, receipts | Not in the first version | The user posts the report and can edit or close it on GitHub. With a relay they go into `icereport/receipts.json`, with the same protection |
 
@@ -137,10 +144,11 @@ IceBreaker has no report to replace. It also has **no log on the desktop**: the 
 - **No crash reports:** neither app notices its own crash today. That is a later piece of work.
 - **Rule pack:** `strategy-a`, the strictest default, with the region `unknown`. The app doesn't work out where the user is.
 
-**Two changes in icereport first:**
+**Changed in icereport for this:**
 
-1. **Links without labels.** Every link carries `labels=icereport,category:…`. GitHub's documentation says a label in a link needs the right to set labels, and that a link without the needed rights gives a "404 Not Found" page. Ordinary users don't have that right. I haven't tried it with such an account, and our end-to-end test wouldn't show it, because it runs with the owner's. Labels from a user's link are of no use in any case, so leave them out.
-2. **Text for the saved file.** Only the gate gives out the report's readable text today; before it there is only JSON. A new function, `icereport_draft_text`, would give the same text as an issue's body. It sends nothing, and a file on the user's own computer needs no consent.
+1. **Links without labels.** GitHub's documentation says a label in a link needs the right to set labels, and that a link without the needed rights gives a "404 Not Found" page. Ordinary users don't have that right.
+2. **Text for the saved file.** `icereport_draft_text` gives the same text as an issue's body. It sends nothing, and a file on the user's own computer needs no consent.
+3. **How long it is kept.** For a public issue the notice no longer promises a number of days (question 5).
 
 ## 7. Size, start-up and tests
 
@@ -160,16 +168,16 @@ Measured on 1 January in CI (Linux x86_64, `build-release.sh ffi`, symbols strip
 
 - **Conformance through each binding, in icereport's CI:** the Kotlin binding on Java 21 and the C++ header both run what the C ABI's tests run now: every `validate` and `prepare` vector byte for byte, and the path from consent to receipt with its refusals. The other vector kinds run in Rust only, because their entry points aren't in the C ABI. That is a gap for gate 4.5, which asks for the whole suite on every binding.
 - **Collectors:** the shared test folders, and one check that a field nobody asked for is never opened.
-- **In each app:** the whole flow with the real library up to the finished link, which the test catches instead of opening a browser; the app without the library; the whole flow with a gamepad only; a planted user name, host name and server address that must not appear in the link, the file, the ledger or the log. In IceFin also: a page script can't grant consent or read the report.
+- **In each app:** the whole flow with the real library up to the finished link, which the test catches instead of opening a browser; the app without the library; the whole flow with a gamepad only; a planted user name, host name and server address that must not appear in the link, the file, the ledger or the log. In IceFin also: the three requirements for its window, and a page script can't read the report.
 
 ## Order of pull requests
 
 | # | Repository | What | Needs |
 | --- | --- | --- | --- |
-| 1 | icereport | Links without labels; `icereport_draft_text`; the key sentence in consent.md | This proposal's review |
+| 1 | icereport | Links without labels; `icereport_draft_text`; the key sentence in consent.md; the notice for public issues | This proposal's review |
 | 2 | icereport | Library under 1.5 MB | – |
 | 3 | icereport | `icereport.hpp`, C++ collector, test folders, conformance | 1 |
-| 4 | icereport | Kotlin binding over JNA, Kotlin collector, conformance | 3, question 2 |
+| 4 | icereport | Kotlin binding over JNA, Kotlin collector, conformance | 3 |
 | 5 | icereport | Release archive: script, licence list, glibc 2.39 build, check from a clean folder | 2, 3, 4 |
 | – | icereport | **Release 0.1.0** | 5, the owner (question 1) |
 | 6 | icefin-player | Flatpak module; native report window; input to it; the button | Release |
@@ -181,7 +189,7 @@ Measured on 1 January in CI (Linux x86_64, `build-release.sh ffi`, symbols strip
 ## Questions for the owner
 
 1. **May icereport publish a 0.1.0 pre-release when 1 to 5 are done?** The apps can only pin a release. *Recommended: yes, marked as a pre-release.*
-2. **May IceBreaker use JNA on the C ABI instead of UniFFI, which the development plan names for Kotlin?** *Recommended: yes. UniFFI is decided again with Android in 4.3.*
-3. **Who does the notice name as responsible, and how can people reach them?** icereport refuses to write a notice without both. The text is public. *Recommended: "The IceSuite project" and the address of the app's issue page, with no person's name or email. Whether the law wants a person's or company's name there belongs in the legal review before Phase 5.*
+2. **May IceBreaker use JNA on the C ABI instead of UniFFI, which the development plan names for Kotlin?** **Decided by the coordinator, the owner can veto it: yes.** UniFFI is looked at again with Android in 4.3.
+3. **Who does the notice name as responsible, and how can people reach them?** icereport refuses to write a notice without both. The text is public. *Recommended: "The IceSuite project" and the address of the app's issue page, with no person's name or email. Until the answer, the apps are built with these, as values they pass in. Whether the law wants a person's or company's name there belongs in the legal review before Phase 5.*
 4. **Will you switch on private vulnerability reporting for `icebreaker-client` and `icereport`?** It is on for `icefin-player`. *Recommended: yes, both.*
-5. **How long do reports stay?** The notice promises "kept for up to N days" and uses 365 if the app says nothing, but GitHub keeps an issue until somebody deletes it. *Recommended: 365 days, and the owner deletes older reports once a year. If nobody will do that, the notice must name a longer time.*
+5. **How long do reports stay?** **Decided by the coordinator, the owner can veto it:** no number of days for a public GitHub issue, and no yearly chore. The notice says the report stays until the project deletes it, that the person can edit or close it but not delete it, and where to ask for that. "Up to N days" stays for places where somebody really enforces it, such as a relay.
