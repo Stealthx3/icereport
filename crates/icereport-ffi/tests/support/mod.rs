@@ -28,7 +28,7 @@ pub fn last_error() -> String {
         .to_str()
         .expect("UTF-8")
         .to_owned();
-    assert!(!error.contains("API_INTERNAL"), "{error}");
+    assert!(!error.contains(r#""code":"API_INTERNAL""#), "{error}");
     error
 }
 

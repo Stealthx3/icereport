@@ -626,4 +626,23 @@ mod tests {
         );
         assert!(printed.contains("ELSEWHERE"), "{printed}");
     }
+
+    /// A panic hook that panics aborts the host, and `eprintln!` does when stderr can't be written.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_panic_is_an_error_when_stderr_is_closed() {
+        let full = std::fs::File::options()
+            .write(true)
+            .open("/dev/full")
+            .expect("opens");
+        let name = "tests::a_panic_is_an_error_and_its_text_is_not_printed";
+        let status = std::process::Command::new(std::env::current_exe().expect("path"))
+            .args([name, "--exact", "--nocapture"])
+            .env("ICEREPORT_TEST_PANIC", "1")
+            .stdout(std::process::Stdio::null())
+            .stderr(full)
+            .status()
+            .expect("runs");
+        assert!(status.success(), "{status}");
+    }
 }
