@@ -321,3 +321,32 @@ fn prefilled_urls_use_only_documented_parameters() {
         );
     }
 }
+
+fn sent_through(relay: &GitHub) -> Receipt {
+    relay
+        .receipt(
+            "0000000000000000000000000a",
+            Route::Issue,
+            201,
+            r#"{"schema":"icereport.relay-response/1","route":"issue","number":42,"withdraw_token":"abcdefghijklmnopqrstuvwx"}"#,
+        )
+        .unwrap()
+}
+
+fn relay_at(url: &str) -> GitHub {
+    gh(&format!(r#","mode":"relay","relay_url":"{url}""#))
+}
+
+/// The withdraw token belongs to the relay that issued it. After a move to another relay, the new
+/// one must not receive it.
+#[test]
+fn a_withdraw_token_goes_only_to_the_relay_that_issued_it() {
+    let receipt = sent_through(&relay_at("https://relay-a.example.com/v1/report"));
+    for other in [
+        "https://relay-b.example.com/v1/report",
+        "https://relay-a.example.com/other/report",
+        "https://relay-a.example.com:8443/v1/report",
+    ] {
+        assert!(relay_at(other).withdraw(&receipt).is_none(), "{other}");
+    }
+}
