@@ -95,9 +95,13 @@ int main(void) {
   char *token = icereport_grant(ledger, keys, claims);
   check(token != NULL, "grant");
 
-  // 4. The gate. Store the ledger afterwards, whatever the answer was.
-  const char *context = "{" PACKS ",\"signals\":[],\"now\":\"2026-12-27T10:01:00.000Z\","
-                        "\"receipt_id\":\"01j9zq4v7e3k8m2n5p6r7s8t9v\"}";
+  // 4. The gate. Store the ledger afterwards, whatever the answer was, and before step 5.
+  char context[512];
+  n = snprintf(context, sizeof context,
+               "{" PACKS ",\"signals\":[],\"now\":\"2026-12-27T10:01:00.000Z\","
+               "\"receipt_id\":\"01j9zq4v7e3k8m2n5p6r7s8t9v\",\"notice\":\"%s\"}",
+               notice_digest);
+  check(n > 0 && (size_t)n < sizeof context, "context");
   icereport_plan *plan = icereport_submit(draft, token, ledger, keys, context, github);
   check(plan != NULL, "submit");
   icereport_plan *again = icereport_submit(draft, token, ledger, keys, context, github);

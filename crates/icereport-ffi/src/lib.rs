@@ -10,10 +10,10 @@
 #![allow(unsafe_code)]
 
 use icereport_api::{self as api, ApiError};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
 /// ABI version of this library: bumped on any incompatible change to the exported functions.
 pub const ICEREPORT_ABI_VERSION: u32 = 1;
@@ -33,8 +33,40 @@ pub struct IcereportLedger(Mutex<api::Ledger>);
 /// A consented report on its way. Free with `icereport_plan_free`.
 pub struct IcereportPlan(Mutex<api::Plan>);
 
+// Any thread may use any handle: the compiler checks that what is inside allows it.
+const _: () = {
+    const fn shared<T: Send + Sync>() {}
+    shared::<IcereportDraft>();
+    shared::<IcereportConnector>();
+    shared::<IcereportKeys>();
+    shared::<IcereportLedger>();
+    shared::<IcereportPlan>();
+};
+
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
+    /// Whether this thread is inside [`guarded`].
+    static GUARDED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `f` and catches its panic. Rust prints a panic's message, which can quote the text it was
+/// working on (threat T16), so one from in here prints only where it happened.
+fn guarded<T>(f: impl FnOnce() -> T) -> std::thread::Result<T> {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let before = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if !GUARDED.try_with(Cell::get).unwrap_or(true) {
+                before(info);
+            } else if let Some(at) = info.location() {
+                eprintln!("icereport: internal error at {}:{}", at.file(), at.line());
+            }
+        }));
+    });
+    GUARDED.set(true);
+    let out = catch_unwind(AssertUnwindSafe(f));
+    GUARDED.set(false);
+    out
 }
 
 fn set_error(json: String) {
@@ -45,7 +77,7 @@ fn set_error(json: String) {
 
 /// Runs one call: its error or panic goes to the thread's last error and `failed` is returned.
 fn call<T>(failed: T, f: impl FnOnce() -> api::Result<T>) -> T {
-    let (out, error) = match catch_unwind(AssertUnwindSafe(f)) {
+    let (out, error) = match guarded(f) {
         Ok(Ok(v)) => (v, String::new()),
         Ok(Err(e)) => (failed, e.to_json()),
         Err(_) => (failed, ApiError::new("API_INTERNAL", "").to_json()),
@@ -130,7 +162,7 @@ unsafe fn free<T>(p: *mut T) {
     if !p.is_null() {
         // SAFETY: the caller guarantees `p` came from `object` (`Box::into_raw`) and is freed once.
         let b = unsafe { Box::from_raw(p) };
-        let _ = catch_unwind(AssertUnwindSafe(|| drop(b)));
+        let _ = guarded(|| drop(b));
     }
 }
 
@@ -155,7 +187,7 @@ pub extern "C" fn icereport_version() -> *const c_char {
 }
 
 /// Why the last call on this thread failed: `{"errors":[{"code","path"}]}`, codes and paths only,
-/// never a value. Empty after a call that succeeded. Borrowed until this thread's next call.
+/// never a value; an `API_JSON` error also has the byte `offset`. Empty after a call that succeeded. Borrowed until this thread's next call.
 #[unsafe(no_mangle)]
 pub extern "C" fn icereport_last_error() -> *const c_char {
     LAST_ERROR
@@ -183,7 +215,7 @@ pub unsafe extern "C" fn icereport_string_free(s: *mut c_char) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_validate(request_json: *const c_char) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| api::validate(unsafe { need(request_json, "request_json") }?))
+    string(|| api::validate(unsafe { need(request_json, "request") }?))
 }
 
 /// Maps the privacy switches the host read to signal names, for the context's `signals`.
@@ -193,7 +225,7 @@ pub unsafe extern "C" fn icereport_validate(request_json: *const c_char) -> *mut
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_signals(switches_json: *const c_char) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| api::signals(unsafe { need(switches_json, "switches_json") }?))
+    string(|| api::signals(unsafe { need(switches_json, "switches") }?))
 }
 
 /// Collects the requested fields from `{request, values, known_values?, allowlist?}` and scrubs
@@ -215,7 +247,7 @@ pub unsafe extern "C" fn icereport_prepare(
         let key =
             <[u8; 32]>::try_from(key).map_err(|_| ApiError::new("API_INPUT", "/report_key_len"))?;
         // SAFETY: the caller's guarantee.
-        let input = unsafe { need(input_json, "input_json") }?;
+        let input = unsafe { need(input_json, "input") }?;
         api::Draft::prepare(input, key).map(IcereportDraft)
     })
 }
@@ -266,7 +298,7 @@ pub unsafe extern "C" fn icereport_draft_notes(
         // SAFETY: the caller's guarantee.
         draft
             .0
-            .notes(unsafe { text(strings_json, "strings_json") }?)
+            .notes(unsafe { text(strings_json, "strings") }?)
     })
 }
 
@@ -281,7 +313,7 @@ pub unsafe extern "C" fn icereport_connector_new(
 ) -> *mut IcereportConnector {
     object(|| {
         // SAFETY: the caller's guarantee, for both.
-        let (id, config) = unsafe { (need(id, "id")?, need(config_json, "config_json")?) };
+        let (id, config) = unsafe { (need(id, "id")?, need(config_json, "config")?) };
         api::Connector::new(id, config).map(IcereportConnector)
     })
 }
@@ -326,7 +358,7 @@ pub unsafe extern "C" fn icereport_notice(
         // SAFETY: the caller's guarantee.
         let connector = unsafe { handle(connector, "connector") }?;
         // SAFETY: the caller's guarantee.
-        api::notice(&connector.0, unsafe { need(input_json, "input_json") }?)
+        api::notice(&connector.0, unsafe { need(input_json, "input") }?)
     })
 }
 
@@ -344,7 +376,7 @@ pub unsafe extern "C" fn icereport_withdraw(
         // SAFETY: the caller's guarantee.
         let connector = unsafe { handle(connector, "connector") }?;
         // SAFETY: the caller's guarantee.
-        let receipt = unsafe { need(receipt_json, "receipt_json") }?;
+        let receipt = unsafe { need(receipt_json, "receipt") }?;
         connector.0.withdraw(receipt)
     })
 }
@@ -389,7 +421,8 @@ pub unsafe extern "C" fn icereport_keys_free(keys: *mut IcereportKeys) {
 }
 
 /// The consent ledger from the host's stored `icereport.ledger/1` document; NULL starts an empty
-/// one.
+/// one. Keep one live handle per ledger: two loaded from the same document would each accept the
+/// same token once.
 ///
 /// # Safety
 /// `ledger_json` must be NULL or a NUL-terminated string.
@@ -397,7 +430,7 @@ pub unsafe extern "C" fn icereport_keys_free(keys: *mut IcereportKeys) {
 pub unsafe extern "C" fn icereport_ledger_new(ledger_json: *const c_char) -> *mut IcereportLedger {
     object(|| {
         // SAFETY: the caller's guarantee.
-        let ledger = match unsafe { text(ledger_json, "ledger_json") }? {
+        let ledger = match unsafe { text(ledger_json, "ledger") }? {
             None => api::Ledger::new(),
             Some(doc) => api::Ledger::from_json(doc)?,
         };
@@ -415,8 +448,8 @@ pub unsafe extern "C" fn icereport_ledger_free(ledger: *mut IcereportLedger) {
     unsafe { free(ledger) }
 }
 
-/// The ledger as JSON. Store it after `icereport_grant`, `icereport_submit` (also when that
-/// failed) and `icereport_ledger_withdraw`.
+/// The ledger as JSON. Store it after `icereport_grant`, `icereport_ledger_withdraw` and
+/// `icereport_submit` (also when that failed), there before the plan's request is executed.
 ///
 /// # Safety
 /// `ledger` must be NULL or a live ledger.
@@ -462,14 +495,18 @@ pub unsafe extern "C" fn icereport_grant(
         // SAFETY: the caller's guarantee, for both.
         let (ledger, keys) = unsafe { (handle(ledger, "ledger")?, handle(keys, "keys")?) };
         // SAFETY: the caller's guarantee.
-        let claims = unsafe { need(claims_json, "claims_json") }?;
+        let claims = unsafe { need(claims_json, "claims") }?;
         api::grant(&mut lock(&ledger.0), &lock(&keys.0), claims)
     })
 }
 
 /// The consent gate: the only way from a draft to a request. It refuses a missing, narrow, expired,
 /// withdrawn or already used token (`token_json` NULL is a missing one). On success the use is in
-/// the ledger before the report is rendered. Store the ledger after every call.
+/// the ledger before the report is rendered. Store the ledger after every call, and before you
+/// execute the plan's request: otherwise a crash in between leaves the token unused on disk.
+///
+/// `context_json` must have `signals` (`[]` for none) and `notice`, the digest of the notice
+/// shown; an explicit `null` there goes without that check.
 ///
 /// # Safety
 /// The handles must be NULL or live, the strings NULL or NUL-terminated.
@@ -495,8 +532,8 @@ pub unsafe extern "C" fn icereport_submit(
         // SAFETY: the caller's guarantee, for both.
         let (token, context) = unsafe {
             (
-                text(token_json, "token_json")?,
-                need(context_json, "context_json")?,
+                text(token_json, "token")?,
+                need(context_json, "context")?,
             )
         };
         api::submit(
@@ -539,7 +576,7 @@ pub unsafe extern "C" fn icereport_plan_decision(plan: *const IcereportPlan) -> 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_plan_step(plan: *const IcereportPlan) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| Ok(lock(&unsafe { handle(plan, "plan") }?.0).step()))
+    string(|| lock(&unsafe { handle(plan, "plan") }?.0).step()
 }
 
 /// Hands over the response to the current request and returns the next step. `body` may be NULL
@@ -561,4 +598,34 @@ pub unsafe extern "C" fn icereport_plan_respond(
         let body = unsafe { text(body, "body") }?.unwrap_or_default();
         lock(&plan.0).respond(status, body)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// In a child process, whose standard error the test can read.
+    #[test]
+    fn a_panic_is_an_error_and_its_text_is_not_printed() {
+        if std::env::var_os("ICEREPORT_TEST_PANIC").is_some() {
+            assert!(!call(false, || panic!("CANARY")));
+            let error = LAST_ERROR.with(|e| e.borrow().clone());
+            let want = c"{\"errors\":[{\"code\":\"API_INTERNAL\",\"path\":\"\"}]}";
+            assert_eq!(error.as_c_str(), want);
+            // Outside the library, panics print as they did.
+            let _ = catch_unwind(|| panic!("ELSEWHERE"));
+            return;
+        }
+        let name = "tests::a_panic_is_an_error_and_its_text_is_not_printed";
+        let out = std::process::Command::new(std::env::current_exe().expect("path"))
+            .args([name, "--exact", "--nocapture"])
+            .env("ICEREPORT_TEST_PANIC", "1")
+            .output()
+            .expect("runs");
+        let printed = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{printed}");
+        assert!(!printed.contains("CANARY"), "{printed}");
+        assert!(printed.contains("icereport: internal error at "), "{printed}");
+        assert!(printed.contains("ELSEWHERE"), "{printed}");
+    }
 }

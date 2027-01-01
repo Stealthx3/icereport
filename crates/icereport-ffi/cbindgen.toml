@@ -11,7 +11,14 @@ header = """// SPDX-License-Identifier: MIT OR Apache-2.0
 //
 // Strings are NUL-terminated UTF-8. A returned `char *` is owned by the caller: free it with
 // icereport_string_free. A returned `const char *` is borrowed. Every `*_free` ignores NULL.
-// On failure a call returns NULL or false, and icereport_last_error says why on that thread."""
+// On failure a call returns NULL or false, and icereport_last_error says why on that thread.
+//
+// Don't change a returned string before freeing it (strtok does): its length is read again.
+// Any thread may use any handle, but don't free one another thread is using. Handles don't depend
+// on each other: free them in any order.
+//
+// New members in returned JSON and new error codes don't raise the ABI version: ignore what you
+// don't know."""
 
 [export.rename]
 "IcereportDraft" = "icereport_draft"
