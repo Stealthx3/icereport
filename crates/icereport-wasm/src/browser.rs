@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The browser build: classes and functions through wasm-bindgen. A failed call throws an `Error`
-//! whose message is `{"errors":[{"code","path"}]}`.
+//! whose message is `{"errors":[{"code","path"}]}`, with `offset` in an `API_JSON` error.
 
 use icereport_api as api;
 use wasm_bindgen::prelude::*;
@@ -125,7 +125,8 @@ pub struct Ledger(api::Ledger);
 
 #[wasm_bindgen]
 impl Ledger {
-    /// The ledger from its stored `icereport.ledger/1` document; left out, an empty one.
+    /// The ledger from its stored `icereport.ledger/1` document; left out, an empty one. Keep one
+    /// live object per ledger.
     #[allow(clippy::needless_pass_by_value)] // wasm-bindgen has no `Option<&str>`
     pub fn load(stored: Option<String>) -> Result<Self> {
         match stored {
@@ -154,7 +155,8 @@ pub fn grant(ledger: &mut Ledger, keys: &Keys, claims: &str) -> Result<String> {
     api::grant(&mut ledger.0, &keys.0, claims).map_err(thrown)
 }
 
-/// The consent gate: the only way from a draft to a request. Store the ledger after every call.
+/// The consent gate: the only way from a draft to a request. Store the ledger after every call,
+/// and before you execute the plan's request.
 #[wasm_bindgen]
 #[allow(clippy::needless_pass_by_value)] // wasm-bindgen has no `Option<&str>`
 pub fn submit(
@@ -190,9 +192,8 @@ impl Plan {
     }
 
     /// What to do now: `{"request": …}` to execute, or `{"receipt": …}` to keep.
-    #[must_use]
-    pub fn step(&self) -> String {
-        self.0.step()
+    pub fn step(&self) -> Result<String> {
+        self.0.step().map_err(thrown)
     }
 
     /// Hands over the response to the current request and returns the next step.

@@ -22,32 +22,52 @@ use std::sync::OnceLock;
 
 /// Errors as codes and JSON Pointers into the input, never a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ApiError(Vec<(&'static str, String)>);
+pub struct ApiError {
+    errors: Vec<(&'static str, String)>,
+    /// Where an `API_JSON` document breaks off.
+    offset: Option<usize>,
+}
+
+fn list(errors: Vec<(&'static str, String)>) -> ApiError {
+    ApiError {
+        errors,
+        offset: None,
+    }
+}
 
 impl ApiError {
     /// One error.
     #[must_use]
     pub fn new(code: &'static str, path: impl Into<String>) -> Self {
-        Self(vec![(code, path.into())])
+        list(vec![(code, path.into())])
     }
 
     /// The errors: `(code, path)`.
     #[must_use]
     pub fn errors(&self) -> &[(&'static str, String)] {
-        &self.0
+        &self.errors
     }
 
-    /// `{"errors":[{"code","path"}, …]}`.
+    /// The byte offset at which the document of an `API_JSON` error stops being JSON.
+    #[must_use]
+    pub fn offset(&self) -> Option<usize> {
+        self.offset
+    }
+
+    /// `{"errors":[{"code","path"}, …]}`, with `offset` in an `API_JSON` error.
     #[must_use]
     pub fn to_json(&self) -> String {
+        let offset = self.offset.and_then(|n| i64::try_from(n).ok());
         let errors = self
-            .0
+            .errors
             .iter()
             .map(|(code, path)| {
-                obj(vec![
+                let mut e = vec![
                     ("code", Value::string(*code)),
                     ("path", Value::string(path.as_str())),
-                ])
+                ];
+                e.extend(offset.map(|n| ("offset", Value::integer(n))));
+                obj(e)
             })
             .collect();
         text(&obj(vec![("errors", Value::Array(errors))]))
@@ -64,7 +84,7 @@ impl core::error::Error for ApiError {}
 
 impl From<Vec<GateError>> for ApiError {
     fn from(errs: Vec<GateError>) -> Self {
-        Self(errs.into_iter().map(|e| (e.code, e.path)).collect())
+        list(errs.into_iter().map(|e| (e.code, e.path)).collect())
     }
 }
 
@@ -85,8 +105,12 @@ fn text(v: &Value) -> String {
     json::to_canonical(v).unwrap_or_default()
 }
 
-fn parse(doc: &str) -> Result<Value> {
-    json::parse(doc).map_err(|_| ApiError::new("API_JSON", ""))
+/// Parses the document passed as `name`, which the error says.
+fn parse(doc: &str, name: &str) -> Result<Value> {
+    json::parse(doc).map_err(|e| ApiError {
+        offset: Some(e.offset),
+        ..ApiError::new("API_JSON", name)
+    })
 }
 
 fn catalog() -> Result<&'static Catalog> {
@@ -149,7 +173,7 @@ impl<'a> Input<'a> {
             return Ok(());
         }
         self.errors.sort_by(|a, b| a.1.cmp(&b.1));
-        Err(ApiError(self.errors))
+        Err(list(self.errors))
     }
 }
 
@@ -172,7 +196,7 @@ fn packs(v: &Value, path: &str) -> Result<PackSet> {
             let at = format!("{path}/rule_packs");
             let names = as_strings(names).ok_or_else(|| ApiError::new("API_INPUT", &*at))?;
             PackSet::select(&names).map_err(|missing| {
-                ApiError(
+                list(
                     missing
                         .into_iter()
                         .map(|i| ("CONSENT_PACKS", format!("{at}/{i}")))
@@ -210,7 +234,7 @@ pub fn validate(request: &str) -> Result<String> {
     Request::parse(request.as_bytes(), catalog()?)
         .map(|r| text(&r.to_json()))
         .map_err(|errs| {
-            ApiError(
+            list(
                 errs.into_iter()
                     .map(|e| (e.code.as_str(), e.path))
                     .collect(),
@@ -230,9 +254,9 @@ impl Draft {
     /// The `PREP_…` and `REQ_…` errors; `API_JSON` when the input isn't strict JSON.
     pub fn prepare(input: &str, key: [u8; 32]) -> Result<Self> {
         let key = ReportKey::new(key);
-        prepare_input(parse(input)?, &key, catalog()?)
+        prepare_input(parse(input, "/input")?, &key, catalog()?)
             .map(Self)
-            .map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect()))
+            .map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))
     }
 
     /// The draft as `icereport.draft/1` JSON, for the preview.
@@ -272,7 +296,7 @@ fn string_table(doc: Option<&str>) -> Result<Strings> {
     match doc {
         None => Ok(Strings::english()),
         Some(d) => Strings::from_json(d)
-            .map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect())),
+            .map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect())),
     }
 }
 
@@ -289,9 +313,9 @@ impl Connector {
         if id != "github" {
             return Err(ApiError::new("RENDER_CONNECTOR", "/connector/id"));
         }
-        GitHub::from_config(&parse(config)?)
+        GitHub::from_config(&parse(config, "/config")?)
             .map(Self)
-            .map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect()))
+            .map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))
     }
 
     /// What the destination is for a category: `{"private", "self_hosted", "country"}`.
@@ -314,7 +338,7 @@ impl Connector {
     /// # Errors
     /// `API_JSON`, or `API_INPUT` when it isn't an `icereport.receipt/1`.
     pub fn withdraw(&self, receipt: &str) -> Result<String> {
-        let r = Receipt::from_json(&parse(receipt)?)
+        let r = Receipt::from_json(&parse(receipt, "/receipt")?)
             .ok_or_else(|| ApiError::new("API_INPUT", "/receipt"))?;
         let request = self.0.withdraw(&r).map_or(Value::Null, |r| r.to_json());
         Ok(text(&obj(vec![("request", request)])))
@@ -331,7 +355,7 @@ impl Connector {
 /// `API_INPUT` for a bad member, `REQ_…` under `/request`, `CONSENT_PACKS`, `CONSENT_REGION`, and
 /// the `NOTICE_…` errors.
 pub fn notice(connector: &Connector, input: &str) -> Result<String> {
-    let v = parse(input)?;
+    let v = parse(input, "/input")?;
     let mut i = Input::new(
         &v,
         "",
@@ -367,7 +391,7 @@ pub fn notice(connector: &Connector, input: &str) -> Result<String> {
     let catalog = catalog()?;
     let request =
         Request::from_value(request.unwrap_or(&Value::Null), catalog).map_err(|errs| {
-            ApiError(
+            list(
                 errs.into_iter()
                     .map(|e| (e.code.as_str(), format!("/request{}", e.path)))
                     .collect(),
@@ -377,7 +401,7 @@ pub fn notice(connector: &Connector, input: &str) -> Result<String> {
     let resolved = resolve(&packs(&v, "")?, region)?;
     let strings = string_table(strings.as_deref())?;
     let n = consent::notice::generate(&request, catalog, &resolved, &info, &strings)
-        .map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
+        .map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
     Ok(text(&obj(vec![
         ("notice", n.json),
         ("digest", Value::string(n.digest)),
@@ -392,7 +416,7 @@ pub fn notice(connector: &Connector, input: &str) -> Result<String> {
 /// # Errors
 /// `API_JSON` or `API_INPUT`.
 pub fn signals(input: &str) -> Result<String> {
-    let v = parse(input)?;
+    let v = parse(input, "/switches")?;
     let mut i = Input::new(
         &v,
         "",
@@ -480,7 +504,7 @@ impl Ledger {
     /// # Errors
     /// `API_JSON`, `LEDGER_SHAPE` or `LEDGER_CHAIN`.
     pub fn from_json(doc: &str) -> Result<Self> {
-        Ok(Self(consent::Ledger::from_json(&parse(doc)?)?))
+        Ok(Self(consent::Ledger::from_json(&parse(doc, "/ledger")?)?))
     }
 
     /// The ledger as `icereport.ledger/1`.
@@ -508,7 +532,7 @@ impl Ledger {
 /// # Errors
 /// `CONSENT_TOKEN_SHAPE`, `CONSENT_SIGNATURE` for an unknown `kid`, `LEDGER_TIME`.
 pub fn grant(ledger: &mut Ledger, keys: &Keys, claims: &str) -> Result<String> {
-    let (token, claims) = consent::mint_json(&parse(claims)?, &keys.0)?;
+    let (token, claims) = consent::mint_json(&parse(claims, "/claims")?, &keys.0)?;
     ledger
         .0
         .grant(&claims, claims.issued_at)
@@ -518,10 +542,14 @@ pub fn grant(ledger: &mut Ledger, keys: &Keys, claims: &str) -> Result<String> {
 
 /// The consent gate, then the connector (spec/consent.md#gate). `token` is what [`grant`] returned
 /// (`None` is refused by the gate). `context` is `{rule_packs | rule_pack_documents, region,
-/// signals, now, receipt_id, notice?}`; `signals` is required, `[]` when the host read none.
+/// signals, now, receipt_id, notice}`. Two members are easy to forget and so required:
+/// `signals`, `[]` when the host read none, and `notice`, the digest of the notice shown, or an
+/// explicit `null` to go without that check.
 ///
 /// When the gate passes, the token's use is in the ledger before anything is rendered, so a
-/// `RENDER_…` error also leaves the ledger changed: store it after every call.
+/// `RENDER_…` error also leaves the ledger changed. Store the ledger after every call and before
+/// the plan's request is executed: a host that sends first and then stops would load a ledger in
+/// which the token is still unused.
 ///
 /// # Errors
 /// `API_JSON`, `API_INPUT`, `CONSENT_…` and `LEDGER_…` (ledger unchanged); `RENDER_…`.
@@ -533,7 +561,7 @@ pub fn submit(
     context: &str,
     connector: &Connector,
 ) -> Result<Plan> {
-    let c = parse(context)?;
+    let c = parse(context, "/context")?;
     let mut i = Input::new(
         &c,
         "",
@@ -554,9 +582,12 @@ pub fn submit(
     let now = i.need("now", |n| consent::parse_time(n.as_str()?));
     let receipt_id = i.need("receipt_id", Value::as_str);
     let notice = i.opt("notice", Value::as_str);
+    if c.get("notice").is_none() {
+        i.bad("notice");
+    }
     i.done()?;
     let packs = packs(&c, "")?;
-    let token = token.map(parse).transpose()?;
+    let token = token.map(|t| parse(t, "/token")).transpose()?;
     let ctx = Context {
         keys: &keys.0,
         packs: &packs,
@@ -569,8 +600,7 @@ pub fn submit(
     };
     let (plan, decision) =
         consent::submit(&draft.0, token.as_ref(), &mut ledger.0, &ctx, &connector.0)?;
-    let plan =
-        plan.map_err(|errs| ApiError(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
+    let plan = plan.map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
     Ok(Plan {
         connector: connector.0.clone(),
         decision,
@@ -607,15 +637,17 @@ impl Plan {
 
     /// What to do now: `{"request": <icereport.http/1>}`, or `{"receipt": <icereport.receipt/1>}`
     /// when the report is sent.
-    #[must_use]
-    pub fn step(&self) -> String {
+    ///
+    /// # Errors
+    /// `API_INTERNAL` after a panic in [`Plan::respond`].
+    pub fn step(&self) -> Result<String> {
         let member = match &self.step {
             Step::Search(Some(d)) => ("request", d.search().to_json()),
-            Step::Search(None) => ("request", Value::Null),
+            Step::Search(None) => return Err(ApiError::new("API_INTERNAL", "")),
             Step::Send(r, _) => ("request", r.to_json()),
             Step::Done(r) => ("receipt", r.to_json()),
         };
-        text(&obj(vec![member]))
+        Ok(text(&obj(vec![member])))
     }
 
     /// Reads the response to the current request and returns the next [`Plan::step`]. For an
@@ -628,10 +660,9 @@ impl Plan {
     pub fn respond(&mut self, status: u16, body: &str) -> Result<String> {
         match &mut self.step {
             Step::Search(d) => {
-                if let Some(d) = d.take() {
-                    let (request, route) = d.resolve(status, body);
-                    self.step = Step::Send(request, route);
-                }
+                let d = d.take().ok_or_else(|| ApiError::new("API_INTERNAL", ""))?;
+                let (request, route) = d.resolve(status, body);
+                self.step = Step::Send(request, route);
             }
             Step::Send(_, route) => {
                 let receipt = self
@@ -650,6 +681,6 @@ impl Plan {
             }
             Step::Done(_) => return Err(ApiError::new("API_STATE", "")),
         }
-        Ok(self.step())
+        self.step()
     }
 }

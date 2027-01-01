@@ -104,7 +104,7 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 | T13 | Secrets in logs (tokens, keys, JWTs, private-key blocks) | Prefix detectors, private-key blocks, entropy check on long tokens; redact (never pseudonymize) | P1 | Secret corpus |
 | T14 | Names and addresses in free text that no detector recognizes | Accepted residual risk until the NER plugin (after 1.0): MIN-004 on every free-text field; MIN-008 on the user's description; the preview is mandatory under Strategy A | D | Documented; findings vectors |
 | T15 | Parse failure passes a value through raw | Fail closed: a value that can't be parsed or scrubbed with confidence is dropped with a finding | D, P1 | Malformed-input vectors; fuzzing with the canary oracle |
-| T16 | Raw values leak through the side doors: debug logs, panic messages, error strings, `Debug` output, the ledger | Raw types aren't `Clone`, `Debug` or `Display`; no logging of raw values; errors carry codes and paths only; the ledger stores type, offset, detector and confidence, never the value | D, P1 | Canary search covers errors, ledger and logs (vectors.md step 6); `validate` vector `err-unknown-field` with a canary |
+| T16 | Raw values leak through the side doors: debug logs, panic messages, error strings, `Debug` output, the ledger | Raw types aren't `Clone`, `Debug` or `Display`; no logging of raw values; errors carry codes and paths only; a panic inside the C library prints its source file and line, not its message; the ledger stores type, offset, detector and confidence, never the value | D, P1 | Canary search covers errors, ledger and logs (vectors.md step 6); `validate` vector `err-unknown-field` with a canary |
 | T17 | Raw values or known values linger in memory (core dumps, swap, later reads) | `zeroize` on raw buffers and known values after `prepare()`; per-report key discarded after the report | P1 | Unit tests on drop; review |
 | T18 | Pseudonyms link reports to each other or to a person | Pseudonyms are HMAC with a per-report key, so `<EMAIL#1>` is stable within one report only; the key is never sent | D, P1 | `prepare` vectors with two reports, same input, different keys |
 | T19 | Scrubbed output is treated as anonymous and kept or shared too freely | The spec and the docs call it pseudonymized personal data; notice text and retention defaults come from rule packs | D, P2 | Notice golden tests |
@@ -123,7 +123,7 @@ Status: **D** designed in the spec (Phase 0), **P*n*** built and tested in phase
 | T34 | Dark patterns: consent bundled, withdrawal harder than grant | Granular by class; `withdrawal: as_easy_as_grant` in every pack; notice must list withdrawal | D, P2 | Notice golden tests; host guide |
 | T35 | Children's data under adult rules | Children mode from rule packs (S2 free text and S3 off, parental-consent hook, no standing consent) | D, P2 | Golden tests |
 | T36 | A privacy signal (GPC, OS diagnostics off, managed policy) is ignored | Signals mapped to effects in rule packs; signal readers in bindings | D, P2 | Golden tests per signal |
-| T37 | The token signing key ships in the binary | Host-held key from its secret store; docs and a build lint warn; the key never crosses B1 | P2 | Lint test |
+| T37 | The token signing key ships in the binary | Host-held key from its secret store; docs and a build lint warn. The host passes the key in across B1 (`icereport_keys_add`); it is wiped when the handle is freed, and no call returns it | P2 | Lint test |
 
 ### 5.4 Rendering and destinations (G6, and the issue as an attack surface)
 

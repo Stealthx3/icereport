@@ -192,11 +192,63 @@ fn submit_refuses_without_a_covering_unused_token() {
     assert!(code(host.submit(Some(&token))).contains("CONSENT_WITHDRAWN"));
 }
 
+#[test]
+fn the_context_must_say_which_notice_was_shown() {
+    let host = Host::new();
+    let token = host.grant(r#""S2""#).expect("token");
+    let submit = |context: &str| host.submit_with(Some(&token), context).map(|_| ());
+    let missing = CONTEXT.replace(r#","notice":null"#, "");
+    assert_eq!(
+        submit(&missing),
+        Err(r#"{"errors":[{"code":"API_INPUT","path":"/notice"}]}"#.to_owned())
+    );
+    let another = CONTEXT.replace("null", &format!(r#""sha256:{}""#, "0".repeat(64)));
+    assert!(
+        submit(&another)
+            .expect_err("another")
+            .contains("CONSENT_NOTICE")
+    );
+    // An explicit `null` goes without the check.
+    let plan = host.submit_with(Some(&token), CONTEXT).expect("plan");
+    // SAFETY: a live plan, freed once.
+    unsafe { icereport_plan_free(plan) };
+}
+
+#[test]
+fn a_document_that_is_not_json_is_named() {
+    let host = Host::new();
+    let token = host.grant(r#""S2""#).expect("token");
+    let error = |name: &str, offset: usize| {
+        format!(r#"{{"errors":[{{"code":"API_JSON","offset":{offset},"path":"/{name}"}}]}}"#)
+    };
+    let submit = |t: &str, x: &str| host.submit_with(Some(t), x).map(|_| ());
+    assert_eq!(submit("{\"a\":x", CONTEXT), Err(error("token", 5)));
+    assert_eq!(submit(&token, "{]"), Err(error("context", 1)));
+    let bad = c"[1,]".as_ptr();
+    // SAFETY: live handles and valid strings.
+    unsafe {
+        let prepared = made(icereport_prepare(bad, KEY.as_ptr(), KEY.len()));
+        assert_eq!(prepared.map(|_| ()), Err(error("input", 3)));
+        let connector = made(icereport_connector_new(c"github".as_ptr(), bad));
+        assert_eq!(connector.map(|_| ()), Err(error("config", 3)));
+        let ledger = made(icereport_ledger_new(bad));
+        assert_eq!(ledger.map(|_| ()), Err(error("ledger", 3)));
+        assert_eq!(take(icereport_signals(bad)), Err(error("switches", 3)));
+        let notice = take(icereport_notice(host.connector, bad));
+        assert_eq!(notice, Err(error("input", 3)));
+        let withdraw = take(icereport_withdraw(host.connector, bad));
+        assert_eq!(withdraw, Err(error("receipt", 3)));
+        let granted = take(icereport_grant(host.ledger, host.keys, bad));
+        assert_eq!(granted, Err(error("claims", 3)));
+    }
+}
+
 /// Two calls at once with one report token: the ledger handle is locked, so one of them wins.
 #[test]
 fn one_token_is_used_once_across_threads() {
     struct Shared(Host);
-    // SAFETY: the handles are immutable or locked inside the library; this test checks that.
+    // SAFETY: the library asserts at compile time that what its handles point to is `Sync`; only
+    // the raw pointers aren't.
     unsafe impl Sync for Shared {}
     let host = Shared(Host::new());
     let token = host.0.grant(r#""S2""#).expect("token");
@@ -231,7 +283,7 @@ fn bad_arguments_are_errors_not_crashes() {
                 r#"{{"errors":[{{"code":"API_NULL","path":"/{name}"}}]}}"#
             ))
         };
-        assert_eq!(take(icereport_validate(null())), null_error("request_json"));
+        assert_eq!(take(icereport_validate(null())), null_error("request"));
         assert_eq!(take(icereport_draft_json(null())), null_error("draft"));
         assert_eq!(take(icereport_ledger_json(null())), null_error("ledger"));
         assert_eq!(take(icereport_plan_step(null())), null_error("plan"));

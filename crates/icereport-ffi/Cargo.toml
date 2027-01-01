@@ -14,8 +14,9 @@ name = "icereport"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# Gives the shared library its soname, libicereport.so.<ABI version>. Off by default: an app that
-# bundles the library by file name doesn't want one.
+default = ["soname"]
+# Gives the shared library its soname, libicereport.so.<ABI version>, as the Caps libraries do. An
+# app that bundles the library under another file name can turn it off.
 soname = []
 
 [dependencies]

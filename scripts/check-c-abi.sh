@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # check-c-abi.sh — the shared library exports exactly the functions the header declares, the soname
-# is there when asked for, and the C example builds as C and C++ and runs against both libraries.
+# is right, and the C example builds as C and C++ and runs against both libraries.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 h=include/icereport.h
@@ -11,7 +11,7 @@ fail() { echo "c-abi: FAIL $*"; exit 1; }
 declared="$(grep -v '^ *//' "$h" | grep -oE '\bicereport_[a-z_0-9]+\(' | tr -d '(' | sort -u)"
 [ -n "$declared" ] || fail "no function in $h"
 export CARGO_TARGET_DIR="$PWD/target/c-abi"
-cargo build --locked --release -p icereport-ffi --features soname
+cargo build --locked --release -p icereport-ffi
 so="$CARGO_TARGET_DIR/release/libicereport.so"
 exported="$(nm -D --defined-only "$so" | awk '{print $3}' | sort -u)"
 diff <(echo "$declared") <(echo "$exported") || fail "the exports (>) aren't the header's functions (<)"

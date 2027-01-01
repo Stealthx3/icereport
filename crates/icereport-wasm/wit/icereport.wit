@@ -7,6 +7,8 @@ interface api {
   record problem {
     code: string,
     path: string,
+    /// In an `API_JSON` problem: the byte at which the document stops being JSON.
+    offset: option<u32>,
   }
 
   /// The library's version.
@@ -53,7 +55,8 @@ interface api {
 
   /// The consent ledger.
   resource ledger {
-    /// From its stored `icereport.ledger/1` document; without one, empty.
+    /// From its stored `icereport.ledger/1` document; without one, empty. Keep one live resource per
+    /// ledger.
     load: static func(stored: option<string>) -> result<ledger, list<problem>>;
     /// Store this after `grant`, `submit` (also when that failed) and `withdraw`.
     json: func() -> string;
@@ -65,7 +68,8 @@ interface api {
   /// token. Call it only after the user consented.
   grant: func(ledger: borrow<ledger>, keys: borrow<keys>, claims: string) -> result<string, list<problem>>;
 
-  /// The consent gate: the only way from a draft to a request. Store the ledger after every call.
+  /// The consent gate: the only way from a draft to a request. Store the ledger after every call,
+  /// and before you execute the plan's request.
   submit: func(
     draft: borrow<draft>,
     token: option<string>,
@@ -80,7 +84,7 @@ interface api {
     /// The gate's decision (`icereport.consent/1`).
     decision: func() -> string;
     /// What to do now: `{"request": …}` to execute, or `{"receipt": …}` to keep.
-    step: func() -> string;
+    step: func() -> result<string, list<problem>>;
     /// Hands over the response to the current request and returns the next step.
     respond: func(status: u16, body: string) -> result<string, list<problem>>;
   }

@@ -1,6 +1,6 @@
 # The WebAssembly builds
 
-Two builds of one interface, both over `icereport-api`, the functions the C ABI runs. The order of calls, the input documents and the error codes are those of [the C ABI](C-ABI.md).
+Two builds of one interface, both over `icereport-api`, the functions the C ABI runs. The order of calls, the input documents, the rules for the ledger and the error codes are those of [the C ABI](C-ABI.md).
 
 | Build | For | Interface |
 | --- | --- | --- |
@@ -21,7 +21,8 @@ const github = Connector.create("github", JSON.stringify(config));
 // Show draft.json() and notice(github, …); then, once the user agrees:
 const token = grant(ledger, keys, JSON.stringify(claims));
 const plan = submit(draft, token, ledger, keys, JSON.stringify(context), github);
-// Execute JSON.parse(plan.step()).request, then plan.respond(status, body), until there is a receipt.
+// Store ledger.json() now, before sending anything. Then execute JSON.parse(plan.step()).request
+// and call plan.respond(status, body), until there is a receipt.
 ```
 
 [`tests/run.mjs`](../crates/icereport-wasm/tests/run.mjs) runs the whole flow. The component has the same names through jco.
@@ -32,7 +33,7 @@ const plan = submit(draft, token, ledger, keys, JSON.stringify(context), github)
 
 | | Browser build | Component |
 | --- | --- | --- |
-| A refused call | Throws an `Error`; its `message` is `{"errors":[{"code","path"}]}` | `err(list<problem>)`; jco throws it as `payload` |
+| A refused call | Throws an `Error`; its `message` is `{"errors":[{"code","path"}]}`, plus `offset` for `API_JSON` | `err(list<problem>)`; jco throws it as `payload` |
 | A bug in icereport | Traps: `WebAssembly.RuntimeError`. Drop the instance, don't call it again | Traps |
 
 `API_NULL`, `API_UTF8` and `API_INTERNAL` don't occur here. The report key's length error is `API_INPUT` at `/report_key`.

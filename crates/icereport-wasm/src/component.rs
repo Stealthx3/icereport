@@ -22,6 +22,7 @@ fn problems(e: api::ApiError) -> Vec<wit::Problem> {
         .map(|(code, path)| wit::Problem {
             code: (*code).to_owned(),
             path: path.clone(),
+            offset: e.offset().and_then(|n| u32::try_from(n).ok()),
         })
         .collect()
 }
@@ -164,8 +165,8 @@ impl wit::GuestPlan for Plan {
         self.0.borrow().decision()
     }
 
-    fn step(&self) -> String {
-        self.0.borrow().step()
+    fn step(&self) -> Result<String> {
+        self.0.borrow().step().map_err(problems)
     }
 
     fn respond(&self, status: u16, body: String) -> Result<String> {

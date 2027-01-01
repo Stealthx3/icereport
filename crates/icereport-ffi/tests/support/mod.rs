@@ -13,19 +13,23 @@ pub const NONCE: &str = "00112233445566778899aabbccddeeff";
 pub const REQUEST: &str = r#"{"schema":"icereport.request/1","category":"crash","fields":[{"id":"user.description","purpose":"what the user saw"}]}"#;
 pub const GITHUB: &str =
     r#"{"owner":"example-org","repo":"example-app","mode":"token","app":"Example"}"#;
-pub const CONTEXT: &str = r#"{"rule_packs":["strategy-a@0.1.0"],"region":"DE","signals":[],"now":"2026-12-27T10:01:00.000Z","receipt_id":"01j9zq4v7e3k8m2n5p6r7s8t9v"}"#;
+/// Goes without the notice check; [`Host::context`] has it.
+pub const CONTEXT: &str = r#"{"rule_packs":["strategy-a@0.1.0"],"region":"DE","signals":[],"now":"2026-12-27T10:01:00.000Z","receipt_id":"01j9zq4v7e3k8m2n5p6r7s8t9v","notice":null}"#;
 
 pub fn c(s: &str) -> CString {
     CString::new(s).expect("no NUL")
 }
 
-/// The last error's text; empty after a success.
+/// The last error's text; empty after a success. A panic the library caught is a bug, so it fails
+/// the test, and under fuzzing the target, which would otherwise never see it.
 pub fn last_error() -> String {
     // SAFETY: the library returns a valid string, copied before the next call.
-    unsafe { CStr::from_ptr(icereport_last_error()) }
+    let error = unsafe { CStr::from_ptr(icereport_last_error()) }
         .to_str()
         .expect("UTF-8")
-        .to_owned()
+        .to_owned();
+    assert!(!error.contains("API_INTERNAL"), "{error}");
+    error
 }
 
 /// Takes a returned string: its text, or the error when it is NULL.
@@ -115,9 +119,23 @@ impl Host {
         }
     }
 
+    /// The context with the digest of the notice shown.
+    pub fn context(&self) -> String {
+        let digest = member(&self.notice, "digest");
+        CONTEXT.replace("null", &format!(r#""{digest}""#))
+    }
+
     pub fn submit(&self, token: Option<&str>) -> Result<*mut IcereportPlan, String> {
+        self.submit_with(token, &self.context())
+    }
+
+    pub fn submit_with(
+        &self,
+        token: Option<&str>,
+        context: &str,
+    ) -> Result<*mut IcereportPlan, String> {
         let token = token.map(c);
-        let context = c(CONTEXT);
+        let context = c(context);
         // SAFETY: live handles and valid strings.
         unsafe {
             made(icereport_submit(

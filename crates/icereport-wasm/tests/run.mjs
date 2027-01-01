@@ -119,6 +119,7 @@ const context = JSON.stringify({
   signals: [],
   now: "2026-12-27T10:01:00.000Z",
   receipt_id: "01j9zq4v7e3k8m2n5p6r7s8t9v",
+  notice: claims.notice,
 });
 const submit = (token, l = ledger) => api.submit(draft, token, l, keys, context, github);
 
@@ -151,5 +152,14 @@ refused("CONSENT_WITHDRAWN", () => submit(other, fresh));
 // Bad arguments are errors.
 refused("API_INPUT", () => api.Draft.prepare("{}", new Uint8Array(31)));
 refused("API_INPUT", () => keys.add("host-2", new Uint8Array(31)));
-refused("API_JSON", () => api.signals("{"));
+const silent = JSON.stringify({ ...JSON.parse(context), notice: undefined });
+const unsaid = () => api.submit(draft, token, ledger, keys, silent, github);
+assert.equal(refused("API_INPUT", unsaid), '{"errors":[{"code":"API_INPUT","path":"/notice"}]}');
+try {
+  api.signals("[1,]");
+  assert.fail("accepted");
+} catch (e) {
+  const [{ code, path, offset }] = errorsOf(e);
+  assert.deepEqual([code, path, offset], ["API_JSON", "/switches", 3]);
+}
 assert.equal(api.version(), "0.0.0");
