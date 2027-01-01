@@ -1,0 +1,80 @@
+{
+  "connector": {
+    "owner": "Stealthx3",
+    "repo": "icefin-player",
+    "app": "IceFin Player",
+    "mode": "url",
+    "private_vulnerability_reporting": true
+  },
+  "notice": {
+    "rule_packs": [
+      "strategy-a@0.1.0"
+    ],
+    "region": "unknown",
+    "app": "IceFin Player",
+    "destination": "the IceFin Player issue tracker",
+    "controller": "The IceSuite project",
+    "contact": "https://github.com/Stealthx3/icefin-player/issues",
+    "basis": "consent"
+  },
+  "requests": {
+    "ui": {
+      "schema": "icereport.request/1",
+      "category": "ui",
+      "fields": [
+        { "id": "app.version", "purpose": "match the build" },
+        { "id": "app.component", "purpose": "which screen the problem is on" },
+        { "id": "os.family", "purpose": "problems that only one system has" },
+        { "id": "os.version", "purpose": "problems that only one system version has", "params": { "granularity": "major" } },
+        { "id": "os.desktop", "purpose": "windows and input differ between desktops and Game Mode" },
+        { "id": "display.resolution", "purpose": "layout depends on the screen's size", "params": { "granularity": "class" } },
+        { "id": "display.hdr", "purpose": "HDR screens are drawn in another way" },
+        { "id": "locale.language", "purpose": "texts that don't fit in one language" },
+        { "id": "user.description", "purpose": "what you saw" },
+        { "id": "user.steps", "purpose": "how to make it happen again" }
+      ],
+      "budget": {
+        "max_bytes": 32768
+      },
+      "policy": "warn"
+    },
+    "performance": {
+      "schema": "icereport.request/1",
+      "category": "performance",
+      "fields": [
+        { "id": "app.version", "purpose": "match the build" },
+        { "id": "app.channel", "purpose": "tell a beta from a stable version" },
+        { "id": "os.family", "purpose": "problems that only one system has" },
+        { "id": "os.version", "purpose": "problems that only one system version has", "params": { "granularity": "major" } },
+        { "id": "runtime.sandbox", "purpose": "the sandbox changes which drivers the app finds" },
+        { "id": "hw.ram", "purpose": "slow when memory is short", "params": { "granularity": "band" } },
+        { "id": "hw.gpu", "purpose": "drawing and video depend on the graphics card", "params": { "granularity": "family" } },
+        { "id": "hw.gpu_driver", "purpose": "drawing and video depend on the driver", "params": { "granularity": "major" } },
+        { "id": "display.refresh", "purpose": "stutter depends on the refresh rate", "params": { "granularity": "band" } },
+        { "id": "display.hdr", "purpose": "HDR video takes another path" },
+        { "id": "media.playback", "purpose": "which video format and decoder were in use" },
+        { "id": "log.tail", "purpose": "what the player did before the problem", "params": { "lines": 200 } },
+        { "id": "user.description", "purpose": "what you saw" }
+      ],
+      "budget": {
+        "max_bytes": 32768
+      },
+      "policy": "warn"
+    },
+    "security": {
+      "schema": "icereport.request/1",
+      "category": "security",
+      "fields": [
+        { "id": "app.version", "purpose": "match the build" },
+        { "id": "os.family", "purpose": "problems that only one system has" },
+        { "id": "os.version", "purpose": "problems that only one system version has", "params": { "granularity": "major" } },
+        { "id": "user.description", "purpose": "what you saw" },
+        { "id": "user.steps", "purpose": "how to make it happen again" }
+      ],
+      "budget": {
+        "max_bytes": 32768
+      },
+      "policy": "warn"
+    }
+  }
+}
