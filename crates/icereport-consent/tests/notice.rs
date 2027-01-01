@@ -190,7 +190,10 @@ fn the_notice_shows_where_the_report_really_goes() {
     for (via, line) in [
         ("browser", "You post it there yourself, in your browser"),
         ("direct", "The app sends it there directly."),
-        (relay, "The app sends it through relay.example.com:8443, whose"),
+        (
+            relay,
+            "The app sends it through relay.example.com:8443, whose",
+        ),
     ] {
         let mut i = info(true, false, "DE");
         i.destination_id.via = via.into();
