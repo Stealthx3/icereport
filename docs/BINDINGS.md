@@ -58,6 +58,19 @@ icereport.prepare(input, reportKey).use { draft ->    // wipes `input`
 
 - **Call from ordinary threads**, not from Java's virtual threads: an error's text belongs to the thread that made the call.
 
+## Flathub
+
+**Build the library from source there; the release's finished file isn't enough.** Flathub's [requirements](https://docs.flathub.org/docs/for-app-authors/requirements), read on 1 January 2027, say under "Building from source": "All source available submissions must be built entirely from source code." This covers the app and what its manifest brings along. Reviewers can allow exceptions, mainly for well-known vendors; an unusual build isn't a reason. The page doesn't name the case of a finished library from a release, but nothing in it allows one.
+
+The build has no network, so a Flathub manifest needs:
+
+- the source of the release's tag, in place of the archive;
+- a list of the crates in `Cargo.lock` as sources, which Flatpak's `flatpak-builder-tools` can write;
+- a Rust compiler of at least version 1.99 from the SDK's Rust extension;
+- the command `cargo build --release --locked --offline -p icereport-ffi`, and the licences as in the archive.
+
+None of this has been tried yet. Outside Flathub, in the apps' own Flatpak repositories, the release's file is fine.
+
 ## Codes of the bindings
 
 Both bindings add three error codes of their own:

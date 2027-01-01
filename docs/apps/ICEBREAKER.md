@@ -9,7 +9,7 @@ What IceBreaker's own session needs to build "Report a problem". Start when rele
 | From the archive | To |
 | --- | --- |
 | `share/icereport/kotlin/Icereport.kt`, `IcereportPlatform.kt` | The desktop sources, unchanged, with the release's number beside them |
-| `lib/libicereport.so.1` | Both Flatpak manifests, as a module. JNA should find it in `/app/lib` like `mpv`; check that in the built Flatpak |
+| `lib/libicereport.so.1` | The beta Flatpak manifest, as a module; the Flathub one builds it from source (below). JNA should find it in `/app/lib` like `mpv`; check that in the built Flatpak |
 
 ```yaml
 - name: icereport
@@ -26,7 +26,7 @@ What IceBreaker's own session needs to build "Report a problem". Start when rele
 
 - JNA 5.14.0 is already there, and `createDistributable` doesn't shrink. If a build ever does, it needs the keep rules in [BINDINGS.md](../BINDINGS.md#kotlin).
 - **Desktop only.** There is no library for Android yet, so the button isn't shown there.
-- Flathub may ask to build the library from source instead of taking the release's file. That is possible (`scripts/build-release.sh ffi`, with the crates of `Cargo.lock`), but isn't prepared.
+- **Flathub wants the library built from source**, so this module is only for the app's own repository. What the Flathub manifest needs: [BINDINGS.md](../BINDINGS.md#flathub). It hasn't been tried.
 
 ## 2. The calls, in this order
 
