@@ -600,8 +600,7 @@ pub fn submit(
     };
     let (plan, decision) =
         consent::submit(&draft.0, token.as_ref(), &mut ledger.0, &ctx, &connector.0)?;
-    let plan =
-        plan.map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
+    let plan = plan.map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))?;
     Ok(Plan {
         connector: connector.0.clone(),
         decision,

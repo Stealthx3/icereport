@@ -576,7 +576,7 @@ pub unsafe extern "C" fn icereport_plan_decision(plan: *const IcereportPlan) -> 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_plan_step(plan: *const IcereportPlan) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| lock(&unsafe { handle(plan, "plan") }?.0).step()
+    string(|| lock(&unsafe { handle(plan, "plan") }?.0).step())
 }
 
 /// Hands over the response to the current request and returns the next step. `body` may be NULL

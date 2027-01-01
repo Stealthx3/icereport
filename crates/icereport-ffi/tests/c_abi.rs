@@ -203,7 +203,11 @@ fn the_context_must_say_which_notice_was_shown() {
         Err(r#"{"errors":[{"code":"API_INPUT","path":"/notice"}]}"#.to_owned())
     );
     let another = CONTEXT.replace("null", &format!(r#""sha256:{}""#, "0".repeat(64)));
-    assert!(submit(&another).expect_err("another").contains("CONSENT_NOTICE"));
+    assert!(
+        submit(&another)
+            .expect_err("another")
+            .contains("CONSENT_NOTICE")
+    );
     // An explicit `null` goes without the check.
     let plan = host.submit_with(Some(&token), CONTEXT).expect("plan");
     // SAFETY: a live plan, freed once.
