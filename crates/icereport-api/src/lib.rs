@@ -9,7 +9,9 @@
 
 #![forbid(unsafe_code)]
 
-use icereport_connectors::{Dedupe, GitHub, HttpRequest, Plan as GitHubPlan, Receipt, Route};
+use icereport_connectors::{
+    Dedupe, GitHub, HttpRequest, Plan as GitHubPlan, Receipt, Route, draft_text,
+};
 use icereport_consent::signals::{self, SignalInputs, WindowsDiagnostics};
 use icereport_consent::{
     self as consent, Connector as _, Context, Decision, GateError, NoticeInfo, PackSet, Resolved,
@@ -273,6 +275,16 @@ impl Draft {
     #[must_use]
     pub fn digest(&self) -> String {
         consent::draft_digest(&self.0)
+    }
+
+    /// The report as readable markdown, for a file the user saves (spec/render.md#text). Not a
+    /// request: it reaches nobody until the user passes the file on.
+    ///
+    /// # Errors
+    /// Only for a bug in icereport.
+    pub fn text(&self) -> Result<String> {
+        draft_text(&self.0, catalog()?)
+            .map_err(|errs| list(errs.into_iter().map(|e| (e.code, e.path)).collect()))
     }
 
     /// What the preview says beside each attachment: `{"<field id>": ["…"]}`, fields without a

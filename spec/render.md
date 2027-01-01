@@ -50,16 +50,20 @@ Capabilities: `private` is true for a private repository, and for `security` rep
 | --- | --- | --- |
 | `token` | `POST https://api.github.com/repos/{owner}/{repo}/issues`, body `{title, body, labels}`, `secret: github_token` (a fine-grained token with Issues: write on this one repository, from the host's secret store, never compiled into a public binary) | `POST …/security-advisories/reports`, body `{summary, description}` |
 | `relay` | `POST {relay_url}`, body `icereport.relay/1`: `{schema, repo, draft: {schema, category, fields: [{id, status: "kept", value, omitted?}], summary}}`, the kept values, their left-out counts and the redaction summary only. The relay renders the issue itself with this renderer and its own app name and labels, so no markdown, title or labels leave the app (T49). No secret: the relay holds a GitHub App key and posts with an installation token. `app` and `labels` in the app's config don't apply | the same; the relay picks the route from its own repository settings |
-| `url` | `OPEN https://github.com/{owner}/{repo}/issues/new?title=…&labels=…&body=…`, at most 8,000 characters; a body that doesn't fit is cut at a safe boundary with a note, and the whole body goes to `clipboard` (T45) | `OPEN …/security/advisories/new`, title and body in `clipboard` |
+| `url` | `OPEN https://github.com/{owner}/{repo}/issues/new?title=…&body=…`, without labels, at most 8,000 characters; a body that doesn't fit is cut at a safe boundary with a note, and the whole body goes to `clipboard` (T45) | `OPEN …/security/advisories/new`, title and body in `clipboard` |
 
 A `security` report to a public repository without private vulnerability reporting is refused: `RENDER_PRIVATE_ONLY` at `/connector/config` (T42). The consent gate refuses it earlier through the capabilities.
 
 ### Issue {#body}
 
 - **Title**: `{app}: {category} report`, plus ` ({app.version})` when that field is kept and is a plain version string. No report text goes into the title.
-- **Labels**: `icereport`, `category:{category}`, then the configured labels.
+- **Labels**: `icereport`, `category:{category}`, then the configured labels. Never in `url` mode: GitHub lets only people who may label issues use labels in a link and answers others with an error page, and the reporter usually isn't one of them.
 - **Body**: a hidden fingerprint marker, a one-line header, the redaction summary, then one collapsible `<details>` section per kept field, in draft order. Every value sits in a fenced code block (`text`, or `json` in RFC 8785 form) whose fence is longer than any backtick run in the value, so nothing in it renders: no markup, HTML, `@mentions`, `#refs` or links (T40). An attachment whose draft field has an `omitted` count starts with `_Details left out: at least {n}._`, above the block ([caps.md](caps.md#omitted)). Section titles are catalog titles (escaped) and field ids (only `[a-z0-9._]`, which the renderer checks).
 - **Limit**: at most 65,536 UTF-16 code units. Sections are added whole while they fit; the first that doesn't is cut inside its content (marked `[truncated]`, before the closing fence), and the rest are left out with a note (T41).
+
+### Text for a saved file {#text}
+
+`draft_text` (C: `icereport_draft_text`) gives the same body for a file the user saves, and never cuts it. It takes a draft, names no destination and is no request, so it needs no consent token: nothing leaves the computer until the user passes the file on. An app says so beside the button, and offers this way for `security` reports too.
 
 ### Fingerprint {#fingerprint}
 

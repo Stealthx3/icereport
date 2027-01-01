@@ -95,6 +95,12 @@ char *icereport_draft_json(const icereport_draft *draft);
 // `draft` must be NULL or a live draft.
 char *icereport_draft_digest(const icereport_draft *draft);
 
+// The report as readable markdown, for a file the user saves: the body an issue would have, never
+// cut. It sends nothing and needs no consent token.
+//
+// `draft` must be NULL or a live draft.
+char *icereport_draft_text(const icereport_draft *draft);
+
 // What the preview says beside each attachment, by field id: that details were left out, or that
 // only the summary is included. `strings_json` is an `icereport.strings/1` table; NULL is English.
 //

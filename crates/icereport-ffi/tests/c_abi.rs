@@ -109,6 +109,13 @@ fn a_consented_report_reaches_its_receipt_and_is_withdrawn() {
         let decision = take(icereport_plan_decision(plan)).expect("decision");
         assert!(decision.contains(r#""fields":["user.description"]"#));
         let step = take(icereport_plan_step(plan)).expect("step");
+        // The text for a saved file is the body that is sent, here JSON in JSON.
+        let text = take(icereport_draft_text(host.draft)).expect("text");
+        assert!(text.contains("<EMAIL#1>"));
+        let escaped = |s: &str| json::to_canonical(&Value::string(s)).expect("string");
+        let inner = escaped(&text);
+        let twice = escaped(&inner[1..inner.len() - 1]);
+        assert!(step.contains(&twice[1..twice.len() - 1]), "{text}");
         assert!(step.starts_with(r#"{"request":{"#) && step.contains(r#""method":"POST""#));
         assert!(step.contains("<EMAIL#1>") && !step.contains("dana.lee"));
 
@@ -320,6 +327,7 @@ fn bad_arguments_are_errors_not_crashes() {
         };
         assert_eq!(take(icereport_validate(null())), null_error("request"));
         assert_eq!(take(icereport_draft_json(null())), null_error("draft"));
+        assert_eq!(take(icereport_draft_text(null())), null_error("draft"));
         assert_eq!(take(icereport_ledger_json(null())), null_error("ledger"));
         assert_eq!(take(icereport_plan_step(null())), null_error("plan"));
         assert!(made(icereport_prepare(null(), key, 32)).is_err());

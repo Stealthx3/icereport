@@ -190,6 +190,7 @@ pub fn every_call(data: &[u8]) {
             take(icereport_draft_json(p)).expect("draft");
             take(icereport_draft_digest(p)).expect("digest");
             take(icereport_draft_notes(p, null())).expect("notes");
+            take(icereport_draft_text(p)).expect("text");
             icereport_draft_free(p);
         }
         let _ = made(icereport_prepare(d, data.as_ptr(), data.len())).map(|p| {
