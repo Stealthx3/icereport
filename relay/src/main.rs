@@ -4,6 +4,7 @@
 //! mints GitHub App installation tokens and runs the steps the logic describes. It logs status
 //! codes and error codes only, never a report or an address.
 
+mod http;
 mod net;
 
 use icereport_connectors::{HttpRequest, Method};
@@ -450,28 +451,11 @@ fn load_config() -> Config {
         *b = u8::from_str_radix(&wk[i * 2..i * 2 + 2], 16).unwrap_or(0);
     }
     drop(wk);
-    // One crypto stack: rustls on ring, the same library that signs the App's JWT. rustls marks
-    // its ring provider deprecated because it lacks post-quantum key exchange; one stack in the
-    // image was the coordinator's call (docs/DECISIONS.md), and moving both TLS and the JWT to
-    // aws-lc-rs is the way to get it later.
-    #[allow(deprecated)]
-    let ring_provider = rustls::crypto::ring::default_provider();
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::Rustls)
-        .unversioned_rustls_crypto_provider(Arc::new(ring_provider))
-        .build();
-    let config: ureq::config::Config = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        // A redirect would send a report to a repository nobody agreed to (spec/render.md#http).
-        .max_redirects(0)
-        .timeout_global(Some(Duration::from_secs(20)))
-        .tls_config(tls)
-        .build();
     let app = App {
         id: app_id,
         key,
         rng: SystemRandom::new(),
-        agent: config.into(),
+        agent: http::agent(Duration::from_secs(20)),
         tokens: Mutex::new(HashMap::new()),
     };
     // Without `app_slug` in the config, ask GitHub which App the key belongs to.

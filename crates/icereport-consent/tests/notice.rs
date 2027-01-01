@@ -192,7 +192,15 @@ fn the_notice_shows_where_the_report_really_goes() {
         ("direct", "The app sends it there directly."),
         (
             relay,
-            "The app sends it through relay.example.com:8443, whose",
+            "The app sends it through relay.example.com:8443/v1/report, whose",
+        ),
+        (
+            "https://relay.example.com:8443/v1/other",
+            "The app sends it through relay.example.com:8443/v1/other, whose",
+        ),
+        (
+            "https://relay.example.com/",
+            "The app sends it through relay.example.com, whose",
         ),
     ] {
         let mut i = info(true, false, "DE");
@@ -205,8 +213,9 @@ fn the_notice_shows_where_the_report_really_goes() {
         assert_eq!(id, Some(i.destination_id));
         digests.push(n.digest);
     }
+    digests.sort();
     digests.dedup();
-    assert_eq!(digests.len(), 3, "the digest covers the destination");
+    assert_eq!(digests.len(), 5, "the digest covers the destination");
 }
 
 #[test]

@@ -113,11 +113,11 @@ fn a_consented_report_reaches_its_receipt_and_is_withdrawn() {
         assert!(step.contains("<EMAIL#1>") && !step.contains("dana.lee"));
 
         // A failed response keeps the step, so the host can try again.
-        let failed = take(icereport_plan_respond(plan, 502, null()));
-        assert_eq!(
-            failed,
-            Err(r#"{"errors":[{"code":"RESPONSE_STATUS","path":""}]}"#.to_owned())
-        );
+        for status in [502, 307, 0] {
+            let failed = take(icereport_plan_respond(plan, status, null()));
+            let want = r#"{"errors":[{"code":"RESPONSE_STATUS","path":""}]}"#;
+            assert_eq!(failed, Err(want.to_owned()), "{status}");
+        }
         assert_eq!(take(icereport_plan_step(plan)), Ok(step));
 
         let created =

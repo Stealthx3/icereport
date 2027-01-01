@@ -1,0 +1,84 @@
+{
+  "schema": "icereport.vector/1",
+  "id": "render-config-relay-query",
+  "kind": "render",
+  "description": "A relay address with a query is refused: two queries would count as one destination, so consent for one would pass for the other.",
+  "spec": [
+    "render.md#config",
+    "consent.md#destination"
+  ],
+  "requires": {
+    "catalog": "1.0.0"
+  },
+  "input": {
+    "draft": {
+      "schema": "icereport.draft/1",
+      "category": "crash",
+      "policy": "warn",
+      "budget": {
+        "max_bytes": 65536,
+        "payload_bytes": 343
+      },
+      "fields": [
+        {
+          "id": "app.version",
+          "class": "S0",
+          "status": "kept",
+          "value": "2.0.1"
+        },
+        {
+          "id": "os.family",
+          "class": "S1",
+          "status": "absent"
+        },
+        {
+          "id": "error.stacktrace",
+          "class": "S2",
+          "status": "kept",
+          "value": "Traceback (most recent call last):\n  File \"app/main.py\", line 42, in run\n    load(/home/<USERNAME#1>/notes.txt)\n  File \"app/io.py\", line 7, in load\nOSError: [Errno 2] No such file: /home/<USERNAME#1>/notes.txt"
+        },
+        {
+          "id": "user.description",
+          "class": "S2",
+          "status": "kept",
+          "value": "Saving to /home/<USERNAME#1>/notes.txt failed for <EMAIL#1>"
+        }
+      ],
+      "ledger": [],
+      "summary": [
+        {
+          "type": "EMAIL",
+          "count": 1
+        },
+        {
+          "type": "USERNAME",
+          "count": 1
+        }
+      ],
+      "findings": [],
+      "trimmed": []
+    },
+    "connector": {
+      "id": "github",
+      "config": {
+        "owner": "example-org",
+        "repo": "example-app",
+        "app": "Example App",
+        "mode": "relay",
+        "relay_url": "https://relay.example.com/v1/report?tenant=a"
+      }
+    }
+  },
+  "expect": {
+    "outcome": "error",
+    "errors": [
+      {
+        "code": "RENDER_CONFIG",
+        "path": "/connector/config/relay_url"
+      }
+    ]
+  },
+  "tags": [
+    "t38"
+  ]
+}

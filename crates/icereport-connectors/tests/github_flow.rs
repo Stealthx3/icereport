@@ -162,6 +162,28 @@ fn receipts_from_responses() {
     );
 }
 
+/// The host must not follow a redirect (spec/render.md#http). A redirect it hands over is refused,
+/// whatever its body says, and so is the 0 a browser gives for one it was told not to follow.
+#[test]
+fn a_redirect_is_not_a_receipt() {
+    let id = "0000000000000000000000000a";
+    let relayed = r#"{"schema":"icereport.relay-response/1","route":"issue","number":42}"#;
+    let created = r#"{"number":42}"#;
+    let (relay, direct) = (
+        relay_at("https://relay.example.com/v1/report"),
+        gh(r#","mode":"token""#),
+    );
+    for (connector, body) in [(&relay, relayed), (&direct, created)] {
+        assert!(connector.receipt(id, Route::Issue, 201, body).is_ok());
+        for status in [0, 301, 302, 303, 307, 308] {
+            assert_eq!(
+                connector.receipt(id, Route::Issue, status, body),
+                Err(ResponseError::Status(status))
+            );
+        }
+    }
+}
+
 #[test]
 fn withdrawal_where_github_allows_it() {
     let g = gh(r#","mode":"token""#);
@@ -363,19 +385,18 @@ fn a_withdraw_token_goes_only_to_the_relay_that_issued_it() {
     }
     // Nor does a receipt from a relay turn into a request with the host's own token.
     assert!(gh(r#","mode":"token""#).withdraw(&receipt).is_none());
-    // The same relay, written another way or with another query.
-    let same = relay_at("https://RELAY-A.example.com:443/v1/report?key=1");
+    // The same relay, written another way.
+    let same = relay_at("https://RELAY-A.example.com:443/v1/report");
     assert!(same.withdraw(&receipt).is_some());
     assert_eq!(receipt.via, "https://relay-a.example.com/v1/report");
 }
 
 #[test]
 fn a_stored_receipt_says_how_it_was_sent() {
-    let receipt = sent_through(&relay_at("https://relay-a.example.com/v1/report?key=1"));
+    let receipt = sent_through(&relay_at("https://relay-a.example.com/v1/report"));
     let stored = receipt.to_json();
     assert_eq!(Receipt::from_json(&stored), Some(receipt));
     let text = json::to_canonical(&stored).unwrap();
-    assert!(!text.contains("key=1"), "{text}");
     let without = text.replace(r#","via":"https://relay-a.example.com/v1/report""#, "");
     assert_ne!(without, text);
     assert_eq!(Receipt::from_json(&json::parse(&without).unwrap()), None);

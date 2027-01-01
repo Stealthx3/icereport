@@ -770,9 +770,9 @@ mod tests {
         for (url, name) in [
             ("https://R.Example.com", "https://r.example.com/"),
             ("https://r.example.com:443/", "https://r.example.com/"),
-            ("https://r.example.com:0443?k=1", "https://r.example.com/"),
+            ("https://r.example.com:0443", "https://r.example.com/"),
             ("https://r.example.com:80/A", "https://r.example.com:80/A"),
-            ("https://r.example.com/a?k=/x:1", "https://r.example.com/a"),
+            ("https://r.example.com/a/x:1", "https://r.example.com/a/x:1"),
             ("http://localhost:80/a", "http://localhost/a"),
             ("http://[::1]/a", "http://[::1]/a"),
             ("http://[::1]:8080/a", "http://[::1]:8080/a"),
@@ -814,6 +814,9 @@ mod tests {
             "ftp://localhost/v1/report",
             "https:///v1/report",
             "https://relay.example.com/a b",
+            // A query, which the destination's name can't tell apart.
+            "https://relay.example.com/v1/report?tenant=a",
+            "https://relay.example.com?",
         ]) {
             assert!(!valid_relay_url(bad), "{bad}");
         }
