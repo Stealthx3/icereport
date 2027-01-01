@@ -301,9 +301,7 @@ pub fn generate(
     // Where the report goes is always shown too: the token records it (threat T38).
     let public = !info.caps.private;
     for element in NOTICE_ELEMENTS {
-        let show = required(element)
-            || *element == "destination"
-            || (*element == "public_visibility" && public);
+        let show = required(element) || (*element == "public_visibility" && public);
         if !show {
             continue;
         }
