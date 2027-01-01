@@ -4,8 +4,8 @@
 //! narrow, expired and replayed tokens, and the connector never sees a refused draft.
 
 use icereport_consent::{
-    Claims, Connector, ConnectorCaps, Consented, Context, Keys, Ledger, PackSet, Scope, TokenKey,
-    draft_digest, mint, parse_time, submit,
+    Claims, Connector, ConnectorCaps, Consented, Context, Destination, Keys, Ledger, PackSet,
+    Scope, TokenKey, draft_digest, mint, parse_time, submit,
 };
 use icereport_core::catalog::Class;
 use icereport_core::json::{self, Value};
@@ -26,9 +26,19 @@ impl Connector for Counting {
             country: Some("DE".into()),
         }
     }
+    fn destination(&self) -> Destination {
+        destination()
+    }
     fn render(&self, c: &Consented<'_>) -> Vec<String> {
         self.calls.set(self.calls.get() + 1);
         c.draft().fields.iter().map(|f| f.id.clone()).collect()
+    }
+}
+
+fn destination() -> Destination {
+    Destination {
+        id: "github:example-org/example-app".into(),
+        via: "direct".into(),
     }
 }
 
@@ -55,6 +65,7 @@ fn claims(d: &Draft, classes: Vec<Class>, expires: &str) -> Claims {
         draft: Some(draft_digest(d)),
         category: "crash".into(),
         classes,
+        destination: destination(),
         basis: "consent".into(),
         capture_method: "user_action".into(),
         preview: true,

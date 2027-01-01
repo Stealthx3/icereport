@@ -4,6 +4,7 @@
 //! filesystem.
 
 use crate::GateError;
+use crate::destination::Destination;
 use crate::token::{Claims, Scope};
 use crate::util::{digest, format_time, is_digest, is_hex, obj, parse_time, ptr};
 use icereport_core::catalog::Class;
@@ -26,6 +27,8 @@ pub enum Event {
         category: String,
         /// Granted classes.
         classes: Vec<Class>,
+        /// Where the user agreed to send.
+        destination: Destination,
         /// Token expiry, ms since the epoch.
         expires_at: i64,
     },
@@ -70,6 +73,7 @@ impl Entry {
                 scope,
                 category,
                 classes,
+                destination,
                 expires_at,
             } => {
                 m.push(("event", Value::string("grant")));
@@ -79,6 +83,7 @@ impl Entry {
                     "classes",
                     Value::Array(classes.iter().map(|c| Value::string(c.as_str())).collect()),
                 ));
+                m.push(("destination", destination.to_json()));
                 m.push(("expires_at", Value::string(format_time(*expires_at))));
             }
             Event::Use { receipt_id } => {
@@ -201,6 +206,7 @@ impl Ledger {
                 scope: claims.scope,
                 category: claims.category.clone(),
                 classes: claims.classes.clone(),
+                destination: claims.destination.clone(),
                 expires_at: claims.expires_at,
             },
         )
@@ -364,6 +370,7 @@ fn parse_entry(v: &Value) -> Result<Entry, String> {
             "scope",
             "category",
             "classes",
+            "destination",
             "expires_at",
             "prev",
             "hash",
@@ -405,6 +412,10 @@ fn parse_entry(v: &Value) -> Result<Entry, String> {
                     cs.filter(|cs| !cs.is_empty() && cs.windows(2).all(|w| w[0] < w[1]))
                 })
                 .ok_or("classes")?,
+            destination: v
+                .get("destination")
+                .and_then(Destination::from_json)
+                .ok_or("destination")?,
             expires_at: parse_time(s("expires_at")?).ok_or("expires_at")?,
         },
         "use" => Event::Use {

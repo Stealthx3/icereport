@@ -116,10 +116,13 @@ void icereport_connector_free(icereport_connector *connector);
 // `connector` must be NULL or a live connector, `category` NULL or a NUL-terminated string.
 char *icereport_connector_caps(const icereport_connector *connector, const char *category);
 
-// The notice to show before consent, and its digest for the token.
+// The notice to show before consent, and its digest for the token: `{"notice": …, "digest": …}`.
+// The notice's `destination_id` says where the report goes and through whom; `icereport_grant`
+// needs it in the claims as `destination`.
 //
 // `connector` must be NULL or a live connector, `input_json` NULL or a NUL-terminated string.
-char *icereport_notice(const icereport_connector *connector, const char *input_json);
+char *icereport_notice(const icereport_connector *connector,
+                       const char *input_json);
 
 // The request that withdraws a sent report, from its stored receipt: `{"request": …}`, with
 // `null` where the destination allows no withdrawal.
@@ -169,6 +172,10 @@ bool icereport_ledger_withdraw(icereport_ledger *ledger, const char *nonce, cons
 // Records the user's consent: signs `claims_json` (an `icereport.token/1` without `sig`), appends
 // the grant to the ledger and returns the token. Call it only after the user consented.
 //
+// The claims must have `destination`: copy it from `destination_id` in the notice the user saw,
+// not from your configuration. `icereport_submit` refuses a connector for any other destination
+// (`CONSENT_DESTINATION`).
+//
 // `ledger` and `keys` must be NULL or live handles, `claims_json` NULL or a NUL-terminated string.
 char *icereport_grant(icereport_ledger *ledger,
                       const icereport_keys *keys,
@@ -202,6 +209,10 @@ char *icereport_plan_decision(const icereport_plan *plan);
 
 // What to do now: `{"request": …}` to execute (`icereport.http/1`), or `{"receipt": …}` to keep
 // once the report is sent.
+//
+// Don't follow redirects when you execute it, which most HTTP clients do by default: the report
+// would go to an address the user never agreed to. Pass the redirect's status to
+// `icereport_plan_respond`, which refuses it.
 //
 // `plan` must be NULL or a live plan.
 char *icereport_plan_step(const icereport_plan *plan);

@@ -5,7 +5,7 @@
 //! review the diff.
 
 use icereport_consent::notice::{self, NoticeInfo, Strings};
-use icereport_consent::{ConnectorCaps, PackSet};
+use icereport_consent::{ConnectorCaps, Destination, PackSet};
 use icereport_core::catalog::Class;
 use icereport_core::json::{self, Value};
 use icereport_core::prepare::{DraftField, FieldStatus};
@@ -26,6 +26,10 @@ fn info(private: bool, self_hosted: bool, country: &str) -> NoticeInfo {
     NoticeInfo {
         app: "Example App".into(),
         destination: "the Example App issue tracker".into(),
+        destination_id: Destination {
+            id: "github:example-org/example-app".into(),
+            via: "direct".into(),
+        },
         caps: ConnectorCaps {
             private,
             self_hosted,
@@ -160,6 +164,7 @@ fn refuses_a_notice_that_lacks_an_element() {
         .unwrap();
     let mut i = info(true, false, "DE");
     i.contact = " ".into();
+    i.destination = " ".into();
     i.retention_days = Some(1000);
     let errs = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap_err();
     let got: Vec<(&str, &str)> = errs.iter().map(|e| (e.code, e.path.as_str())).collect();
@@ -167,9 +172,52 @@ fn refuses_a_notice_that_lacks_an_element() {
         got,
         [
             ("NOTICE_ELEMENT", "/controller_contact"),
+            ("NOTICE_ELEMENT", "/destination"),
             ("NOTICE_RETENTION", "/retention_days")
         ]
     );
+}
+
+/// Whatever name the host gives it, the notice shows the real address and who carries the report.
+#[test]
+fn the_notice_shows_where_the_report_really_goes() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let resolved = PackSet::select(&["strategy-a@0.1.0"])
+        .unwrap()
+        .resolve("DE")
+        .unwrap();
+    let relay = "https://relay.example.com:8443/v1/report";
+    let mut digests = Vec::new();
+    for (via, line) in [
+        ("browser", "You post it there yourself, in your browser"),
+        ("direct", "The app sends it there directly."),
+        (
+            relay,
+            "The app sends it through relay.example.com:8443/v1/report, whose",
+        ),
+        (
+            "https://relay.example.com:8443/v1/other",
+            "The app sends it through relay.example.com:8443/v1/other, whose",
+        ),
+        (
+            "https://relay.example.com/",
+            "The app sends it through relay.example.com, whose",
+        ),
+    ] {
+        let mut i = info(true, false, "DE");
+        i.destination_id.via = via.into();
+        let n = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap();
+        let text = json::to_canonical(&n.json).unwrap();
+        let want = format!("The address is github.com/example-org/example-app. {line}");
+        assert!(text.contains(&want), "{text}");
+        let id = Destination::from_json(n.json.get("destination_id").unwrap());
+        assert_eq!(id, Some(i.destination_id));
+        digests.push(n.digest);
+    }
+    digests.sort();
+    digests.dedup();
+    assert_eq!(digests.len(), 5, "the digest covers the destination");
 }
 
 #[test]

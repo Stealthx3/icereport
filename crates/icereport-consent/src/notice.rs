@@ -3,6 +3,7 @@
 //! rules and the host's destination details into a layered, plain-language notice from a
 //! localizable string table. It refuses to produce a notice that lacks a required element.
 
+use crate::destination::Destination;
 use crate::gate::ConnectorCaps;
 use crate::pack::{NOTICE_ELEMENTS, Resolved};
 use crate::util::{digest, obj};
@@ -39,6 +40,9 @@ const KEYS: &[&str] = &[
     "purposes.default",
     "title.destination",
     "destination",
+    "destination.browser",
+    "destination.direct",
+    "destination.relay",
     "title.public_visibility",
     "public_visibility.public",
     "public_visibility.private",
@@ -227,6 +231,8 @@ pub struct NoticeInfo {
     pub app: String,
     /// The destination's name as users know it (`the Example project on GitHub`).
     pub destination: String,
+    /// Where the reports really go, from the connector (never from the host).
+    pub destination_id: Destination,
     /// The connector's capabilities (never taken from the request).
     pub caps: ConnectorCaps,
     /// Who is responsible for the reports.
@@ -274,7 +280,7 @@ pub fn generate(
     {
         errs.push(nerr("NOTICE_ELEMENT", "/controller_contact"));
     }
-    if required("destination") && info.destination.trim().is_empty() {
+    if info.destination.trim().is_empty() {
         errs.push(nerr("NOTICE_ELEMENT", "/destination"));
     }
     if !crate::pack::BASES.contains(&info.basis.as_str()) {
@@ -292,9 +298,12 @@ pub fn generate(
         .filter(|_| resolved.region != "unknown");
     let mut sections = Vec::new();
     // Public visibility is always shown, and first, when the destination is public (threat T43).
+    // Where the report goes is always shown too: the token records it (threat T38).
     let public = !info.caps.private;
     for element in NOTICE_ELEMENTS {
-        let show = required(element) || (*element == "public_visibility" && public);
+        let show = required(element)
+            || *element == "destination"
+            || (*element == "public_visibility" && public);
         if !show {
             continue;
         }
@@ -341,7 +350,7 @@ pub fn generate(
                     ps
                 }
             }
-            "destination" => vec![strings.get("destination", &dest)],
+            "destination" => vec![strings.get("destination", &dest), address(info, strings)],
             "public_visibility" => vec![strings.get(
                 if public {
                     "public_visibility.public"
@@ -417,8 +426,23 @@ pub fn generate(
                 ("region", Value::string(&resolved.region)),
             ]),
         ),
+        ("destination_id", info.destination_id.to_json()),
         ("sections", Value::Array(sections)),
     ]);
     let digest = digest(&doc).expect("notices hold strings and booleans");
     Ok(Notice { json: doc, digest })
+}
+
+/// The real address, whatever name the host gives the destination, and who carries the report.
+fn address(info: &NoticeInfo, strings: &Strings) -> String {
+    let d = &info.destination_id;
+    let address = d.address();
+    match (d.via.as_str(), d.relay()) {
+        ("browser", _) => strings.get("destination.browser", &[("address", &address)]),
+        (_, Some(relay)) => strings.get(
+            "destination.relay",
+            &[("address", &address), ("relay", relay)],
+        ),
+        _ => strings.get("destination.direct", &[("address", &address)]),
+    }
 }

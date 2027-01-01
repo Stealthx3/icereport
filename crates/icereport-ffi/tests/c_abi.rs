@@ -113,11 +113,11 @@ fn a_consented_report_reaches_its_receipt_and_is_withdrawn() {
         assert!(step.contains("<EMAIL#1>") && !step.contains("dana.lee"));
 
         // A failed response keeps the step, so the host can try again.
-        let failed = take(icereport_plan_respond(plan, 502, null()));
-        assert_eq!(
-            failed,
-            Err(r#"{"errors":[{"code":"RESPONSE_STATUS","path":""}]}"#.to_owned())
-        );
+        for status in [502, 307, 0] {
+            let failed = take(icereport_plan_respond(plan, status, null()));
+            let want = r#"{"errors":[{"code":"RESPONSE_STATUS","path":""}]}"#;
+            assert_eq!(failed, Err(want.to_owned()), "{status}");
+        }
         assert_eq!(take(icereport_plan_step(plan)), Ok(step));
 
         let created =
@@ -190,6 +190,41 @@ fn submit_refuses_without_a_covering_unused_token() {
     };
     assert!(ok);
     assert!(code(host.submit(Some(&token))).contains("CONSENT_WITHDRAWN"));
+}
+
+/// Consent is for one destination: where the report goes, and through whom.
+#[test]
+fn a_token_is_refused_by_another_destination() {
+    let submit_to = |config: &str| {
+        let mut host = Host::new();
+        let token = host.grant(r#""S2""#).expect("token");
+        let config = c(config);
+        // SAFETY: valid strings; the replaced connector is freed once, the new one by `Host`.
+        unsafe {
+            let other = made(icereport_connector_new(c"github".as_ptr(), config.as_ptr()));
+            icereport_connector_free(host.connector);
+            host.connector = other.expect("connector");
+        }
+        host.submit(Some(&token)).map(|plan| {
+            // SAFETY: a live plan, freed once.
+            unsafe { icereport_plan_free(plan) }
+        })
+    };
+    let refused = r#"{"errors":[{"code":"CONSENT_DESTINATION","path":"/token/destination"}]}"#;
+    let relay = r#","mode":"relay","relay_url":"https://relay.example.com/v1/report""#;
+    for (repo, mode) in [
+        ("another-app", r#","mode":"token""#),
+        ("example-app", r#","mode":"url""#),
+        ("example-app", relay),
+    ] {
+        let config = format!(r#"{{"owner":"example-org","repo":"{repo}","app":"Example"{mode}}}"#);
+        assert_eq!(submit_to(&config), Err(refused.to_owned()), "{config}");
+    }
+    // GitHub ignores case in a repository's name.
+    assert_eq!(
+        submit_to(&GITHUB.replace("example-app", "Example-App")),
+        Ok(())
+    );
 }
 
 #[test]

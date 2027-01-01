@@ -40,9 +40,20 @@ static void member(const char *json, const char *name, char *out, size_t size) {
   "{\"id\":\"user.description\",\"purpose\":\"what the user saw\"}]}"
 #define PACKS "\"rule_packs\":[\"strategy-a@0.1.0\"],\"region\":\"DE\""
 
+// Copies the first member `name` of `json`, a flat object, into `out`.
+static void object(const char *json, const char *name, char *out, size_t size) {
+  const char *at = strstr(json, name);
+  check(at != NULL && strncmp(at + strlen(name), "\":{", 3) == 0, name);
+  at += strlen(name) + 2;
+  size_t n = strcspn(at, "}") + 1;
+  check(n < size, name);
+  memcpy(out, at, n);
+  out[n] = '\0';
+}
+
 int main(void) {
   static const uint8_t report_key[32] = {1}, signing_key[32] = {2};
-  char digest[80], notice_digest[80], claims[1024];
+  char digest[80], notice_digest[80], destination[256], claims[1280];
 
   check(icereport_abi_version() == ICEREPORT_ABI_VERSION, "another ABI than the header's");
 
@@ -69,6 +80,8 @@ int main(void) {
   printf("notice: %s\n", notice);
   // The output's members are sorted, so the digest comes first; the notice has no such member.
   member(notice, "digest", notice_digest, sizeof notice_digest);
+  // Where the notice said the report goes: the user agrees to that, so the token names it.
+  object(notice, "destination_id", destination, sizeof destination);
   icereport_string_free(notice);
 
   // 3. The user said yes: record it.
@@ -86,11 +99,12 @@ int main(void) {
       "\"nonce\":\"00112233445566778899aabbccddeeff\","
       "\"issued_at\":\"2026-12-27T10:00:00.000Z\",\"expires_at\":\"2026-12-27T10:10:00.000Z\","
       "\"scope\":\"report\",\"draft\":\"%s\",\"category\":\"crash\",\"classes\":[\"S2\"],"
-      "\"basis\":\"consent\",\"capture\":{\"method\":\"user_action\",\"preview\":true},"
+      "\"destination\":%s,\"basis\":\"consent\","
+      "\"capture\":{\"method\":\"user_action\",\"preview\":true},"
       "\"notice\":\"%s\",\"profile\":{\"packs\":[\"strategy-a@0.1.0\"],\"region\":\"DE\"},"
       "\"separate\":[\"cross_border\",\"public_destination\"],"
       "\"subject\":{\"child\":false,\"parental_consent\":false}}",
-      digest, notice_digest);
+      digest, destination, notice_digest);
   check(n > 0 && (size_t)n < sizeof claims, "claims");
   char *token = icereport_grant(ledger, keys, claims);
   check(token != NULL, "grant");
