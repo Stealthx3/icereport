@@ -302,8 +302,7 @@ impl Allowlist {
         }
         if let Rule::Either(alts) = r
             && alts.iter().any(|a| {
-                let counted =
-                    |r: &Rule| matches!(r, Rule::Id(_) | Rule::Name) || is_device(r);
+                let counted = |r: &Rule| matches!(r, Rule::Id(_) | Rule::Name) || is_device(r);
                 self.holds(a, &counted, &mut Vec::new())
             })
         {
@@ -331,7 +330,9 @@ impl Allowlist {
             Rule::Ref(name) if seen.contains(&name.as_str()) => false,
             Rule::Ref(name) => {
                 seen.push(name);
-                self.defs.get(name).is_some_and(|d| self.holds(d, wanted, seen))
+                self.defs
+                    .get(name)
+                    .is_some_and(|d| self.holds(d, wanted, seen))
             }
             _ => r
                 .children()
