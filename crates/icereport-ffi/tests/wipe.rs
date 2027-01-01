@@ -96,7 +96,10 @@ fn a_malformed_document_leaves_no_parsed_text() {
 /// A string with escapes is built piece by piece; no outgrown buffer may stay behind.
 #[test]
 fn a_parsed_document_is_gone_once_wiped() {
-    let d = format!(r#"{{"CANARY\n{0}\n":["CANARY\n{0}\n{0}"]}}"#, "x".repeat(200));
+    let d = format!(
+        r#"{{"CANARY\n{0}\n":["CANARY\n{0}\n{0}"]}}"#,
+        "x".repeat(200)
+    );
     let n = freed_with_canary(|| {
         let mut v = json::parse(&d).expect("valid");
         wipe(&mut v);
@@ -120,8 +123,12 @@ fn a_refused_input_leaves_no_raw_values() {
         format!(r#"{{"request":{good},{raw},"CANARY":"CANARY"}}"#),
         format!(r#"{{"request":{good},{raw},"allowlist":"CANARY"}}"#),
         format!(r#"{{"request":{good},{raw},"allowlist":["CANARY",1]}}"#),
-        format!(r#"{{"request":{good},"values":{{"user.description":"CANARY"}},"known_values":"CANARY"}}"#),
-        format!(r#"{{"request":{good},"values":{{"user.description":"CANARY"}},"known_values":[{{"kind":"CANARY","value":"CANARY"}}]}}"#),
+        format!(
+            r#"{{"request":{good},"values":{{"user.description":"CANARY"}},"known_values":"CANARY"}}"#
+        ),
+        format!(
+            r#"{{"request":{good},"values":{{"user.description":"CANARY"}},"known_values":[{{"kind":"CANARY","value":"CANARY"}}]}}"#
+        ),
     ];
     let mut left = Vec::new();
     for d in &inputs {
