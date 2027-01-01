@@ -34,7 +34,7 @@ A `render` vector's output is `{ "http": <description> }`.
 | --- | --- |
 | `owner`, `repo` | The repository (GitHub's name rules) |
 | `mode` | `relay`, `token` or `url` |
-| `relay_url` | Relay mode only: the relay's `https://` endpoint, or plain `http://` to the loopback host only (`localhost`, `127.0.0.1` or `[::1]`, any port) for development. The host is parsed, not prefix-matched, and userinfo (anything before an `@` in the authority) is refused, so `http://localhost:1` followed by `@evil.example/` is an error |
+| `relay_url` | Relay mode only: the relay's `https://` endpoint, or plain `http://` to the loopback host only (`localhost`, `127.0.0.1` or `[::1]`, any port) for development. The host is parsed, not prefix-matched, and userinfo (anything before an `@` in the authority) is refused, so `http://localhost:1` followed by `@evil.example/` is an error. So is a query: two queries on one address would count as one [destination](consent.md#destination). A relay that wants a key takes it in a header, which the host adds when it executes the request; don't put one in the path, which the notice shows and the token, the ledger and the receipt store |
 | `private` | The repository is private (default false). A public repository's capability `private: false` flows into the notice (T43) |
 | `private_vulnerability_reporting` | The repository accepts private vulnerability reports (default false) |
 | `labels` | Up to 10 extra labels |

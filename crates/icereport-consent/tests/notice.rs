@@ -164,6 +164,7 @@ fn refuses_a_notice_that_lacks_an_element() {
         .unwrap();
     let mut i = info(true, false, "DE");
     i.contact = " ".into();
+    i.destination = " ".into();
     i.retention_days = Some(1000);
     let errs = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap_err();
     let got: Vec<(&str, &str)> = errs.iter().map(|e| (e.code, e.path.as_str())).collect();
@@ -171,6 +172,7 @@ fn refuses_a_notice_that_lacks_an_element() {
         got,
         [
             ("NOTICE_ELEMENT", "/controller_contact"),
+            ("NOTICE_ELEMENT", "/destination"),
             ("NOTICE_RETENTION", "/retention_days")
         ]
     );

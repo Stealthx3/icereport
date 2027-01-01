@@ -8,7 +8,7 @@
 2. Show the preview: `icereport_draft_json` (exactly what would be sent) with `icereport_draft_notes` beside attachments, and the notice from `icereport_notice`.
 3. The user consents: `icereport_grant` signs the token and records the grant. Its claims hold `icereport_draft_digest` and, from `icereport_notice`'s output, the `digest` and the notice's `destination_id` (as `destination`).
 4. `icereport_submit`: the consent gate. It gives a **plan handle**, or refuses. **Store the ledger now**, before you send anything.
-5. Execute the request in `icereport_plan_step` without following redirects, pass the response to `icereport_plan_respond`, and repeat until the step is a receipt. Store the receipt; `icereport_withdraw` takes it.
+5. Execute the request in `icereport_plan_step` **without following redirects** (most HTTP clients follow them by default), pass the response to `icereport_plan_respond`, and repeat until the step is a receipt. Store the receipt; `icereport_withdraw` takes it.
 
 `icereport_submit` takes the draft handle, never JSON, and nothing else returns a request that sends a report. So a host can show a draft before any connector exists, but can't send one without the gate.
 
@@ -26,7 +26,7 @@
 
 | | |
 | --- | --- |
-| Version | Compare `icereport_abi_version()` with `ICEREPORT_ABI_VERSION` at startup. The number grows with every incompatible change. New members in returned JSON and new error codes aren't one: ignore what you don't know. |
+| Version | Compare `icereport_abi_version()` with `ICEREPORT_ABI_VERSION` at startup. The number grows with every incompatible change, and a new **required** member in an input document is one. That counts from the first release: until then such a change is marked "Breaking" in the [changelog](CHANGELOG.md) and the number stays. New members in returned JSON and new error codes aren't incompatible: ignore what you don't know. |
 | Strings | NUL-terminated UTF-8. Documents are JSON, parsed strictly: unknown members and duplicate keys are errors. |
 | Ownership | A returned `char *` is yours: `icereport_string_free`. Don't change it before that (`strtok` does): its length is read again. A returned `const char *` is borrowed. Each handle has its own `_free`; handles don't depend on each other, so the order doesn't matter. Every free ignores NULL. |
 | Errors | NULL or `false`. `icereport_last_error()` then holds `{"errors":[{"code","path"}]}` for this thread: codes and paths, never a value. A path can repeat the name of an unknown member. It is empty after a success. |

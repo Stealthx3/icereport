@@ -437,7 +437,7 @@ pub fn generate(
 fn address(info: &NoticeInfo, strings: &Strings) -> String {
     let d = &info.destination_id;
     let address = d.address();
-    match (d.via.as_str(), d.relay_host()) {
+    match (d.via.as_str(), d.relay()) {
         ("browser", _) => strings.get("destination.browser", &[("address", &address)]),
         (_, Some(relay)) => strings.get(
             "destination.relay",

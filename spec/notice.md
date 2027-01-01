@@ -27,7 +27,7 @@ The notice tells the user, in plain language and before they consent, what a rep
 
 - **Layered.** `summary` is the first layer; `sections` are the second, one per element.
 - **Elements.** Exactly the resolved rules' `notice.required_elements`, in the order of the rule-pack schema's element list, plus `destination` always and `public_visibility` whenever the destination isn't private. A public destination's section comes **first** and is `prominent` (threat T43).
-- **Destination.** The name the host gives it, then a line from the connector with the real address (`github.com/{owner}/{repo}` for `github:`) and who carries the report: the user in their browser, the app, or the relay, by its host and port. So a friendly name can't hide where a report goes.
+- **Destination.** The name the host gives it, then a line from the connector with the real address (`github.com/{owner}/{repo}` for `github:`) and who carries the report: the user in their browser, the app, or the relay, by its host, port and path (left out when it is only `/`). So a friendly name can't hide where a report goes, and two relays on one host don't read the same.
 - **`destination_id`.** The same destination for the token: the host copies it into the token's `destination`. It is part of the document, so the digest covers it.
 - **Fields.** One line per requested field: its catalog title (a custom field's description), its class in plain words, and the host's purpose where given.
 - **Digest.** `sha256:` and the hex SHA-256 of the notice's RFC 8785 form.

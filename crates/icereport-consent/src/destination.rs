@@ -36,10 +36,15 @@ impl Destination {
         })
     }
 
-    /// The relay's host, with its port if it has one; `None` without a relay.
+    /// The relay as the notice writes it: host, port if it has one, and path unless it is only `/`.
+    /// `None` without a relay.
     #[must_use]
-    pub fn relay_host(&self) -> Option<&str> {
-        self.via.split_once("://")?.1.split('/').next()
+    pub fn relay(&self) -> Option<&str> {
+        let (_, rest) = self.via.split_once("://")?;
+        Some(match rest.split_once('/') {
+            Some((host, "")) => host,
+            _ => rest,
+        })
     }
 
     /// How the notice writes the id: a repository as `github.com/{owner}/{repo}`.
@@ -100,7 +105,9 @@ mod tests {
             );
         }
         let d = read("github:example-org/example-app", relay).expect("relay");
-        assert_eq!(d.relay_host(), Some("relay.example.com:8443"));
+        assert_eq!(d.relay(), Some("relay.example.com:8443/v1/report"));
+        let d = read("github:a/b", "https://relay.example.com/").expect("relay");
+        assert_eq!(d.relay(), Some("relay.example.com"));
         for id in ["", "github", "github:", ":a", "github:A/b", "github:a b"] {
             assert_eq!(read(id, "direct"), None, "{id}");
         }

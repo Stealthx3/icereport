@@ -19,6 +19,7 @@ pub fn agent(timeout: Duration) -> ureq::Agent {
         .build();
     ureq::Agent::config_builder()
         .http_status_as_error(false)
+        .max_redirects(0)
         .timeout_global(Some(timeout))
         .tls_config(tls)
         .build()

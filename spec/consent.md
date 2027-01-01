@@ -59,7 +59,7 @@ Unknown members are errors. A signing key is at least 32 bytes, comes from the h
 `{id, via}`, named by the connector, never by the host or the request:
 
 - `id`: what receives the report, `{kind}:{name}` in lower case: `github:{owner}/{repo}`. GitHub ignores case in both names.
-- `via`: how it gets there. `browser`: the user posts it, under their own account. `direct`: the app sends it. Otherwise the relay, as `{scheme}://{host}{:port}{path}` with a lower-case host, without the scheme's default port and without the query, which may hold a key. The path counts, because one host can serve several relays.
+- `via`: how it gets there. `browser`: the user posts it, under their own account. `direct`: the app sends it. Otherwise the relay, as `{scheme}://{host}{:port}{path}` with a lower-case host, without the scheme's default port. The path counts, because one host can serve several relays. A relay address has no query ([render.md](render.md#config)).
 
 Two destinations are the same when both members are equal, byte for byte. Another relay is another destination, because its operator can read the report; so is `direct` after `browser`, because the user agreed to post the report themselves. The route on GitHub (issue, comment, private vulnerability report) isn't part of it: the category decides that.
 
