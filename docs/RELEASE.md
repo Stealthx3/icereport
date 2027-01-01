@@ -10,13 +10,25 @@ Text of the release page: [release-notes/v0.1.0.md](release-notes/v0.1.0.md) · 
 
 | | |
 | --- | --- |
-| SHA-256 | `@ARCHIVE@` |
-| Size | @SIZE@ bytes |
+| SHA-256 | `a087b68e1296d9f124b74d0eae16b06d28f33dc64f8535a66148dd0b46f14b91` |
+| Size | 750,474 bytes |
 | Needs | glibc 2.34 or later, x86_64. Nothing else |
 
 | File | SHA-256 |
 | --- | --- |
-@FILES@
+| `include/icereport.h` | `dbd7250fa1109caa1f7e8371c64d24f3429e3be557da79f96c46e29a6760e562` |
+| `include/icereport.hpp` | `212f39fc010e3e5f5586bc24741dfa298d50408c800374b503b1e5d9a9db4d3d` |
+| `include/icereport_platform.hpp` | `d6077f6a46c245319f443610492019adc3b5de5c02eb9d0520133c9895a44977` |
+| `lib/libicereport.so.1` | `d8259d838eb88ffb99b158856be3261b330d3cbfbf0f5798a5094579a236f3d7` |
+| `share/doc/icereport/LICENSE-APACHE` | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
+| `share/doc/icereport/LICENSE-MIT` | `7fe4fdeb5c8122ec6be28579e53d0791daaf69fcda7d8564412ae3f13be4f25f` |
+| `share/doc/icereport/NOTICE` | `a6ad06add51995ee2c1540c7d22b64c4b6c61c439aa7b46d648438bc30d3acf8` |
+| `share/doc/icereport/README.txt` | `a6e97623ea9d4f695bc366ada3eaaf1d25e641683b5c30f667895c6259afca95` |
+| `share/doc/icereport/report.c` | `e2fa22f92d634ebbfeb6bc21bf524d6decc6681b5e39e62947aa101140012db2` |
+| `share/doc/icereport/third-party/crates.txt` | `4fab3160db1fbc38d9405627601de9f0daff79a2b5a3c2a3ae170a59fe227a16` |
+| `share/doc/icereport/third-party/rust-standard-library.html` | `5647be074c8edf7339fd863055923a8fc80bc5610a8d4661ec3b767b9d392c27` |
+| `share/icereport/kotlin/Icereport.kt` | `fbbb22efca18e1e60eb5b9ab59a7c746c20954652f808f5dd77739dfd6a1940d` |
+| `share/icereport/kotlin/IcereportPlatform.kt` | `f9f9cecbe4c9754b2b42aaef9c5d42df8b2f40f895da61ce65f9d5d88d936d94` |
 
 `lib/libicereport.so` links to the library. The same checksums are in the archive, as `share/doc/icereport/SHA256SUMS`.
 
