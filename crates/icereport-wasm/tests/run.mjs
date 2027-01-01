@@ -150,8 +150,13 @@ fresh.withdraw("*", "2026-12-27T10:00:30.000Z");
 refused("CONSENT_WITHDRAWN", () => submit(other, fresh));
 
 // Bad arguments are errors.
-refused("API_INPUT", () => api.Draft.prepare("{}", new Uint8Array(31)));
-refused("API_INPUT", () => keys.add("host-2", new Uint8Array(31)));
+refused("API_INPUT", () => api.Draft.prepare("{}", key(1).subarray(0, 31)));
+refused("API_INPUT", () => keys.add("host-2", key(1).subarray(0, 31)));
+// Buffers nobody filled with random bytes.
+const unfilled = (path) => JSON.stringify({ errors: [{ code: "API_INPUT", path }] });
+const zero = new Uint8Array(32);
+assert.equal(refused("API_INPUT", () => api.Draft.prepare("{}", zero)), unfilled("/report_key"));
+assert.equal(refused("API_INPUT", () => keys.add("host-2", zero)), unfilled("/key"));
 const silent = JSON.stringify({ ...JSON.parse(context), notice: undefined });
 const unsaid = () => api.submit(draft, token, ledger, keys, silent, github);
 assert.equal(refused("API_INPUT", unsaid), '{"errors":[{"code":"API_INPUT","path":"/notice"}]}');

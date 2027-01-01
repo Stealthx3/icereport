@@ -376,6 +376,7 @@ impl Relay {
                 .withdraw(&Receipt {
                     receipt_id: String::new(),
                     destination: format!("github:{repo_name}"),
+                    via: job.github.via(),
                     route,
                     number: Some(number),
                     ghsa: None,
