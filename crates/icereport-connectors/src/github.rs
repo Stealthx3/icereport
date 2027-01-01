@@ -119,6 +119,27 @@ fn valid_relay_url(u: &str) -> bool {
     https || matches!(host, "localhost" | "127.0.0.1" | "[::1]")
 }
 
+/// How a valid relay URL is named and compared in a receipt: scheme, lower-case host, port unless it
+/// is the scheme's own, and path, since one host can serve several relays. The query is left out: it
+/// may hold a key, and the host stores the receipt.
+fn relay_name(u: &str) -> String {
+    let u = u.split('?').next().unwrap_or_default();
+    let (scheme, rest) = u.split_once("://").unwrap_or_default();
+    let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let path = if path.is_empty() { "/" } else { path };
+    let host = authority.to_ascii_lowercase();
+    let default = if scheme == "https" { 443 } else { 80 };
+    // An IPv6 literal ends in `]`, so what follows its last colon is no number.
+    let port = host
+        .rsplit_once(':')
+        .and_then(|(h, p)| Some((h, p.parse::<u32>().ok()?)));
+    match port {
+        Some((h, p)) if p == default => format!("{scheme}://{h}{path}"),
+        Some((h, p)) => format!("{scheme}://{h}:{p}{path}"),
+        None => format!("{scheme}://{host}{path}"),
+    }
+}
+
 fn valid_label(s: &str) -> bool {
     (1..=50).contains(&s.chars().count())
         && s.chars()
@@ -238,6 +259,17 @@ impl GitHub {
 
     pub(crate) fn relay_url(&self) -> Option<&str> {
         self.relay_url.as_deref()
+    }
+
+    /// How a report is sent, for a receipt's `via`: `"browser"` when the user files it, `"direct"`
+    /// with the host's token, or the relay as [`relay_name`] gives it.
+    #[must_use]
+    pub fn via(&self) -> String {
+        match (self.mode, &self.relay_url) {
+            (Mode::Url, _) => "browser".to_owned(),
+            (Mode::Relay, Some(u)) => relay_name(u),
+            (Mode::Relay | Mode::Token, _) => "direct".to_owned(),
+        }
     }
 
     /// Whether a report of `category` goes to the private vulnerability-reporting route.
@@ -723,7 +755,24 @@ impl Connector for GitHub {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_relay_url;
+    use super::{relay_name, valid_relay_url};
+
+    #[test]
+    fn a_relay_is_named_by_scheme_host_port_and_path() {
+        for (url, name) in [
+            ("https://R.Example.com", "https://r.example.com/"),
+            ("https://r.example.com:443/", "https://r.example.com/"),
+            ("https://r.example.com:0443?k=1", "https://r.example.com/"),
+            ("https://r.example.com:80/A", "https://r.example.com:80/A"),
+            ("https://r.example.com/a?k=/x:1", "https://r.example.com/a"),
+            ("http://localhost:80/a", "http://localhost/a"),
+            ("http://[::1]/a", "http://[::1]/a"),
+            ("http://[::1]:8080/a", "http://[::1]:8080/a"),
+        ] {
+            assert!(valid_relay_url(url), "{url}");
+            assert_eq!(relay_name(url), name);
+        }
+    }
 
     #[test]
     fn plain_http_only_to_the_loopback_host() {
