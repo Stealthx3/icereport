@@ -120,7 +120,8 @@ fn a_refused_input_leaves_no_raw_values() {
         format!(r#"{{"request":{{}},{raw}}}"#),
         // A refused member beside a good request.
         format!(r#"{{"request":{good},"values":["CANARY"]}}"#),
-        format!(r#"{{"request":{good},{raw},"CANARY":"CANARY"}}"#),
+        // (An unknown member alone is no error, so this one has no values either.)
+        format!(r#"{{"request":{good},"CANARY":"CANARY"}}"#),
         format!(r#"{{"request":{good},{raw},"allowlist":"CANARY"}}"#),
         format!(r#"{{"request":{good},{raw},"allowlist":["CANARY",1]}}"#),
         format!(
@@ -135,6 +136,7 @@ fn a_refused_input_leaves_no_raw_values() {
         let input: Value = json::parse(d).expect("valid");
         let n = freed_with_canary(|| {
             let r = prepare_input(input, &ReportKey::new([7; 32]), &catalog);
+            assert!(r.is_err());
             FREED.with(|f| {
                 // The errors name paths; what they hold isn't a raw value.
                 let n = f.take();
