@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - End-to-end harness for the Phase 3 gate (`e2e.yml`, `relay/examples/e2e.rs`, docs/E2E.md).
 - C ABI: `icereport_draft_text`, the report as readable markdown for a file the user saves.
 - C++17 binding (`include/icereport.hpp`) and a collector for the platform fields on Linux (`include/icereport_platform.hpp`), with tests every language binding shares ([BINDINGS.md](BINDINGS.md)).
+- Kotlin binding over JNA and its platform collector (`bindings/kotlin`), under the same tests as the C++ one.
 
 ### Changed
 - After an internal error (`API_INTERNAL`) a plan refuses every further call, so a report can't go out twice. What an app may do with each handle is in [C-ABI.md](C-ABI.md#after-api_internal).

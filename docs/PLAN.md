@@ -74,7 +74,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 ### Phase 4 — Bindings and packaging
 
 - [ ] **4.1** C ABI and header (cbindgen); WASM component and browser build
-- [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase; each with its pull-only platform collectors for the `source: platform` fields (moved from 1.2). Design proposal: [`BINDINGS-DESIGN.md`](BINDINGS-DESIGN.md)
+- [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase; each with its pull-only platform collectors for the `source: platform` fields (moved from 1.2). Design proposal: [`BINDINGS-DESIGN.md`](BINDINGS-DESIGN.md). C++ and Kotlin bindings and collectors: [`BINDINGS.md`](BINDINGS.md), with the checks still open on real hardware
 - [ ] **4.3** Kotlin, Swift, Python, .NET, Go, Flutter, React Native
 - [ ] **4.4** Platform matrix CI. Also: check the Windows (PDB path) and macOS files for build paths as on Linux, and replace the remapping in `scripts/build-release.sh` with Cargo's `trim-paths` once the pinned toolchain has it
 - [ ] **4.5** Gate: conformance suite byte-identical on every binding and platform

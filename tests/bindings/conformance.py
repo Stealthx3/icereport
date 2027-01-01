@@ -339,6 +339,25 @@ def test_collected_values_pass_the_core(run, _):
         assert not bad, f"{name}: {bad}"
 
 
+def test_a_name_in_the_computers_model(run, _):
+    """People write their own name there. The preview shows the model, and a name the app knows
+    (user, computer) drops it."""
+    request = {"schema": "icereport.request/1", "category": "performance", "fields": [
+        {"id": "device.model", "purpose": "which computers have the problem",
+         "params": {"granularity": "model"}}]}
+    values = {"device.model": "ExampleCo-Danas-Vista-X100"}
+    run("prepare", {"request": request, "values": values}, KEY)
+    assert "ExampleCo-Danas-Vista-X100" in run("draft_json")
+    known = [{"kind": "username", "value": "danas"}]
+    run("prepare", {"request": request, "values": values, "known_values": known}, KEY)
+    draft = run("draft_json")
+    assert json.loads(draft)["fields"][0]["status"] == "dropped" and "Danas" not in draft, draft
+
+
+def test_the_languages_own_rules(run, _):
+    assert run("own") == "ok"
+
+
 def main():
     source, *command = sys.argv[1:]
     run = Runner(command)

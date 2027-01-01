@@ -55,7 +55,7 @@ It loads through IceFin's `SuiteLibrary`, with one exception to build in: `ICEFI
 
 A collector gets the request's list of fields and reads only those, once, when the report window opens. It starts no program on the host. What it can't read, it **leaves out**: the preview then shows "unknown" and the draft says `absent`. It never guesses.
 
-The Kotlin and C++ collectors are separate code, kept equal by one set of test folders: a pretend `/proc`, `/sys` and `/etc` with the expected values. The C++ one is built, with its exact rules in [BINDINGS.md](BINDINGS.md).
+The Kotlin and C++ collectors are separate code, kept equal by one set of test folders: a pretend `/proc`, `/sys` and `/etc` with the expected values. Both are built, with their exact rules in [BINDINGS.md](BINDINGS.md).
 
 "Tried" means I read it on 1 January inside a Flatpak sandbox with the freedesktop 26.08 runtime and no device or host-file permission, on one desktop computer. IceFin's KDE 6.11 runtime, a Steam Deck and a laptop are still to be tried.
 

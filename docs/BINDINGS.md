@@ -5,6 +5,7 @@ Bindings are thin: documents go in and come out as JSON text, and what each call
 | Language | Binding | Collector |
 | --- | --- | --- |
 | C++17 | [`icereport.hpp`](../include/icereport.hpp) | [`icereport_platform.hpp`](../include/icereport_platform.hpp) |
+| Kotlin on the JVM | [`Icereport.kt`](../bindings/kotlin/Icereport.kt) | [`IcereportPlatform.kt`](../bindings/kotlin/IcereportPlatform.kt) |
 
 ## C++
 
@@ -27,7 +28,30 @@ show_preview(*draft->json());
 - **A bug in icereport** is a result with `internal()` true. Then this report is over: drop its draft and plan, store the ledger, send nothing again. A plan refuses further calls by itself ([C-ABI.md](C-ABI.md#after-api_internal)).
 - **Store the ledger** after `grant`, `withdraw` and `submit`, whatever the answer, and before you open the browser. If a stored ledger can't be read, don't start an empty one: the app can't make reports then.
 
-The binding adds three error codes of its own:
+## Kotlin
+
+Two source files over JNA (5.12 or later), for Java 17 and up. Copy them into your project; nothing else is needed.
+
+```kotlin
+val icereport = try {
+    Icereport.load()                                  // "libicereport.so.1"
+} catch (e: IcereportException) {
+    return showCannotReport()                         // missing, or another ABI number
+}
+icereport.prepare(input, reportKey).use { draft ->    // wipes `input`
+    showPreview(draft.json())
+}
+```
+
+- **A refusal is an `IcereportException`**; `error` has codes and paths, never a value. Its `isInternal` is C++'s `internal()`.
+- **Close every handle**, best with `use`. Nothing else frees it. A closed handle refuses (`API_NULL`) and never crashes.
+- **Raw text goes in as bytes**, because a Java `String` can't be wiped. `prepare` wipes the array you pass and its own copies. Raw values your app holds as strings stay in memory until Java clears them.
+- **Half a surrogate pair** in a text is refused (`API_UTF8`). Java would otherwise write `?` for it without a word.
+- **Call from ordinary threads**, not from Java's virtual threads: an error's text belongs to the thread that made the call.
+
+## Codes of the bindings
+
+Both bindings add three error codes of their own:
 
 | Code | Meaning |
 | --- | --- |
@@ -50,7 +74,7 @@ auto values = icereport::platform::collect({"os.family", "os.version", "hw.cpu"}
 | `os.desktop` | The last part of `XDG_CURRENT_DESKTOP` in lower case; `gamescope` when `GAMESCOPE_WAYLAND_DISPLAY` is set |
 | `runtime.sandbox` | `flatpak`, `snap`, `appimage`, else `none` |
 | `device.form_factor` | From the chassis type: `desktop`, `laptop`, `tablet` or `handheld` |
-| `device.model` | The vendor's first word, then the product name. Left out when the vendor is a placeholder such as "To Be Filled By O.E.M." |
+| `device.model` | The vendor's first word, then the product name. Left out when the vendor is a placeholder such as "To Be Filled By O.E.M.". Without the product name when that looks like a serial number: a group of six or more digits alone, or of eight or more characters with four or more digits |
 | `hw.cpu` | AMD and Intel only: vendor first, without "CPU", "Processor", the core count and the clock |
 | `hw.cpu_cores` | Logical CPUs |
 | `hw.ram` | MiB the system can use. This is a little less than installed, so a computer with 16 GiB is usually in the band `8-16GiB` |
@@ -59,6 +83,16 @@ auto values = icereport::platform::collect({"os.family", "os.version", "hw.cpu"}
 | `locale.timezone` | The current offset, `UTC±HH:MM` |
 
 **The app adds the rest**, because only it knows: `hw.gpu` with the real name (`icereport::platform::gpu_model` tidies what Vulkan or OpenGL gives), the driver as `name/version` (`mesa/25.0.3`), `display.*` and `locale.language`, `locale.region`. `network.type` isn't collected: no app asks for it yet.
+
+**Free text from the computer's maker.** `device.model` can hold what an owner or a small maker wrote there. The preview shows it, and icereport drops the whole value when its detectors find something in it: an address, a secret, or a name the app passed in `known_values`. So pass the user's and the computer's name. A person's name that nobody passed can't be recognized; the person sees it in the preview.
+
+## To check on real hardware
+
+The pretend computers are made up. Before the first release, run the collector on:
+
+- [ ] a Steam Deck, in Game Mode and on the desktop: which chassis type it reports decides between `handheld` and nothing; also model, processor and distribution
+- [ ] a laptop: chassis type and model, and with two graphics cards
+- [ ] IceFin's KDE 6.11 runtime: the files inside that sandbox
 
 ## Tests
 
@@ -70,4 +104,4 @@ auto values = icereport::platform::collect({"os.family", "os.version", "hw.cpu"}
 - the collector on the pretend computers of [`collect.json`](../tests/bindings/collect.json), and that each field opens only its own files;
 - that icereport keeps every collected value, also those of the computer the test runs on, which it never prints.
 
-The C++ program runs under the address sanitizer, which also finds what isn't freed.
+The C++ program runs under the address sanitizer, which also finds what isn't freed. The Kotlin one runs on Java 21 with the Kotlin and JNA versions IceBreaker ships, and counts what the library gave out and got back.
