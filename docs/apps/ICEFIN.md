@@ -41,7 +41,7 @@ What IceFin Player's own session needs to build "Report a problem". Start when r
 | *Save as file* | `draft.text()` | Needs no consent |
 | *Open in browser* | `ledger.grant(keys, claims)` | The claims are below. **Store the ledger** |
 | | `submit(…)` | **Store the ledger again, also after a refusal**, before the next step |
-| | `plan.step()` | `request.url` goes to the browser. First put `request.clipboard` on the clipboard if it is there, and show text 5 |
+| | `plan.step()` | `request.url` goes to the browser. First put `request.clipboard` on the clipboard if it is there, and show text 5. One consent gives one link: for another try, turn both switches off and start at `prepare` |
 | The window closes | Free draft, plan and connector | Overwrite what you collected |
 
 **The claims:** `schema` `icereport.token/1`, `kid` `app`, `nonce` 32 random hex digits, `issued_at` now and `expires_at` 10 minutes later (`2027-01-01T10:00:00.000Z`), `scope` `report`, `draft` from `draft.digest()`, `category`, `classes` of the draft's fields (sorted, each once), `destination` from the notice's `destination_id`, `basis` `consent`, `capture` `{"method":"user_action","preview":true}`, `notice` its `digest`, `profile` from the notice, `separate` `["cross_border","public_destination"]` (only what the person switched on), `subject` `{"child":false,"parental_consent":false}`.
@@ -54,7 +54,7 @@ What IceFin Player's own session needs to build "Report a problem". Start when r
 
 `icereport::platform::collect` with the request's field ids fills the system's fields. IceFin adds `app.*`, `hw.gpu` (`gpu_model` with the name from its graphics code), `hw.gpu_driver` as `mesa/26.1.0`, `display.*`, `locale.language`, `media.playback` (player state, formats, decoder; **no title, no address**) and `log.tail`: the 300 lines of `Log::recentLines()`, as logged. Leave out what isn't known.
 
-**`known_values`, always:** the system's user name and the person's full name from the account (`username`, `display_name`), the computer's name (`hostname`), the media server's address, host name and display name (`hostname`, `other`), and the names of all the app's profiles and server accounts (`username`). icereport finds these everywhere, also in parts of longer words. What isn't in this list and has no recognizable shape stays in the report.
+**`known_values`, always:** the system's user name and the person's full name from the account (`username`, `display_name`), the computer's name (`hostname`), the media server's address, host name and display name (`hostname`, `other`), and the names of all the app's profiles and server accounts (`username`). At most 64, each of 2 to 256 characters. icereport finds them as whole words, in capitals or not, and joined differently (`dana.lee`, `DanaLee`), but not inside a longer word. Any other name stays in the report unless its shape gives it away, as an e-mail address does.
 
 `display.hdr` and `display.refresh` give the finding `MIN-001` ("not usual for this kind of report"). That is expected: both decide how IceFin plays video.
 

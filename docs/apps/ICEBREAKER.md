@@ -42,7 +42,7 @@ What IceBreaker's own session needs to build "Report a problem". Start when rele
 | *Save as file* | `draft.text()` | Needs no consent |
 | *Open in browser* | `ledger.grant(keys, claims)` | The claims are below. **Store the ledger** |
 | | `submit(…)` | **Store the ledger again, also after a refusal**, before the next step |
-| | `plan.step()` | `request.url` goes to the browser. First put `request.clipboard` on the clipboard if it is there, and show text 5 |
+| | `plan.step()` | `request.url` goes to the browser. First put `request.clipboard` on the clipboard if it is there, and show text 5. One consent gives one link: for another try, turn both switches off and start at `prepare` |
 | The window closes | Free draft, plan and connector | Overwrite what you collected |
 
 **The claims:** `schema` `icereport.token/1`, `kid` `app`, `nonce` 32 random hex digits, `issued_at` now and `expires_at` 10 minutes later (`2027-01-01T10:00:00.000Z`), `scope` `report`, `draft` from `draft.digest()`, `category`, `classes` of the draft's fields (sorted, each once), `destination` from the notice's `destination_id`, `basis` `consent`, `capture` `{"method":"user_action","preview":true}`, `notice` its `digest`, `profile` from the notice, `separate` `["cross_border","public_destination"]` (only what the person switched on), `subject` `{"child":false,"parental_consent":false}`.
@@ -57,15 +57,15 @@ What IceBreaker's own session needs to build "Report a problem". Start when rele
 
 **`log.tail` needs new code:** the desktop has no log today. Keep the last 300 lines in memory, as IceFin does. Write nothing to the disk.
 
-**`known_values`, always:** the system's user name and the person's full name from the account (`username`, `display_name`), the computer's name (`hostname`), the RomM server's address and host name (`hostname`), and the names of the RomM and RetroAchievements accounts (`username`). icereport finds these everywhere, also in parts of longer words. What isn't in this list and has no recognizable shape stays in the report.
+**`known_values`, always:** the system's user name and the person's full name from the account (`username`, `display_name`), the computer's name (`hostname`), the RomM server's address and host name (`hostname`), and the names of the RomM and RetroAchievements accounts (`username`). At most 64, each of 2 to 256 characters. icereport finds them as whole words, in capitals or not, and joined differently (`dana.lee`, `DanaLee`), but not inside a longer word. Any other name stays in the report unless its shape gives it away, as an e-mail address does.
 
 ## 4. What the windows say
 
 1. **Can't make reports:** "This build can't make reports." With a link to the plain issue page.
 2. **Above the preview:** the notice's `summary`; below the preview all its `sections`. Their texts come from icereport, don't shorten them. The notice's `fields` lines are in the request's order, so they name the preview's fields. In the preview, mark the places in the draft's `ledger` (offsets count UTF-8 bytes).
-3. **Two switches, both off:** "Anyone can read this report" and "It may be stored in another country". For a security problem there are none, see below.
+3. **Two switches, both off:** "Anyone can read this report" and "It may be stored in another country". For a security problem see part 6.
 4. **Right above *Open in browser*:** "The report's text becomes part of the web address. Your browser keeps it in its history and may sync it to your other devices. *Save as file* avoids that."
-5. **Afterwards:** "Your browser has the report. It isn't sent until you post it there." With a clipboard text also: "The report was too long for the link. The whole report is on your clipboard: paste it into the form." 
+5. **Afterwards:** "Your browser has the report. It isn't sent until you post it there." With a clipboard text also: "The report was too long for the link. The whole report is on your clipboard: paste it into the form."
 6. **After an internal error:** "Something went wrong while the report was made. Nothing more will be sent." With a link to the plain issue page.
 
 Every text needs the app's translations. The notice is in English until the app passes its own table (`strings`).
@@ -80,10 +80,10 @@ With the real library, in the app's own lab. Catch the finished link instead of 
 - Without the library; with a ledger that is damaged, and one that can't be written. No browser opens, and the app runs on.
 - The ledger on the disk has the use entry **before** the link is handed out.
 - Everything with a gamepad only, also in Game Mode.
-- **Security problems:** the repository has no private form yet, so `submit` refuses them (`CONSENT_CONNECTOR`). Offer only *Save as file*, and say: "Please don't post security problems publicly." Once the owner switches the form on, set `private_vulnerability_reporting` to `true` in the connector; then show only the second switch and put only `cross_border` into `separate`.
 
 ## 6. Only in IceBreaker
 
+- **Security problems:** the repository has no private form yet, so `submit` refuses them (`CONSENT_CONNECTOR`). Offer only *Save as file*, and say: "Please don't post security problems publicly." Once the owner switches the form on, set `private_vulnerability_reporting` to `true` in the connector; then show only the second switch and put only `cross_border` into `separate`.
 - **Call icereport from an ordinary thread**, such as `Dispatchers.IO`, one report at a time; never from a virtual thread. Every handle in `use { }`, or closed with the window.
 - **Raw text as bytes:** build the input for `prepare` as a `ByteArray`; it is wiped afterwards. Keep collected texts no longer than the window is open.
 - **The ledger:** `icereport/ledger.json` in the app's data folder. Write a new file and rename it, readable by the user only. The factory reset deletes it with everything else.
