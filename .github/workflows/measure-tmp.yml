@@ -12,9 +12,6 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: |
           P=CARGO_PROFILE_RELEASE
-          old="${P}_OPT_LEVEL=3 ${P}_LTO=false ${P}_CODEGEN_UNITS=16 ${P}_OVERFLOW_CHECKS=false"
-          env $old CARGO_TARGET_DIR=/tmp/old bash scripts/build-release.sh ffi 2>/dev/null
-          env CARGO_TARGET_DIR=/tmp/new bash scripts/build-release.sh ffi 2>/dev/null
-          for v in old new old new old new; do f=/tmp/$v/release/libicereport.so; echo "M $v $(stat -c%s $f) bytes gz $(gzip -9c $f | wc -c)  $(python3 m-tmp.py $f)"; done
-          ls -l /tmp/old/release/libicereport.a /tmp/new/release/libicereport.a | sed 's/^/M /'
-          readelf -V /tmp/new/release/libicereport.so | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1 | sed 's/^/M /'
+          env ${P}_OPT_LEVEL=3 ${P}_LTO=false ${P}_CODEGEN_UNITS=16 bash scripts/check-c-abi.sh 2>&1 | tail -1 | sed 's/^/M size: /'
+          env ${P}_OVERFLOW_CHECKS=false cargo test --release --locked -p icereport-ffi --test c_abi 2>&1 | grep -E "^test .*(overflows|result)" | sed 's/^/M without: /'
+          cargo test --release --locked -p icereport-ffi 2>&1 | grep -E "^test .*(overflows|result)" | sed 's/^/M with: /'
