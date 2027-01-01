@@ -251,8 +251,12 @@ impl Draft {
     /// `key` is 32 fresh random bytes per report.
     ///
     /// # Errors
-    /// The `PREP_…` and `REQ_…` errors; `API_JSON` when the input isn't strict JSON.
+    /// The `PREP_…` and `REQ_…` errors; `API_JSON` when the input isn't strict JSON; `API_INPUT` at
+    /// `/report_key` for a key of zeros only.
     pub fn prepare(input: &str, key: [u8; 32]) -> Result<Self> {
+        if unfilled(&key) {
+            return Err(ApiError::new("API_INPUT", "/report_key"));
+        }
         let key = ReportKey::new(key);
         prepare_input(parse(input, "/input")?, &key, catalog()?)
             .map(Self)
@@ -290,6 +294,12 @@ impl Draft {
             .collect();
         Ok(text(&Value::Object(notes)))
     }
+}
+
+/// A buffer the host never filled. As a report key it would make pseudonyms anyone can guess, as a
+/// signing key tokens anyone can sign.
+fn unfilled(key: &[u8]) -> bool {
+    key.iter().all(|b| *b == 0)
 }
 
 fn string_table(doc: Option<&str>) -> Result<Strings> {
@@ -470,8 +480,11 @@ impl Keys {
     /// Adds or replaces a key of at least 32 bytes.
     ///
     /// # Errors
-    /// `API_INPUT` at `/key` when it is shorter.
+    /// `API_INPUT` at `/key` when it is shorter, or zeros only.
     pub fn add(&mut self, kid: &str, key: &[u8]) -> Result<()> {
+        if unfilled(key) {
+            return Err(ApiError::new("API_INPUT", "/key"));
+        }
         let key = TokenKey::new(key.to_vec()).map_err(|_| ApiError::new("API_INPUT", "/key"))?;
         self.0.insert(kid, key);
         Ok(())
