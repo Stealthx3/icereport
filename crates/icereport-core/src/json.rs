@@ -7,10 +7,12 @@
 //! form used by conformance vectors is produced byte for byte.
 //!
 //! Parse errors carry an offset and a fixed message, never the document's text, so they are safe
-//! to log (raw values are never logged).
+//! to log (raw values are never logged). What was parsed before the error is wiped (threat T17).
 
+use crate::prepare::wipe;
 use core::cmp::Ordering;
 use core::fmt;
+use zeroize::Zeroize;
 
 /// Deepest nesting of arrays and objects the parser accepts. Deeper documents are refused with
 /// [`ParseError`]; this bounds recursion (threat T40, resource exhaustion).
@@ -215,9 +217,10 @@ pub fn parse(text: &str) -> Result<Value, ParseError> {
         i: 0,
     };
     p.ws();
-    let v = p.value(0)?;
+    let mut v = p.value(0)?;
     p.ws();
     if p.i != p.b.len() {
+        wipe(&mut v);
         return Err(p.err(ParseErrorKind::TrailingData));
     }
     Ok(v)
@@ -265,24 +268,51 @@ impl Parser<'_> {
             Some(b'n') => self.eat(b"null").map(|()| Value::Null),
             Some(b't') => self.eat(b"true").map(|()| Value::Bool(true)),
             Some(b'f') => self.eat(b"false").map(|()| Value::Bool(false)),
-            Some(b'"') => self.string().map(Value::String),
+            Some(b'"') => {
+                let mut out = String::new();
+                match self.string(&mut out) {
+                    Ok(()) => Ok(Value::String(out)),
+                    Err(e) => {
+                        out.zeroize();
+                        Err(e)
+                    }
+                }
+            }
             Some(b'-' | b'0'..=b'9') => self.number(),
-            Some(b'[') => self.array(depth + 1),
-            Some(b'{') => self.object(depth + 1),
+            Some(b'[') => {
+                let mut items = Vec::new();
+                match self.array(&mut items, depth + 1) {
+                    Ok(()) => Ok(Value::Array(items)),
+                    Err(e) => {
+                        wipe(&mut Value::Array(items));
+                        Err(e)
+                    }
+                }
+            }
+            Some(b'{') => {
+                let mut members = Vec::new();
+                match self.object(&mut members, depth + 1) {
+                    Ok(()) => Ok(Value::Object(members)),
+                    Err(e) => {
+                        wipe(&mut Value::Object(members));
+                        Err(e)
+                    }
+                }
+            }
             Some(_) => Err(self.err(ParseErrorKind::UnexpectedByte)),
         }
     }
 
-    fn array(&mut self, depth: usize) -> Result<Value, ParseError> {
+    /// Reads an array into `items`, which the caller wipes on an error.
+    fn array(&mut self, items: &mut Vec<Value>, depth: usize) -> Result<(), ParseError> {
         if depth > MAX_DEPTH {
             return Err(self.err(ParseErrorKind::TooDeep));
         }
         self.i += 1; // [
-        let mut items = Vec::new();
         self.ws();
         if self.peek() == Some(b']') {
             self.i += 1;
-            return Ok(Value::Array(items));
+            return Ok(());
         }
         loop {
             self.ws();
@@ -292,7 +322,7 @@ impl Parser<'_> {
                 Some(b',') => self.i += 1,
                 Some(b']') => {
                     self.i += 1;
-                    return Ok(Value::Array(items));
+                    return Ok(());
                 }
                 None => return Err(self.err(ParseErrorKind::UnexpectedEnd)),
                 Some(_) => return Err(self.err(ParseErrorKind::UnexpectedByte)),
@@ -300,17 +330,21 @@ impl Parser<'_> {
         }
     }
 
-    fn object(&mut self, depth: usize) -> Result<Value, ParseError> {
+    /// Reads an object into `members`, which the caller wipes on an error.
+    fn object(
+        &mut self,
+        members: &mut Vec<(String, Value)>,
+        depth: usize,
+    ) -> Result<(), ParseError> {
         if depth > MAX_DEPTH {
             return Err(self.err(ParseErrorKind::TooDeep));
         }
         let start = self.i;
         self.i += 1; // {
-        let mut members: Vec<(String, Value)> = Vec::new();
         self.ws();
         if self.peek() == Some(b'}') {
             self.i += 1;
-            return Ok(Value::Object(members));
+            return Ok(());
         }
         loop {
             self.ws();
@@ -319,7 +353,10 @@ impl Parser<'_> {
                 None => return Err(self.err(ParseErrorKind::UnexpectedEnd)),
                 Some(_) => return Err(self.err(ParseErrorKind::UnexpectedByte)),
             }
-            let key = self.string()?;
+            // In `members` before it is read, so an error anywhere after this wipes it too.
+            let n = members.len();
+            members.push((String::new(), Value::Null));
+            self.string(&mut members[n].0)?;
             self.ws();
             match self.peek() {
                 Some(b':') => self.i += 1,
@@ -327,8 +364,7 @@ impl Parser<'_> {
                 Some(_) => return Err(self.err(ParseErrorKind::UnexpectedByte)),
             }
             self.ws();
-            let v = self.value(depth)?;
-            members.push((key, v));
+            members[n].1 = self.value(depth)?;
             self.ws();
             match self.peek() {
                 Some(b',') => self.i += 1,
@@ -349,7 +385,7 @@ impl Parser<'_> {
                 kind: ParseErrorKind::DuplicateKey,
             });
         }
-        Ok(Value::Object(members))
+        Ok(())
     }
 
     fn hex4(&mut self) -> Result<u32, ParseError> {
@@ -368,9 +404,25 @@ impl Parser<'_> {
         Ok(n)
     }
 
-    fn string(&mut self) -> Result<String, ParseError> {
+    /// The source length of the string starting here, up to its closing quote: at least its
+    /// length once decoded, because no escape is shorter than what it stands for.
+    fn string_len(&self) -> usize {
+        let mut i = self.i;
+        while let Some(c) = self.b.get(i) {
+            match c {
+                b'"' => break,
+                b'\\' => i += 2,
+                _ => i += 1,
+            }
+        }
+        i.min(self.b.len()) - self.i
+    }
+
+    /// Reads a string into the empty `out`, which the caller wipes on an error.
+    fn string(&mut self, out: &mut String) -> Result<(), ParseError> {
         self.i += 1; // opening quote
-        let mut out = String::new();
+        // Never outgrown, so no half-built copy stays behind in a freed buffer.
+        out.reserve_exact(self.string_len());
         let mut run = self.i; // start of the current unescaped run
         loop {
             let Some(c) = self.peek() else {
@@ -380,7 +432,7 @@ impl Parser<'_> {
                 b'"' => {
                     out.push_str(&self.s[run..self.i]);
                     self.i += 1;
-                    return Ok(out);
+                    return Ok(());
                 }
                 b'\\' => {
                     out.push_str(&self.s[run..self.i]);
