@@ -530,13 +530,17 @@ fn auto_trim_keeps_the_summary_before_it_drops_the_field() {
 }
 
 /// A capture's own numbers (`container1`) mean something only inside its report, so two reports
-/// in one draft don't join on them; a live id joins across both.
+/// in one draft don't join on them; a live id joins across both. InputCaps 1.1 hashes those
+/// numbers, so no identifier of a report marked as replayed joins outside it.
 #[test]
 fn numbers_from_replayed_captures_stay_inside_their_report() {
-    let ids = |id: &str| {
+    let ids = |id: &str, source: &str| {
         let report = |format: &str, list: &str, class: &str| {
+            let item = format!(
+                r#"{{"class":{class},"correlation":[{{"id":{{"kind":"pnp_container","id":{{"kind":"serial","redacted":"{id}"}}}},"confidence":"measured"}}]}}"#
+            );
             json::parse(&format!(
-                r#"{{"format":"{format}","schema_version":"1.2.0","snapshot":{{"schema_version":"1.2.0","{list}":[{{"class":{class},"correlation":[{{"id":{{"kind":"pnp_container","id":{{"kind":"serial","redacted":"{id}"}}}},"confidence":"measured"}}]}}]}}}}"#
+                r#"{{"format":"{format}","schema_version":"1.2.0","snapshot":{{"schema_version":"1.2.0","source":{source},"{list}":[{item},{item}]}}}}"#
             ))
             .expect("json")
         };
@@ -551,18 +555,48 @@ fn numbers_from_replayed_captures_stay_inside_their_report() {
             } else {
                 "endpoints"
             };
-            let at = format!("/snapshot/{list}/0/correlation/0/id/id");
-            let id = resolve(kept_value(&draft, field), &at).and_then(Value::as_str);
-            id.expect("a placeholder").to_owned()
+            let [first, second] = [0, 1].map(|i| {
+                let at = format!("/snapshot/{list}/{i}/correlation/0/id/id");
+                let id = resolve(kept_value(&draft, field), &at).and_then(Value::as_str);
+                id.expect("a placeholder").to_owned()
+            });
+            assert_eq!(first, second, "one id inside one report");
+            assert!(is_placeholder(&first));
+            first
         })
     };
-    for id in ["container1", "redacted-serial-1"] {
-        let [a, b] = ids(id);
-        assert!(is_placeholder(&a) && is_placeholder(&b));
-        assert_ne!(a, b, "{id}");
+    const LIVE: &str = r#"{"kind":"live"}"#;
+    const REPLAYED: &str = r#"{"kind":"fixture","name":"canary"}"#;
+    const HASH: &str = "sha256:0badc0de0badc0de";
+    for (id, source) in [
+        ("container1", "null"),
+        ("redacted-serial-1", "null"),
+        (HASH, REPLAYED),
+    ] {
+        let [a, b] = ids(id, source);
+        assert_ne!(a, b, "{id} {source}");
     }
-    let [a, b] = ids("sha256:0badc0de0badc0de");
-    assert_eq!(a, b);
+    for source in ["null", LIVE] {
+        let [a, b] = ids(HASH, source);
+        assert_eq!(a, b, "{source}");
+    }
+}
+
+/// A member nobody knows that is `null` held nothing, so nothing was left out.
+#[test]
+fn an_unknown_member_that_is_null_is_not_counted() {
+    let report = |v: &str| {
+        let text = format!(
+            r#"{{"format":"displaycaps-report-v1","schema_version":"1.2.0","canary":{v},"snapshot":{{"schema_version":"1.2.0","endpoints":[{{"class":"external","status":{{"state":"known","value":"connected","confidence":"measured","reason":null,"canary":{v}}}}}]}}}}"#
+        );
+        prepare_report("attach.displaycaps", json::parse(&text).expect("json"))
+    };
+    for (v, want) in [("null", 0), ("1", 2)] {
+        let draft = report(v);
+        assert_eq!(omitted(&draft, "attach.displaycaps"), want);
+        let text = json::to_canonical(&draft).expect("canonical");
+        assert!(!text.contains("canary"), "{text}");
+    }
 }
 
 /// A value the library masked already holds nothing, so it isn't counted as left out.

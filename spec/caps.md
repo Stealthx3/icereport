@@ -29,7 +29,7 @@ A kept attachment's draft field carries `omitted`: **at least** how many members
 - The summary repeats facts from the snapshot, so of the two counts only the larger is used.
 - A value cut short (a kernel's own suffix) counts once.
 
-Not counted, because nothing unexpected was left out: members the allowlist knows and never keeps (rule `drop`: provenance, paths, free text; they are listed in the allowlist, the same for every report), evidence that is text (rule `fact`), and values the library had already masked (`"redacted": "redacted"`).
+Not counted, because nothing unexpected was left out: members the allowlist knows and never keeps (rule `drop`: provenance, paths, free text; they are listed in the allowlist, the same for every report), evidence that is text (rule `fact`), unknown members that are `null`, and values the library had already masked (`"redacted": "redacted"`).
 
 A snapshot given up for size isn't counted either. The value shows it: `snapshot` is `null` and `truncated` is `true`.
 
@@ -41,7 +41,7 @@ An identifier becomes `<ID#n>` (serials, device and endpoint ids, container ids,
 
 The value is canonicalized before numbering, so `00:00:5E:00:53:2A` and `00:00:5e:00:53:2a` are one address (CAPS-4). A library's hash and the clear value it hashes get different numbers: icereport doesn't recompute library hashes.
 
-A replayed capture carries its own numbers in place of identifiers (`redacted-serial-1`, `container1`). They mean something only inside that capture, so the field id is mixed in before numbering: two reports in one draft don't join on them.
+A replayed capture carries its own numbers in place of identifiers (`redacted-serial-1`, `container1`). They mean something only inside that capture, so the field id is mixed in before numbering: two reports in one draft don't join on them. Some library releases hash those numbers, which then look like a real device's hash, so the text alone doesn't decide. When the raw `snapshot.source.kind` is `fixture`, the field id is mixed into **every** identifier of that report. The cost is that two captures of one machine no longer join on real hashes either. A report without a snapshot doesn't say where it came from: there only values shaped like a capture's numbers are treated this way.
 
 A library's masked value (`"redacted": "redacted"`) carries nothing to re-key and is dropped.
 
@@ -77,7 +77,7 @@ A schema can change without a new version number, so `generated_from` names the 
 | `"text"` | Any string. Used only for CEC on-screen names (CAPS-5) |
 | `"param"` | A kernel module parameter's value: a decimal or `0x` number of at most 10 digits, `Y` or `N`. A firmware file name (`drm.edid_firmware`) isn't one |
 | `"kernel"` | A kernel release's version and known distribution suffixes (`6.12.48+deb13-amd64`, `6.11.4-301.fc41.x86_64`), up to the first part that is neither: a self-built kernel's own suffix goes (`6.12.48-my-pc` → `6.12.48`) |
-| `"layout"` | Keyboard layouts as comma-separated codes of 2 to 8 lower-case letters (`us,de`) |
+| `"layout"` | Keyboard layouts as comma-separated codes of 2 or 3 lower-case letters (`us,de`), or one of the longer standard codes `latam`, `brai` and `custom`. Any other name may be the user's own |
 | `"cec_address"` | A CEC physical address as an integer 0–65535: an integer, or the dotted form of four hex digits (`1.0.0.0` → 4096), so no address detector reads it as an IP address (CAPS-2) |
 | `"connector_name"` | A connector name the kernel or display server generates (`card1-HDMI-A-1`, `eDP-1`, `DP-1-2`, `Virtual-1`, `HEADLESS-1`, `XWAYLAND0`), from a closed list of types. Windows' `\\.\DISPLAY1` becomes `DISPLAY1`. A virtual output's user-chosen name isn't one |
 | `"name"` | A device name, `{"plain": string}`, only for a device known not to be Bluetooth ([below](#names)). A library's `personal` name is refused, and so is a name with a long hex run (a serial in a product name) |

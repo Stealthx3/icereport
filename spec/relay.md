@@ -10,7 +10,7 @@ The relay lets a shipped app send reports to GitHub without holding a credential
 
 or a withdrawal: `{ schema, action: "withdraw", repo, route: "issue" | "comment", number, withdraw_token }`.
 
-Unknown members are refused, on the request, the draft and each field. A client sends values, never markdown, a title, labels or a route: the relay renders the report itself (threat T49), so it never posts what a client wrote as the App. The body is at most 200,000 bytes.
+Unknown members are refused, on the request, the draft and each field. So update the relay before the app: one built before `omitted` existed answers 400 to a report that carries it. A client sends values, never markdown, a title, labels or a route: the relay renders the report itself (threat T49), so it never posts what a client wrote as the App. The body is at most 200,000 bytes.
 
 ## Checks, in order
 
