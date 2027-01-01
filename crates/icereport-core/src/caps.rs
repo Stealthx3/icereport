@@ -379,8 +379,11 @@ pub struct Rebuilt {
 struct Cx<'s, 'k> {
     list: &'static Allowlist,
     scrubber: &'s mut Scrubber<'k>,
-    /// The attachment's field id, for [`is_numbered`] identifiers.
+    /// The attachment's field id, mixed into identifiers that mean something only inside their
+    /// own report.
     field: &'s str,
+    /// Whether the report is a replayed capture ([`is_replayed`]).
+    replayed: bool,
     replaced: Vec<Replaced>,
     omitted: usize,
     /// What was left out of the summary and of the snapshot, which say the same things twice.
@@ -427,6 +430,7 @@ pub fn intake(
         list,
         scrubber,
         field,
+        replayed: is_replayed(v),
         replaced: Vec::new(),
         omitted: 0,
         copies: Vec::new(),
@@ -606,11 +610,15 @@ fn kernel_version(s: &str) -> Option<&str> {
 }
 
 /// Keyboard layouts as short codes: `us`, `us,de`, `latam`. A layout of the user's own can have
-/// any name.
+/// any name, a first name included, so the longer standard codes are a closed list.
 fn is_layout(s: &str) -> bool {
+    /// The standard codes of more than three letters (xkeyboard-config).
+    const LONGER: [&str; 3] = ["brai", "custom", "latam"];
     s.len() <= LABEL_MAX
-        && s.split(',')
-            .all(|c| (2..=8).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_lowercase()))
+        && s.split(',').all(|c| {
+            LONGER.contains(&c)
+                || ((2..=3).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_lowercase()))
+        })
 }
 
 /// A connector name the kernel or display server generates: `card1-HDMI-A-1`, `eDP-1`, `DP-1-2`
@@ -835,8 +843,16 @@ fn is_masked(v: &Value) -> bool {
     v.get("redacted").and_then(Value::as_str) == Some("redacted")
 }
 
+/// Whether the report comes from a replayed capture, by the library's own marker. Its identifiers
+/// are the capture's numbers, which some releases hash, so they can't be told from a device's.
+fn is_replayed(report: &Value) -> bool {
+    let source = report.get("snapshot").and_then(|s| s.get("source"));
+    source.and_then(|s| s.get("kind")).and_then(Value::as_str) == Some("fixture")
+}
+
 /// A number a replayed capture has in place of an identifier (`redacted-serial-1`,
-/// `container1`). It means something only inside its own report.
+/// `container1`). It means something only inside its own report. This is for reports without a
+/// snapshot, which don't say whether they were replayed.
 fn is_numbered(s: &str) -> bool {
     ["redacted-serial-", "container"].iter().any(|p| {
         s.strip_prefix(p)
@@ -883,7 +899,8 @@ fn object(
             continue;
         }
         let Some((_, rule)) = members.iter().find(|(m, _)| m == k) else {
-            cx.omitted += 1;
+            // An unknown member that is `null` held nothing.
+            cx.omitted += usize::from(!matches!(v, Value::Null));
             continue;
         };
         let before = cx.omitted;
@@ -916,6 +933,9 @@ fn wrapper(
     };
     let mut out = vec![("state".to_owned(), Value::string(state))];
     for (k, val) in v.as_object()? {
+        if matches!(val, Value::Null) && k != "value" {
+            continue;
+        }
         let closed = match k.as_str() {
             "state" | "provenance" | "detail" => continue,
             "confidence" => &list.confidence,
@@ -980,7 +1000,7 @@ fn apply_inner(
             let Some((kind, raw)) = identifier(*kind, v) else {
                 return cx.refuse();
             };
-            let placeholder = if is_numbered(raw) {
+            let placeholder = if cx.replayed || is_numbered(raw) {
                 cx.scrubber.pseudonym(kind, &format!("{} {raw}", cx.field))
             } else {
                 cx.scrubber.pseudonym(kind, raw)
@@ -1243,10 +1263,19 @@ mod tests {
 
     #[test]
     fn layouts_are_short_codes() {
-        for s in ["us", "us,de", "latam"] {
+        for s in ["us", "us,de", "latam", "brai,us", "ara"] {
             assert!(is_layout(s), "{s}");
         }
-        for s in ["", "us,", "canary-dvorak", "canarylayout", "Canary", "u5"] {
+        for s in [
+            "",
+            "us,",
+            "jane",
+            "us,jane",
+            "canary-dvorak",
+            "canarylayout",
+            "Canary",
+            "u5",
+        ] {
             assert!(!is_layout(s), "{s:?}");
         }
     }

@@ -515,8 +515,10 @@ def inputcaps_uhid(truncated=False):
 
 def inputcaps_self_built():
     """Text a person sets themselves in places that look technical: a self-built kernel's local
-    version, the system keyboard layout, and a product name with the unit's serial in it."""
+    version, the system keyboard layout (a long name and a short first name), and a product name with the
+    unit's serial in it."""
     pad = input_device("input:usb-3-2/045e:0b12", "usb", 3, "ExampleCo Pad 4F1A2B3C4D5E6F70", None, [], [])
+    board = input_device("input:usb-3-3/045e:0b13", "usb", 3, "ExampleCo Keyboard", None, [], [])
     snapshot = {
         "schema_version": "1.2.0", "library_version": "1.2.0", "generation": 1, "taken_at_ms": T,
         "source": {"kind": "live"}, "scope": SCOPE,
@@ -525,17 +527,18 @@ def inputcaps_self_built():
         "environment": {"os": known({"id": "gentoo", "version_id": "2.17", "family": "other"}, "environment"),
                         "kernel": known("6.12.48-zephyrines-pc", "environment"),
                         "sandbox": known({"kind": "none"}, "environment"), "session": None},
-        "remappers": [], "remotes": None, "devices": [pad], "findings": [],
+        "remappers": [], "remotes": None, "devices": [pad, board], "findings": [],
     }
     pad["keyboard"] = {"layout": known("us,zephyrine-dvorak"), "analogue_switches": known(False)}
+    board["keyboard"] = {"layout": known("us,jane"), "analogue_switches": known(False)}
     return {
         "description": "InputCaps 1.2: a self-built kernel's name, a keyboard layout of the user's own, a serial in a product name",
         "field": "attach.inputcaps",
-        "canaries": ["zephyrine", "4F1A2B3C4D5E6F70", "canaryuser"],
+        "canaries": ["zephyrine", "jane", "4F1A2B3C4D5E6F70", "canaryuser"],
         "survivors": ['"6.12.48"', "hid_playstation"],
         "joins": [["/summary/devices/0/id", "/snapshot/devices/0/id"]], "numbers": {},
-        # The kernel's suffix, the layout and the name; the summary's copy of the name isn't counted again.
-        "omitted": 3,
+        # The kernel's suffix, both layouts and the name; the summary's copy of the name isn't counted again.
+        "omitted": 4,
         "report": report_of(snapshot, "1.2.0"),
     }
 
