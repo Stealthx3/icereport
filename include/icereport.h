@@ -121,7 +121,8 @@ char *icereport_connector_caps(const icereport_connector *connector, const char 
 // needs it in the claims as `destination`.
 //
 // `connector` must be NULL or a live connector, `input_json` NULL or a NUL-terminated string.
-char *icereport_notice(const icereport_connector *connector, const char *input_json);
+char *icereport_notice(const icereport_connector *connector,
+                       const char *input_json);
 
 // The request that withdraws a sent report, from its stored receipt: `{"request": …}`, with
 // `null` where the destination allows no withdrawal.
