@@ -7,21 +7,14 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    env:
-      CARGO_PROFILE_RELEASE_LTO: "true"
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
-      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
-      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
     steps:
       - uses: actions/checkout@v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-bloat
       - run: |
-          sed -i 's/"staticlib", "cdylib", "rlib"/"cdylib"/' crates/icereport-ffi/Cargo.toml
-          cargo bloat --release -p icereport-ffi --crates -n 20
-          cargo bloat --release -p icereport-ffi -n 40 -w
-          size -A target/release/libicereport.so | sort -k2 -n | tail -14
-          git checkout crates
-      - run: cargo test --release --workspace 2>&1 | grep -E "test result|FAILED|panicked|Running" 
+          P=CARGO_PROFILE_RELEASE
+          old="${P}_OPT_LEVEL=3 ${P}_LTO=false ${P}_CODEGEN_UNITS=16 ${P}_OVERFLOW_CHECKS=false"
+          env $old CARGO_TARGET_DIR=/tmp/old bash scripts/build-release.sh ffi 2>/dev/null
+          env CARGO_TARGET_DIR=/tmp/new bash scripts/build-release.sh ffi 2>/dev/null
+          for v in old new old new old new; do f=/tmp/$v/release/libicereport.so; echo "M $v $(stat -c%s $f) bytes gz $(gzip -9c $f | wc -c)  $(python3 m-tmp.py $f)"; done
+          ls -l /tmp/old/release/libicereport.a /tmp/new/release/libicereport.a | sed 's/^/M /'
+          readelf -V /tmp/new/release/libicereport.so | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1 | sed 's/^/M /'

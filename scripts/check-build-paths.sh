@@ -26,7 +26,8 @@ check() { # FILE WHAT NAME…: no build path in FILE, and each NAME (a regular e
 }
 for debug in false true; do
   export CARGO_PROFILE_RELEASE_DEBUG="$debug"
-  [ "$debug" = true ] && with=" with debug information" || with=""
+  if [ "$debug" = true ]; then with=" with debug information"; export CARGO_PROFILE_RELEASE_STRIP=none
+  else with=""; fi
   export CARGO_TARGET_DIR="$PWD/target/build-paths/debug-$debug"
   bash scripts/build-release.sh ffi
   bash scripts/build-release.sh relay
