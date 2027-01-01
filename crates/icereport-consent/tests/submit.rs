@@ -4,8 +4,8 @@
 //! narrow, expired and replayed tokens, and the connector never sees a refused draft.
 
 use icereport_consent::{
-    Claims, Connector, ConnectorCaps, Consented, Context, Destination, Keys, Ledger, PackSet, Scope,
-    TokenKey, draft_digest, mint, parse_time, submit,
+    Claims, Connector, ConnectorCaps, Consented, Context, Destination, Keys, Ledger, PackSet,
+    Scope, TokenKey, draft_digest, mint, parse_time, submit,
 };
 use icereport_core::catalog::Class;
 use icereport_core::json::{self, Value};

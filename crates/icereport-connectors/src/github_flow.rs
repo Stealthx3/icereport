@@ -6,6 +6,7 @@
 use crate::RenderError;
 use crate::github::{GitHub, Mode, TOKEN_SECRET};
 use crate::http::{HttpRequest, Method, percent_encode};
+use icereport_consent::Connector as _;
 use icereport_core::json::{self, Value};
 
 /// The receipt schema id.

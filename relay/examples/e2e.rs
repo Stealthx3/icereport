@@ -12,7 +12,8 @@
 
 use icereport_connectors::{GitHub, HttpRequest, Method, Plan, Route};
 use icereport_consent::{
-    Claims, Context, Keys, Ledger, PackSet, Scope, TokenKey, draft_digest, mint, submit,
+    Claims, Connector as _, Context, Keys, Ledger, PackSet, Scope, TokenKey, draft_digest, mint,
+    submit,
 };
 use icereport_core::json::{self, Value};
 use icereport_core::prepare::FieldStatus;
