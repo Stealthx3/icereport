@@ -74,9 +74,9 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 ### Phase 4 — Bindings and packaging
 
 - [ ] **4.1** C ABI and header (cbindgen); WASM component and browser build
-- [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase; each with its pull-only platform collectors for the `source: platform` fields (moved from 1.2)
+- [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase; each with its pull-only platform collectors for the `source: platform` fields (moved from 1.2). Design proposal: [`BINDINGS-DESIGN.md`](BINDINGS-DESIGN.md)
 - [ ] **4.3** Kotlin, Swift, Python, .NET, Go, Flutter, React Native
-- [ ] **4.4** Platform matrix CI
+- [ ] **4.4** Platform matrix CI. Also: check the Windows (PDB path) and macOS files for build paths as on Linux, and replace the remapping in `scripts/build-release.sh` with Cargo's `trim-paths` once the pinned toolchain has it
 - [ ] **4.5** Gate: conformance suite byte-identical on every binding and platform
 - [ ] **4.6** Caps intake: icereport censors everything the Caps libraries return before it leaves the machine, whatever the library already redacted (owner's rule, 30 Dec). Allowlisted captures, per-report numbering of addresses, serials and library hashes, DisplayID serials cleared, Bluetooth names dropped, CEC names kept plain (owner's answer); requirements CAPS-1 to CAPS-6 in [`CAPS-INTAKE.md`](CAPS-INTAKE.md). In the 0.x scope, beside 4.2
 
