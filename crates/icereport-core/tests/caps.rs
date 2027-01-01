@@ -595,7 +595,10 @@ fn a_name_the_snapshot_keeps_is_not_counted_for_the_summary() {
         let name = format!(r#""name":{}"#, known(r#"{"plain":"Example Keys"}"#));
         (
             format!("{{{head},{name}}}"),
-            format!(r#"{{{head},"identity":{{"bustype":{},{name}}}}}"#, known(bus)),
+            format!(
+                r#"{{{head},"identity":{{"bustype":{},{name}}}}}"#,
+                known(bus)
+            ),
         )
     };
     let count = |buses: &[&str]| {
