@@ -12,6 +12,7 @@
 use icereport_api::{self as api, ApiError};
 use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString, c_char};
+use std::io::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
@@ -59,7 +60,14 @@ fn guarded<T>(f: impl FnOnce() -> T) -> std::thread::Result<T> {
             if !GUARDED.try_with(Cell::get).unwrap_or(true) {
                 before(info);
             } else if let Some(at) = info.location() {
-                eprintln!("icereport: internal error at {}:{}", at.file(), at.line());
+                // Not `eprintln!`: it panics when stderr is closed, and a panic in here aborts the
+                // host.
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "icereport: internal error at {}:{}",
+                    at.file(),
+                    at.line()
+                );
             }
         }));
     });
