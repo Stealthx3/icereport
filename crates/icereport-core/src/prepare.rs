@@ -239,14 +239,18 @@ pub fn prepare_input(
     key: &ReportKey,
     catalog: &Catalog,
 ) -> Result<Draft, Vec<PrepareError>> {
-    let Value::Object(members) = input else {
-        return Err(vec![perr("PREP_INPUT", "")]);
+    let members = match input {
+        Value::Object(members) => members,
+        mut other => {
+            wipe(&mut other);
+            return Err(vec![perr("PREP_INPUT", "")]);
+        }
     };
     let mut request = None;
     let mut values = None;
     let mut known = None;
     let mut allow = None;
-    for (k, v) in members {
+    for (mut k, v) in members {
         match k.as_str() {
             "request" => request = Some(v),
             "values" => values = Some(v),
@@ -255,6 +259,7 @@ pub fn prepare_input(
             _ => {
                 let mut v = v;
                 wipe(&mut v);
+                k.zeroize();
             }
         }
     }
@@ -263,8 +268,17 @@ pub fn prepare_input(
             errs.into_iter()
                 .map(|e: RequestError| perr(e.code.as_str(), format!("/request{}", e.path)))
                 .collect::<Vec<_>>()
-        })?,
-        None => return Err(vec![perr("PREP_INPUT", "/request")]),
+        }),
+        None => Err(vec![perr("PREP_INPUT", "/request")]),
+    };
+    let request = match request {
+        Ok(r) => r,
+        Err(errors) => {
+            for v in [&mut values, &mut known, &mut allow].into_iter().flatten() {
+                wipe(v);
+            }
+            return Err(errors);
+        }
     };
 
     let mut errors = Vec::new();
@@ -324,13 +338,20 @@ pub fn prepare_input(
             for (n, item) in items.into_iter().enumerate() {
                 match item {
                     Value::String(s) if (1..=256).contains(&s.chars().count()) => allowlist.push(s),
-                    _ => errors.push(perr("PREP_ALLOWLIST", format!("/allowlist/{n}"))),
+                    mut other => {
+                        wipe(&mut other);
+                        errors.push(perr("PREP_ALLOWLIST", format!("/allowlist/{n}")));
+                    }
                 }
             }
         }
-        Some(_) => errors.push(perr("PREP_INPUT", "/allowlist")),
+        Some(mut other) => {
+            wipe(&mut other);
+            errors.push(perr("PREP_INPUT", "/allowlist"));
+        }
     }
     if !errors.is_empty() {
+        allowlist.iter_mut().for_each(Zeroize::zeroize);
         errors.sort_by(|a, b| {
             a.path
                 .as_bytes()
