@@ -797,9 +797,7 @@ fn may_name(v: &Value, cx: &Cx<'_, '_>) -> bool {
     let id = v.get("id").and_then(Value::as_str);
     let snapshot = match &cx.verdicts {
         None => true,
-        Some(map) => id
-            .and_then(|i| map.get(i))
-            .is_some_and(|d| d.not_bluetooth),
+        Some(map) => id.and_then(|i| map.get(i)).is_some_and(|d| d.not_bluetooth),
     };
     snapshot && shows_not_bluetooth(v)
 }
