@@ -167,6 +167,7 @@ fn withdrawal_where_github_allows_it() {
     let base = Receipt {
         receipt_id: "0000000000000000000000000a".into(),
         destination: "github:example-org/example-app".into(),
+        via: "direct".into(),
         route: Route::Issue,
         number: Some(42),
         ghsa: None,
@@ -231,6 +232,7 @@ fn withdrawal_where_github_allows_it() {
     );
     let w = relay
         .withdraw(&Receipt {
+            via: "https://relay.example.com/v1/report".into(),
             withdraw_token: Some("abcdefghijklmnopqrstuvwx".into()),
             ..base
         })
@@ -349,4 +351,26 @@ fn a_withdraw_token_goes_only_to_the_relay_that_issued_it() {
     ] {
         assert!(relay_at(other).withdraw(&receipt).is_none(), "{other}");
     }
+    // Nor does a receipt from a relay turn into a request with the host's own token.
+    assert!(gh(r#","mode":"token""#).withdraw(&receipt).is_none());
+    // The same relay, written another way or with another query.
+    let same = relay_at("https://RELAY-A.example.com:443/v1/report?key=1");
+    assert!(same.withdraw(&receipt).is_some());
+    assert_eq!(receipt.via, "https://relay-a.example.com/v1/report");
+}
+
+#[test]
+fn a_stored_receipt_says_how_it_was_sent() {
+    let receipt = sent_through(&relay_at("https://relay-a.example.com/v1/report?key=1"));
+    let stored = receipt.to_json();
+    assert_eq!(Receipt::from_json(&stored), Some(receipt));
+    let text = json::to_canonical(&stored).unwrap();
+    assert!(!text.contains("key=1"), "{text}");
+    let without = text.replace(r#","via":"https://relay-a.example.com/v1/report""#, "");
+    assert_ne!(without, text);
+    assert_eq!(Receipt::from_json(&json::parse(&without).unwrap()), None);
+    let url = gh(r#","mode":"url""#)
+        .receipt("0000000000000000000000000a", Route::Url, 0, "")
+        .unwrap();
+    assert_eq!(url.via, "browser");
 }

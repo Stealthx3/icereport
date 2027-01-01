@@ -45,6 +45,8 @@ pub struct Receipt {
     pub receipt_id: String,
     /// `github:{owner}/{repo}`.
     pub destination: String,
+    /// How it was sent ([`GitHub::via`]): `browser`, `direct` or the relay.
+    pub via: String,
     /// Where it went.
     pub route: Route,
     /// The issue number, or the comment id for a comment.
@@ -61,10 +63,11 @@ impl Receipt {
     /// Reads a receipt the host stored (`icereport.receipt/1`); `None` when it isn't one.
     #[must_use]
     pub fn from_json(v: &Value) -> Option<Self> {
-        const MEMBERS: [&str; 8] = [
+        const MEMBERS: [&str; 9] = [
             "schema",
             "receipt_id",
             "destination",
+            "via",
             "route",
             "number",
             "ghsa",
@@ -85,6 +88,7 @@ impl Receipt {
         Some(Self {
             receipt_id: text("receipt_id")??,
             destination: text("destination")??,
+            via: text("via")??,
             route: match v.get("route")?.as_str()? {
                 "issue" => Route::Issue,
                 "comment" => Route::Comment,
@@ -109,6 +113,7 @@ impl Receipt {
             ("schema".to_owned(), Value::string(RECEIPT_SCHEMA_ID)),
             ("receipt_id".to_owned(), Value::string(&self.receipt_id)),
             ("destination".to_owned(), Value::string(&self.destination)),
+            ("via".to_owned(), Value::string(&self.via)),
             ("route".to_owned(), Value::string(self.route.as_str())),
         ];
         if let Some(n) = self.number {
@@ -269,6 +274,7 @@ impl GitHub {
         let mut r = Receipt {
             receipt_id: receipt_id.to_owned(),
             destination: self.destination(),
+            via: self.via(),
             route,
             number: None,
             ghsa: None,
@@ -322,12 +328,13 @@ impl GitHub {
     /// closing it would bury that report (with the fingerprint marker gone, no later report is
     /// deduped onto it either). Relay mode asks the relay with the receipt's withdraw token.
     /// `None` for a private vulnerability report (only maintainers can close one), for a
-    /// prefilled URL (the user filed it by hand) and for a receipt from another destination.
+    /// prefilled URL (the user filed it by hand) and for a receipt from another destination or
+    /// another relay, which must not see the first one's withdraw token.
     /// GitHub keeps an issue's edit history, so the replaced text stays visible to people who can
     /// see the history until a maintainer deletes it.
     #[must_use]
     pub fn withdraw(&self, receipt: &Receipt) -> Option<HttpRequest> {
-        if receipt.destination != self.destination() {
+        if receipt.destination != self.destination() || receipt.via != self.via() {
             return None;
         }
         match (self.mode(), receipt.route, receipt.number) {
