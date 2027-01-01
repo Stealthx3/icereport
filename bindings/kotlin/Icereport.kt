@@ -149,14 +149,14 @@ abstract class Handle internal constructor(
     private var pointer: Pointer? = pointer ?: throw f.failure()
 
     /** Runs a call with the pointer: NULL once closed, which the library refuses (`API_NULL`). */
-    internal fun <T> use(call: (Pointer?) -> T): T = lock.read { call(pointer) }
+    internal fun <T> borrow(call: (Pointer?) -> T): T = lock.read { call(pointer) }
 
     override fun close() = lock.write {
         pointer?.let(free)
         pointer = null
     }
 
-    internal fun text(call: (Pointer?) -> Pointer?): String = use { f.take(call(it)) }
+    internal fun text(call: (Pointer?) -> Pointer?): String = borrow { f.take(call(it)) }
 }
 
 class Draft internal constructor(f: Functions, p: Pointer?) : Handle(f, p, f::icereport_draft_free) {
@@ -185,7 +185,7 @@ class Connector internal constructor(f: Functions, p: Pointer?) :
 class Keys internal constructor(f: Functions, p: Pointer?) : Handle(f, p, f::icereport_keys_free) {
     /** [key]: at least 32 bytes. Wipe your copy afterwards. */
     fun add(kid: String, key: ByteArray) = arguments {
-        use {
+        borrow {
             val size = SizeT(key.size.toLong())
             val added = f.icereport_keys_add(it, text("kid", kid), bytes(key), size)
             if (added == 0.toByte()) throw f.failure()
@@ -199,11 +199,11 @@ class Ledger internal constructor(f: Functions, p: Pointer?) : Handle(f, p, f::i
     /** The consent token. */
     fun grant(keys: Keys, claims: String): String = arguments {
         val document = text("claims", claims)
-        text { ledger -> keys.use { f.icereport_grant(ledger, it, document) } }
+        text { ledger -> keys.borrow { f.icereport_grant(ledger, it, document) } }
     }
 
     fun withdraw(nonce: String, now: String) = arguments {
-        use {
+        borrow {
             val done = f.icereport_ledger_withdraw(it, text("nonce", nonce), text("now", now))
             if (done == 0.toByte()) throw f.failure()
         }
@@ -274,10 +274,10 @@ class Icereport internal constructor(private val f: Functions) {
     ): Plan = arguments {
         val t = optional("token", token)
         val x = text("context", context)
-        draft.use { d ->
-            ledger.use { l ->
-                keys.use { k ->
-                    connector.use { c -> Plan(f, f.icereport_submit(d, t, l, k, x, c)) }
+        draft.borrow { d ->
+            ledger.borrow { l ->
+                keys.borrow { k ->
+                    connector.borrow { c -> Plan(f, f.icereport_submit(d, t, l, k, x, c)) }
                 }
             }
         }
