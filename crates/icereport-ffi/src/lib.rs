@@ -625,8 +625,45 @@ pub unsafe extern "C" fn icereport_plan_respond(
 }
 
 #[cfg(test)]
+extern crate self as icereport;
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod support;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    /// After a panic the ledger and the keys go on, and the plan refuses every call: nobody knows
+    /// how far it came, and going on could send the report twice.
+    #[test]
+    fn a_panic_ends_the_plan_but_not_the_ledger() {
+        let host = support::Host::new();
+        let token = host.grant(r#""S2""#).expect("token");
+        let plan = host.submit(Some(&token)).expect("plan");
+        let stored = host.ledger_json();
+        let internal = c"{\"errors\":[{\"code\":\"API_INTERNAL\",\"path\":\"\"}]}";
+        // SAFETY: live handles and valid strings; the plan is freed once.
+        unsafe {
+            let (p, ledger, keys) = (&*plan, &*host.ledger, &*host.keys);
+            assert!(!call(false, || {
+                let _held = (lock(&p.0), lock(&ledger.0), lock(&keys.0));
+                panic!("a bug")
+            }));
+            for answer in [
+                icereport_plan_step(plan),
+                icereport_plan_respond(plan, 201, c"{}".as_ptr()),
+                icereport_plan_decision(plan),
+            ] {
+                assert!(answer.is_null());
+                assert_eq!(CStr::from_ptr(icereport_last_error()), internal);
+            }
+            icereport_plan_free(plan);
+        }
+        assert_eq!(host.ledger_json(), stored);
+        let again = host.submit(Some(&token)).map(|_| ());
+        assert!(again.expect_err("used").contains("CONSENT_REPLAYED"));
+    }
 
     /// In a child process, whose standard error the test can read.
     #[test]
