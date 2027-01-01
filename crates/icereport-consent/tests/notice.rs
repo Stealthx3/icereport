@@ -220,6 +220,22 @@ fn the_notice_shows_where_the_report_really_goes() {
     assert_eq!(digests.len(), 5, "the digest covers the destination");
 }
 
+/// The token records where the report goes, so the notice says it even when no rule pack asks.
+#[test]
+fn where_it_goes_is_shown_without_a_rule_for_it() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let mut resolved = PackSet::select(&["strategy-a@0.1.0"])
+        .unwrap()
+        .resolve("DE")
+        .unwrap();
+    assert!(resolved.rules.notice.remove("destination"));
+    let i = info(true, false, "DE");
+    let n = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap();
+    let text = json::to_canonical(&n.json).unwrap();
+    assert!(text.contains(r#""element":"destination""#), "{text}");
+}
+
 #[test]
 fn a_preview_says_what_an_attachment_left_out() {
     let field = |value: &str, omitted| DraftField {
