@@ -291,6 +291,13 @@ fn bad_arguments_are_errors_not_crashes() {
         assert!(made(icereport_prepare(c"{}".as_ptr(), null(), 32)).is_err());
         let short = made(icereport_prepare(c"{}".as_ptr(), key, 31)).map(|_| ());
         assert!(short.expect_err("short key").contains("/report_key_len"));
+        // A buffer nobody filled with random bytes.
+        let zero = [0u8; 32];
+        let unfilled = made(icereport_prepare(c"{}".as_ptr(), zero.as_ptr(), 32)).map(|_| ());
+        let error = r#"{"errors":[{"code":"API_INPUT","path":"/report_key"}]}"#;
+        assert_eq!(unfilled, Err(error.to_owned()));
+        assert!(!icereport_keys_add(host.keys, KID.as_ptr(), zero.as_ptr(), 32));
+        assert!(last_error().contains(r#""path":"/key""#));
         assert!(!icereport_keys_add(null_mut(), KID.as_ptr(), key, 32));
         let utf8 = take(icereport_validate(bad.as_ptr().cast()));
         assert!(utf8.expect_err("not UTF-8").contains("API_UTF8"));
