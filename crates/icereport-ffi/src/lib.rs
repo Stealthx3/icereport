@@ -353,8 +353,8 @@ pub unsafe extern "C" fn icereport_connector_caps(
 }
 
 /// The notice to show before consent, and its digest for the token: `{"notice": …, "digest": …}`.
-/// The notice's `destination_id` says where the report goes and through whom; `icereport_grant` needs
-/// it in the claims as `destination`.
+/// The notice's `destination_id` says where the report goes and through whom; `icereport_grant`
+/// needs it in the claims as `destination`.
 ///
 /// # Safety
 /// `connector` must be NULL or a live connector, `input_json` NULL or a NUL-terminated string.
@@ -492,8 +492,8 @@ pub unsafe extern "C" fn icereport_ledger_withdraw(
 /// Records the user's consent: signs `claims_json` (an `icereport.token/1` without `sig`), appends
 /// the grant to the ledger and returns the token. Call it only after the user consented.
 ///
-/// The claims must have `destination`: copy it from `destination_id` in the notice the user saw, not
-/// from your configuration. `icereport_submit` refuses a connector for any other destination
+/// The claims must have `destination`: copy it from `destination_id` in the notice the user saw,
+/// not from your configuration. `icereport_submit` refuses a connector for any other destination
 /// (`CONSENT_DESTINATION`).
 ///
 /// # Safety

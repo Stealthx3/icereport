@@ -266,7 +266,7 @@ vec("render-config-errors", "Bad configuration members are named; the destinatio
     [("RENDER_CONFIG", "/connector/config/extra"), ("RENDER_CONFIG", "/connector/config/labels"),
      ("RENDER_CONFIG", "/connector/config/owner"), ("RENDER_CONFIG", "/connector/config/relay_url"),
      ("RENDER_CONFIG", "/connector/config/repo")], spec=["render.md#config"], tags=["t44"])
-vec("render-config-relay-query", "A relay address with a query is refused: two queries would count as one destination, "
+vec("render-config-url-query", "A relay address with a query is refused: two queries would count as one destination, "
     "so consent for one would pass for the other.",
     CRASH, {**CFG, "mode": "relay", "relay_url": "https://relay.example.com/v1/report?tenant=a"},
     [("RENDER_CONFIG", "/connector/config/relay_url")], spec=["render.md#config", "consent.md#destination"], tags=["t38"])

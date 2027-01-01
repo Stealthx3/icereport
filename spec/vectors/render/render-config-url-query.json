@@ -1,6 +1,6 @@
 {
   "schema": "icereport.vector/1",
-  "id": "render-config-relay-query",
+  "id": "render-config-url-query",
   "kind": "render",
   "description": "A relay address with a query is refused: two queries would count as one destination, so consent for one would pass for the other.",
   "spec": [
