@@ -104,7 +104,7 @@ fn receipts_from_responses() {
         .unwrap();
     assert_eq!(
         json::to_canonical(&r.to_json()).unwrap(),
-        r#"{"destination":"github:example-org/example-app","number":42,"receipt_id":"0000000000000000000000000a","route":"issue","schema":"icereport.receipt/1","url":"https://github.com/example-org/example-app/issues/42"}"#
+        r#"{"destination":"github:example-org/example-app","number":42,"receipt_id":"0000000000000000000000000a","route":"issue","schema":"icereport.receipt/1","url":"https://github.com/example-org/example-app/issues/42","via":"direct"}"#
     );
     let a = g
         .receipt(
