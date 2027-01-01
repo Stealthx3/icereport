@@ -1,0 +1,14 @@
+name: sections (temporary)
+on:
+  push:
+    branches: [phase-4/flathub-answer]
+permissions:
+  contents: read
+jobs:
+  s:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: bash scripts/package-release.sh | tail -n1
+      - run: bash sect-tmp.sh
