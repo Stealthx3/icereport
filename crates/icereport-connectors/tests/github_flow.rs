@@ -5,7 +5,7 @@
 mod common;
 
 use common::{Setup, crash_with_stack, gh};
-use icereport_connectors::{Method, Plan, Receipt, ResponseError, Route};
+use icereport_connectors::{GitHub, Method, Plan, Receipt, ResponseError, Route};
 use icereport_core::json::{self, Value};
 use std::path::Path;
 
