@@ -62,14 +62,38 @@ icereport.prepare(input, reportKey).use { draft ->    // wipes `input`
 
 **Build the library from source there; the release's finished file isn't enough.** Flathub's [requirements](https://docs.flathub.org/docs/for-app-authors/requirements), read on 1 January 2027, say under "Building from source": "All source available submissions must be built entirely from source code." This covers the app and what its manifest brings along. Reviewers can allow exceptions, mainly for well-known vendors; an unusual build isn't a reason. The page doesn't name the case of a finished library from a release, but nothing in it allows one.
 
-The build has no network, so a Flathub manifest needs:
+Outside Flathub, in the apps' own Flatpak repositories, the release's file is fine.
 
-- the source of the release's tag, in place of the archive;
-- a list of the crates in `Cargo.lock` as sources, which Flatpak's `flatpak-builder-tools` can write;
-- a Rust compiler of at least version 1.99 from the SDK's Rust extension;
-- the command `cargo build --release --locked --offline -p icereport-ffi`, and the licences as in the archive.
+**What a Flathub manifest needs.** The build has no network, so everything is a source in the manifest. Not tried yet:
 
-None of this has been tried yet. Outside Flathub, in the apps' own Flatpak repositories, the release's file is fine.
+```yaml
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+modules:
+  - name: icereport
+    buildsystem: simple
+    only-arches: [x86_64]
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/icereport/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo build --release --locked --offline -p icereport-ffi
+      - install -Dm755 target/release/libicereport.so ${FLATPAK_DEST}/lib/libicereport.so.1
+      - python3 -I tools/third_party_licences.py x86_64-unknown-linux-gnu > crates.txt
+      - install -Dm644 -t ${FLATPAK_DEST}/share/licenses/icereport LICENSE-MIT NOTICE crates.txt
+    sources:
+      - type: git
+        url: https://github.com/Stealthx3/icereport.git
+        tag: v0.1.0
+        commit: # the tag's commit
+      - cargo-sources.json
+```
+
+- **`cargo-sources.json`** is the list of crates: address and checksum of each of the 39 in `Cargo.lock`. 14 of them end up in the library; the others belong to tests and other parts, but Cargo wants them listed. [`flatpak-cargo-generator`](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo) writes it from `Cargo.lock`. Make it again for every new version of icereport.
+- **Compiler:** icereport needs Rust 1.99. The SDK extension for 26.08 has 1.100.1 (read on 1 January 2027), so the library isn't byte for byte the released one.
+- **Still missing:** the licences of Rust's standard library, which the release has as `rust-standard-library.html`. Whether the extension brings that file is to be looked up when this is tried.
 
 ## Codes of the bindings
 
