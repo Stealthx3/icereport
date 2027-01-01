@@ -302,7 +302,6 @@ pub fn generate(
     let public = !info.caps.private;
     for element in NOTICE_ELEMENTS {
         let show = required(element)
-            || *element == "destination"
             || (*element == "public_visibility" && public);
         if !show {
             continue;
