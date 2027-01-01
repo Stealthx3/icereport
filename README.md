@@ -75,6 +75,7 @@ Phase 0 (Foundations) passed its gate on 2026-12-26: the spec, the threat model 
 - [Decision & action log](docs/DECISIONS.md)
 - [Changelog](docs/CHANGELOG.md)
 - [C ABI guide](docs/C-ABI.md)
+- [Language bindings and collectors](docs/BINDINGS.md)
 - [Design proposal for the first two apps](docs/BINDINGS-DESIGN.md)
 - [Usage plan](docs/USAGE-PLAN.md)
 - [Standards followed](docs/standards/)
