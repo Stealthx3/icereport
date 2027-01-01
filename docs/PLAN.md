@@ -73,7 +73,7 @@ Evidence (25 Dec): `docs/PROGRESS.md` → Phase 0 gate. **Accepted by the owner 
 
 ### Phase 4 — Bindings and packaging
 
-- [ ] **4.1** C ABI and header (cbindgen); WASM component and browser build
+- [x] **4.1** C ABI and header (cbindgen); WASM component and browser build
 - [ ] **4.2** First consumers' bindings: IceBreaker (Argosy Desktop) and IceFin Player; languages confirmed at the start of the phase; each with its pull-only platform collectors for the `source: platform` fields (moved from 1.2)
 - [ ] **4.3** Kotlin, Swift, Python, .NET, Go, Flutter, React Native
 - [ ] **4.4** Platform matrix CI
