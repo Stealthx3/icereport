@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 . "$HOME/.cargo/env" 2>/dev/null || true
 PY="${ICEREPORT_PY:-$HOME/.venv-spec/bin/python}"
 step() { printf '\n== %s\n' "$*"; }
+# Always from scratch: the sync into the guest gives a file its old timestamp back, so cargo would
+# keep what it built from a later, deliberately broken version of that file.
+step "clean";   rm -rf target relay/target fuzz/target
 step "spec: schemas, catalog, profiles, rule packs, vectors"
 "$PY" -I tools/check_spec.py
 step "spec: generated files are up to date"

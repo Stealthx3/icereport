@@ -26,4 +26,4 @@ Phase 4 adds the platform matrix (Windows, Fedora, Alpine/musl, FreeBSD; Android
 - Run: `scripts/lab.sh up`, then `scripts/lab.sh run 'bash scripts/provision.sh'`.
 
 ## Gate
-`scripts/lab.sh run 'bash scripts/gate.sh'`: spec checks and generator freshness, fmt, clippy `-D warnings`, tests, the wasm build of the core crates, core purity, cargo-deny, cargo-audit.
+`scripts/lab.sh run 'bash scripts/gate.sh'`: deletes earlier build output, then spec checks and generator freshness, fmt, clippy `-D warnings`, tests, the wasm build of the core crates, core purity, cargo-deny, cargo-audit.
