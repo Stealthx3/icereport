@@ -266,6 +266,10 @@ def test_another_library_is_refused(run, _):
         assert run.refused("load_without", name) == error("BINDING_MISSING", name)
 
 
+def test_an_internal_error_is_told_apart(run, _):
+    assert run("is_internal") == "yes"
+
+
 # What the collector may open for each field. `*` is one name.
 FLATPAK = ["/.flatpak-info"]
 HOST = [*FLATPAK, "/run/host/os-release", "/etc/os-release"]

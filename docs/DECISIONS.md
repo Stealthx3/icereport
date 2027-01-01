@@ -147,6 +147,7 @@ Settled decisions override the development plan (Repo Structure Standard §6). E
 - **2027-01-01** · decision · C++ binding, veto open: two headers, standard library only, loaded at run time; every call gives a result instead of throwing; a NUL inside an argument is refused (`BINDING_NUL`), because C would cut the text there. One Python driver tests every language through a small program per binding. 13 deliberate breaks, all found
 - **2027-01-01** · decision · Platform collector, veto open: `hw.gpu` gives the vendor when all cards share one (the design said unknown with two cards); `hw.ram` is the usable memory, not rounded up to what may be installed; `network.type` isn't collected, as no app asks for it
 - **2027-01-01** · note · For the legal review before Phase 5 (coordinator): which rule pack the apps use for people in the EU, since `gdpr` refuses a public issue without a relay, and whether `strategy-a`'s wording is enough for an issue the person posts in the browser
+- **2027-01-01** · decision · After `API_INTERNAL`, veto open: the report is over, the app isn't. A plan that panicked refuses every call (test first, seen to fail: it still gave its request); ledger, keys, connector and draft stay usable, since each change to a ledger is one append at the call's end. Enforced in the library, so every binding has it. Raw text may stay in freed memory after a panic in `prepare()`: joins the 1.0 list. Correction: the error code is `API_INTERNAL`; `ICEREPORT_PANIC`, named in #38, doesn't exist
 
 ## Open questions
 

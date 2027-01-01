@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - C++17 binding (`include/icereport.hpp`) and a collector for the platform fields on Linux (`include/icereport_platform.hpp`), with tests every language binding shares ([BINDINGS.md](BINDINGS.md)).
 
 ### Changed
+- After an internal error (`API_INTERNAL`) a plan refuses every further call, so a report can't go out twice. What an app may do with each handle is in [C-ABI.md](C-ABI.md#after-api_internal).
 - The released C library is under 1.5 MB (1,480,040 bytes on Linux x86-64, 1,623,264 before), comes without symbols and checks for overflowing numbers. CI enforces the limit.
 - Links in `url` mode carry no labels: GitHub lets only people who may label issues use them.
 - The released C library and relay server no longer hold paths of the machine that built them (`scripts/build-release.sh`); CI checks the finished files.

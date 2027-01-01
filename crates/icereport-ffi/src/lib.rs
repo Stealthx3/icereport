@@ -108,9 +108,16 @@ fn object<T>(f: impl FnOnce() -> api::Result<T>) -> *mut T {
     call(std::ptr::null_mut(), || Ok(Box::into_raw(Box::new(f()?))))
 }
 
-/// A poisoned lock only means an earlier call panicked; the value behind it is still whole.
+/// Keys or a ledger. A poisoned lock only means an earlier call panicked; the value behind it is
+/// still whole, because each change is one step at the call's end.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A plan. After a panic nobody knows how far it came, and going on could send the report twice,
+/// so it refuses every call.
+fn unbroken(m: &Mutex<api::Plan>) -> api::Result<MutexGuard<'_, api::Plan>> {
+    m.lock().map_err(|_| ApiError::new("API_INTERNAL", ""))
 }
 
 /// An optional string argument: `None` for NULL.
@@ -585,7 +592,7 @@ pub unsafe extern "C" fn icereport_plan_free(plan: *mut IcereportPlan) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_plan_decision(plan: *const IcereportPlan) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| Ok(lock(&unsafe { handle(plan, "plan") }?.0).decision()))
+    string(|| Ok(unbroken(&unsafe { handle(plan, "plan") }?.0)?.decision()))
 }
 
 /// What to do now: `{"request": …}` to execute (`icereport.http/1`), or `{"receipt": …}` to keep
@@ -600,7 +607,7 @@ pub unsafe extern "C" fn icereport_plan_decision(plan: *const IcereportPlan) -> 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn icereport_plan_step(plan: *const IcereportPlan) -> *mut c_char {
     // SAFETY: the caller's guarantee.
-    string(|| lock(&unsafe { handle(plan, "plan") }?.0).step())
+    string(|| unbroken(&unsafe { handle(plan, "plan") }?.0)?.step())
 }
 
 /// Hands over the response to the current request and returns the next step. `body` may be NULL
@@ -620,13 +627,50 @@ pub unsafe extern "C" fn icereport_plan_respond(
         let plan = unsafe { handle(plan, "plan") }?;
         // SAFETY: the caller's guarantee.
         let body = unsafe { text(body, "body") }?.unwrap_or_default();
-        lock(&plan.0).respond(status, body)
+        unbroken(&plan.0)?.respond(status, body)
     })
 }
 
 #[cfg(test)]
+extern crate self as icereport;
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod support;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    /// After a panic the ledger and the keys go on, and the plan refuses every call: nobody knows
+    /// how far it came, and going on could send the report twice.
+    #[test]
+    fn a_panic_ends_the_plan_but_not_the_ledger() {
+        let host = support::Host::new();
+        let token = host.grant(r#""S2""#).expect("token");
+        let plan = host.submit(Some(&token)).expect("plan");
+        let stored = host.ledger_json();
+        let internal = c"{\"errors\":[{\"code\":\"API_INTERNAL\",\"path\":\"\"}]}";
+        // SAFETY: live handles and valid strings; the plan is freed once.
+        unsafe {
+            let (p, ledger, keys) = (&*plan, &*host.ledger, &*host.keys);
+            assert!(!call(false, || {
+                let _held = (lock(&p.0), lock(&ledger.0), lock(&keys.0));
+                panic!("a bug")
+            }));
+            for answer in [
+                icereport_plan_step(plan),
+                icereport_plan_respond(plan, 201, c"{}".as_ptr()),
+                icereport_plan_decision(plan),
+            ] {
+                assert!(answer.is_null());
+                assert_eq!(CStr::from_ptr(icereport_last_error()), internal);
+            }
+            icereport_plan_free(plan);
+        }
+        assert_eq!(host.ledger_json(), stored);
+        let again = host.submit(Some(&token)).map(|_| ());
+        assert!(again.expect_err("used").contains("CONSENT_REPLAYED"));
+    }
 
     /// In a child process, whose standard error the test can read.
     #[test]

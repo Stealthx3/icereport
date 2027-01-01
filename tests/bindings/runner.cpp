@@ -19,6 +19,11 @@ namespace fs = icereport::platform;
 
 static std::uint32_t another_abi() { return ICEREPORT_ABI_VERSION + 1; }
 
+static char *broken_validate(const char *) { return nullptr; }
+static const char *internal_error() {
+  return "{\"errors\":[{\"code\":\"API_INTERNAL\",\"path\":\"\"}]}";
+}
+
 static Key key_from_hex(const std::string &hex) {
   Key key{};
   for (std::size_t i = 0; i < key.size() && 2 * i + 1 < hex.size(); ++i)
@@ -142,6 +147,15 @@ int main(int argc, char **argv) {
         return !abi && arg(0) == name ? nullptr : dlsym(so, name);
       });
       answer = other ? Text::ok("loaded") : Text::fail(other.error());
+    } else if (call == "is_internal") { // the answer of a library with a bug, and a refusal
+      auto broken = Library::load([&](const char *name) -> void * {
+        const std::string n = name;
+        if (n == "icereport_validate") return reinterpret_cast<void *>(&broken_validate);
+        if (n == "icereport_last_error") return reinterpret_cast<void *>(&internal_error);
+        return dlsym(so, name);
+      });
+      answer = Text::ok(broken->validate("{}").internal() ? "yes" : "no");
+      if (lib.validate("{}").internal()) answer = Text::ok("also a refusal");
     } else if (call == "collect") { // folder, fields, variables, UTC offset in minutes
       Pretend system;
       system.root = arg(0);

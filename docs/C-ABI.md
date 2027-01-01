@@ -35,7 +35,7 @@
 | Ownership | A returned `char *` is yours: `icereport_string_free`. Don't change it before that (`strtok` does): its length is read again. A returned `const char *` is borrowed. Each handle has its own `_free`; handles don't depend on each other, so the order doesn't matter. Every free ignores NULL. |
 | Errors | NULL or `false`. `icereport_last_error()` then holds `{"errors":[{"code","path"}]}` for this thread: codes and paths, never a value. A path can repeat the name of an unknown member. It is empty after a success. |
 | Threads | Any thread may use any handle. Keys, ledger and plan are locked inside, so two calls with one report token can't both pass. Don't free a handle another thread is using. |
-| Panics | Never cross the boundary: `API_INTERNAL`. Standard error gets the source file and line, not the message, which could quote a value. |
+| Panics | Never cross the boundary: `API_INTERNAL`; what to do then is [below](#after-api_internal). Standard error gets the source file and line, not the message, which could quote a value. |
 
 Codes of this layer, beside the spec's `REQ_`, `PREP_`, `NOTICE_`, `CONSENT_`, `LEDGER_` and `RENDER_`:
 
@@ -58,6 +58,21 @@ Codes of this layer, beside the spec's `REQ_`, `PREP_`, `NOTICE_`, `CONSENT_`, `
 - **`icereport_submit`'s context**: `{rule_packs, region, signals, now, receipt_id, notice}`. `signals` and `notice` are required so a host can't forget them silently. `signals` is `[]` when there are none. `notice` is the digest of the notice shown, which the gate checks against the token; an explicit `null` goes without that check.
 
 In place of `rule_packs` (names of shipped packs), `rule_pack_documents` takes an array of the host's own `icereport.rulepack/1` documents.
+
+## After API_INTERNAL
+
+`API_INTERNAL` means that a call hit a bug in icereport, such as a number that overflowed, and stopped. The app goes on running and no handle is damaged: each can still be freed. **This report is over; the next one may start.**
+
+| Handle | Afterwards |
+| --- | --- |
+| Plan | Finished. Every further call refuses with `API_INTERNAL`. If a request was already executed, **the report may have been sent**: don't send it again, and tell the user there is no receipt |
+| Draft | Free it. It can't change, so showing or saving it is safe, but the same call will most likely fail again |
+| Ledger | Keep it and **store it**, as after every call. It holds whole entries only. The token may count as used (`CONSENT_REPLAYED`): then ask the user again, never on their behalf |
+| Keys, connector | Keep them |
+
+- Don't repeat the call with the same input, and don't send the text some other way: it may not be censored. Offer the project's plain issue page instead.
+- If `icereport_ledger_json` itself fails so, make no more reports until the app restarts, and leave the stored ledger as it is.
+- After such an error in `icereport_prepare`, parts of the raw text may stay in freed memory: the normal wiping didn't finish. Wipe your own copy as always.
 
 **C++ and other languages:** [BINDINGS.md](BINDINGS.md).
 
