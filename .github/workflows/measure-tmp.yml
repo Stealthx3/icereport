@@ -1,0 +1,33 @@
+name: measure (temporary)
+on:
+  push:
+    branches: [phase-4/library-size]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: |
+          ls -l crates/icereport-core/src | head -3; find spec/catalog spec/caps spec/strings rule-packs -name '*.json' -size +1k | xargs wc -c | tail -20
+          v() { # NAME VAR=VALUE…
+            n="$1"; shift
+            env "$@" CARGO_TARGET_DIR=/tmp/t-"$n" bash scripts/build-release.sh ffi 2>/dev/null
+            cp /tmp/t-"$n"/release/libicereport.so /tmp/"$n".so; strip /tmp/"$n".so
+            printf '%-26s %9d bytes  gz %8d  text %8d rodata %8d eh %7d\n' "$n" "$(stat -c%s /tmp/$n.so)" "$(gzip -9c /tmp/$n.so | wc -c)" $(size -A /tmp/$n.so | awk '$1==".text"{t=$2} $1==".rodata"{r=$2} $1~/eh_frame|gcc_except/{e+=$2} END{print t,r,e}')
+            python3 m-tmp.py /tmp/"$n".so; python3 m-tmp.py /tmp/"$n".so
+          }
+          P=CARGO_PROFILE_RELEASE
+          v default
+          v overflow ${P}_OVERFLOW_CHECKS=true
+          v cgu1 ${P}_CODEGEN_UNITS=1
+          v thin-cgu1 ${P}_LTO=thin ${P}_CODEGEN_UNITS=1
+          v lto ${P}_LTO=true
+          v lto-cgu1 ${P}_LTO=true ${P}_CODEGEN_UNITS=1
+          v lto-cgu1-ovf ${P}_LTO=true ${P}_CODEGEN_UNITS=1 ${P}_OVERFLOW_CHECKS=true
+          v lto-cgu1-o2-ovf ${P}_LTO=true ${P}_CODEGEN_UNITS=1 ${P}_OPT_LEVEL=2 ${P}_OVERFLOW_CHECKS=true
+          v lto-cgu1-s-ovf ${P}_LTO=true ${P}_CODEGEN_UNITS=1 ${P}_OPT_LEVEL=s ${P}_OVERFLOW_CHECKS=true
+          v lto-cgu1-z-ovf ${P}_LTO=true ${P}_CODEGEN_UNITS=1 ${P}_OPT_LEVEL=z ${P}_OVERFLOW_CHECKS=true
+          v default-again
