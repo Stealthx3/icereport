@@ -14,5 +14,5 @@ leaves the app, and gives no sendable request without the person's consent.
   share/doc/icereport/third-party/          licences of what is compiled into the library: ship them too
   share/doc/icereport/SHA256SUMS            checksums of every other file here
 
-It needs glibc 2.39 or later. Guides, changelog and known limits:
+It needs glibc @GLIBC@ or later. Guides, changelog and known limits:
 https://github.com/Stealthx3/icereport/tree/v@VERSION@/docs

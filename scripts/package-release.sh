@@ -26,7 +26,10 @@ python3 -I tools/third_party_licences.py "$target" > "$doc/third-party/crates.tx
 std="$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
 [ -f "$std" ] || fail "no licences of the standard library at $std"
 install -m644 "$std" "$doc/third-party/rust-standard-library.html"
-sed "s/@VERSION@/$version/g" scripts/release-readme.txt > "$doc/README.txt"
+# Ubuntu 24.04, core24 snaps and the Flatpak runtimes both apps use have at least glibc 2.39.
+glibc="$(objdump -T "$D/lib/libicereport.so.1" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -n1)"
+[ "$(printf '%s\n' GLIBC_2.39 "$glibc" | sort -V | tail -n1)" = GLIBC_2.39 ] || fail "needs $glibc"
+sed "s/@VERSION@/$version/g; s/@GLIBC@/${glibc#GLIBC_}/g" scripts/release-readme.txt > "$doc/README.txt"
 (cd "$D" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs sha256sum) > "$t/SHA256SUMS"
 mv "$t/SHA256SUMS" "$doc/SHA256SUMS"
 
@@ -40,9 +43,6 @@ gzip -9n < "$t/a.tar" > "$out"
 # From here on only what is in the archive, unpacked elsewhere.
 R="$t/clean/$name"; mkdir "$t/clean"; tar -C "$t/clean" -xzf "$out"
 (cd "$R" && sha256sum -c --quiet share/doc/icereport/SHA256SUMS) || fail "the checksums inside"
-# Ubuntu 24.04, core24 snaps and the current Flatpak runtimes have at least this glibc.
-glibc="$(objdump -T "$R/lib/libicereport.so.1" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -n1)"
-[ "$(printf '%s\n' GLIBC_2.39 "$glibc" | sort -V | tail -n1)" = GLIBC_2.39 ] || fail "needs $glibc"
 cc -std=c99 -Wall -Wextra -Werror -I"$R/include" "$R/share/doc/icereport/report.c" \
   -L"$R/lib" -licereport -o "$t/report"
 LD_LIBRARY_PATH="$R/lib" "$t/report" > "$t/report.out" || fail "the example"
@@ -56,4 +56,6 @@ while read -r f; do [ -e "$R/$f" ] || fail "README.txt names $f"; done \
   < <(sed -n 's/^  \([a-z]*\/[^ ]*\) .*/\1/p' "$R/share/doc/icereport/README.txt")
 
 (cd "$R" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs stat -c '%9s  %n')
+cat "$R/share/doc/icereport/SHA256SUMS"
+sed -n '/^$/,/^$/p' "$R/share/doc/icereport/third-party/crates.txt"
 echo "package: OK, needs $glibc; $(stat -c %s "$out") bytes; $(cat "$out.sha256")"
