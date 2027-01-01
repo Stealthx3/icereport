@@ -11,7 +11,7 @@ fail() { echo "c-abi: FAIL $*"; exit 1; }
 declared="$(grep -v '^ *//' "$h" | grep -oE '\bicereport_[a-z_0-9]+\(' | tr -d '(' | sort -u)"
 [ -n "$declared" ] || fail "no function in $h"
 export CARGO_TARGET_DIR="$PWD/target/c-abi"
-cargo build --locked --release -p icereport-ffi
+bash scripts/build-release.sh ffi
 so="$CARGO_TARGET_DIR/release/libicereport.so"
 exported="$(nm -D --defined-only "$so" | awk '{print $3}' | sort -u)"
 diff <(echo "$declared") <(echo "$exported") || fail "the exports (>) aren't the header's functions (<)"

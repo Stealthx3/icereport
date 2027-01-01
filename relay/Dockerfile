@@ -3,7 +3,7 @@
 FROM rust:1.99-slim AS build
 WORKDIR /src
 COPY . .
-RUN cd relay && cargo build --release --locked
+RUN bash scripts/build-release.sh relay
 
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /src/relay/target/release/icereport-relay-server /usr/local/bin/icereport-relay

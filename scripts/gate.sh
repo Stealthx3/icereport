@@ -24,6 +24,7 @@ step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icerepor
 step "C ABI: header, exports, example"; bash scripts/gen-header.sh --check; bash scripts/check-c-abi.sh
 step "relay server (its own workspace)"
 (cd relay && cargo fmt --check && cargo clippy --locked -q --all-targets -- -D warnings && cargo test --locked -q && cargo deny --log-level error check && cargo audit -q --deny warnings)
+step "no build paths in released files"; bash scripts/check-build-paths.sh
 step "fuzz targets build (nightly)"
 if command -v cargo-fuzz >/dev/null 2>&1 || cargo +nightly fuzz --version >/dev/null 2>&1; then
   (cd fuzz && cargo +nightly fuzz build -O --target "$(rustc +nightly -vV | sed -n 's/^host: //p')" >/dev/null)
