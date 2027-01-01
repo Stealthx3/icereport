@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-api"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-connectors",
  "icereport-consent",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-connectors"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-consent",
  "icereport-core",
@@ -136,7 +136,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-consent"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hmac",
  "icereport-core",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hmac",
  "icereport-spec",
@@ -158,14 +158,14 @@ dependencies = [
 
 [[package]]
 name = "icereport-ffi"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-api",
 ]
 
 [[package]]
 name = "icereport-fuzz"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "icereport-core",
  "icereport-ffi",
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "icereport-spec"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "jobserver"

@@ -58,6 +58,24 @@ jobs:
       - run: bash scripts/gen-header.sh --check
       - run: bash scripts/check-c-abi.sh
       - run: bash scripts/check-bindings.sh
+  package:
+    name: release archive
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: bash scripts/package-release.sh
+      # The same commit in another folder must give the same file: docs/RELEASE.md names its checksum.
+      - run: |
+          git worktree add --detach "$RUNNER_TEMP/another folder"
+          bash "$RUNNER_TEMP/another folder/scripts/package-release.sh" | tail -n1
+          cmp target/dist/*.tar.gz "$RUNNER_TEMP/another folder"/target/dist/*.tar.gz
+      # To look at, for a week. A release is made by hand (docs/RELEASE.md).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archive
+          path: target/dist/
+          retention-days: 7
   build-paths:
     name: no build paths in released files
     runs-on: ubuntu-latest
