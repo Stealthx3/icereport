@@ -3,21 +3,8 @@ K='bindings/kotlin/Icereport.kt'; P='bindings/kotlin/IcereportPlatform.kt'; C='i
 sh=pathlib.Path('scripts/check-bindings.sh').read_text()
 a=sh.index('echo "== C++'); b=sh.index('# Kotlin and JNA in')
 pathlib.Path('scripts/k-tmp.sh').write_text(sh[:a]+sh[b:])
-B=[("none",K,"",""),
-("leak string",K,"    } finally {\n        icereport_string_free(p)\n    }","    } finally {\n    }"),
-("leak handle",K,"        pointer?.let(free)\n",""),
-("use after close",K,"        pointer = null\n",""),
-("no wipe",K,"        input.fill(0)\n",""),
-("nul",K,"if (value.contains(0))","if (false)"),
-("surrogate",K,"throwOnInvalidSequence = true","throwOnInvalidSequence = false"),
-("abi",K,"f.icereport_abi_version() != ABI_VERSION","false"),
-("missing",K,"Functions::class.java.declaredMethods.map { it.name }.sorted().forEach(::need)",""),
-("latin1 text",K,'return p.getString(0, "UTF-8")','return p.getString(0, "ISO-8859-1")'),
-("runtime os",P,'if (inFlatpak(c)) "/run/host/os-release" else "/etc/os-release"','"/etc/os-release"'),
-("reads too much",P,'"os.family" -> "linux"','"os.family" -> "linux".also { computer.read("/etc/hostname") }'),
-("two gpus",P,".singleOrNull()",".firstOrNull()"),
-("serial",P,"digits >= 4 && part.length >= 8","false"),
-("offset",P,"if (offset < 0) '-' else '+'","'+'"),
+B=[("use after close",K,"        pointer = null\n","        pointer = pointer\n"),
+("bool",K,"added == 0.toByte()","false"),
 ]
 for n,f,x,y in B:
     p=pathlib.Path(f); s=p.read_text()
