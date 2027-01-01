@@ -296,13 +296,6 @@ fn bad_arguments_are_errors_not_crashes() {
         let unfilled = made(icereport_prepare(c"{}".as_ptr(), zero.as_ptr(), 32)).map(|_| ());
         let error = r#"{"errors":[{"code":"API_INPUT","path":"/report_key"}]}"#;
         assert_eq!(unfilled, Err(error.to_owned()));
-        assert!(!icereport_keys_add(
-            host.keys,
-            KID.as_ptr(),
-            zero.as_ptr(),
-            32
-        ));
-        assert!(last_error().contains(r#""path":"/key""#));
         assert!(!icereport_keys_add(null_mut(), KID.as_ptr(), key, 32));
         let utf8 = take(icereport_validate(bad.as_ptr().cast()));
         assert!(utf8.expect_err("not UTF-8").contains("API_UTF8"));
@@ -310,6 +303,13 @@ fn bad_arguments_are_errors_not_crashes() {
         let host = Host::new();
         assert!(!icereport_keys_add(host.keys, KID.as_ptr(), key, 31));
         assert!(last_error().contains("API_INPUT"));
+        assert!(!icereport_keys_add(
+            host.keys,
+            KID.as_ptr(),
+            zero.as_ptr(),
+            32
+        ));
+        assert!(last_error().contains(r#""path":"/key""#));
         // Another thread's error is its own.
         std::thread::spawn(|| assert_eq!(last_error(), ""))
             .join()
