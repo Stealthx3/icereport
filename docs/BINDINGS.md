@@ -1,6 +1,6 @@
 # Language bindings and platform collectors
 
-Bindings are thin: documents go in and come out as JSON text, and what each call means is written in [`icereport.h`](../include/icereport.h) and [C-ABI.md](C-ABI.md). Why they look like this: [BINDINGS-DESIGN.md](BINDINGS-DESIGN.md).
+Bindings are thin: documents go in and come out as JSON text, and what each call means is written in [`icereport.h`](../include/icereport.h) and [C-ABI.md](C-ABI.md). Why they look like this: [BINDINGS-DESIGN.md](BINDINGS-DESIGN.md). For the two apps: [IceBreaker](apps/ICEBREAKER.md), [IceFin Player](apps/ICEFIN.md).
 
 | Language | Binding | Collector |
 | --- | --- | --- |
@@ -101,6 +101,7 @@ The pretend computers are made up. Before the first release, run the collector o
 - that the binding has every function of `icereport.h`;
 - every `validate` and `prepare` vector, byte for byte;
 - the way from consent to receipt, the browser link, and the refusals;
+- the documents in [`examples/apps`](../examples/apps), which IceBreaker and IceFin copy, in every category;
 - the collector on the pretend computers of [`collect.json`](../tests/bindings/collect.json), and that each field opens only its own files;
 - that icereport keeps every collected value, also those of the computer the test runs on, which it never prints.
 

@@ -399,7 +399,7 @@ def test_the_apps_documents(run, _):
                 "destination": notice["notice"]["destination_id"], "basis": "consent",
                 "capture": {"method": "user_action", "preview": True}, "notice": notice["digest"],
                 "profile": notice["notice"]["profile"],
-                "separate": ["cross_border", "public_destination"],
+                "separate": ["cross_border"] + ["public_destination"] * (category != "security"),
                 "subject": {"child": False, "parental_consent": False}})
             context = {**packs, "signals": [], "now": "2027-01-01T10:01:00.000Z",
                        "receipt_id": "0" * 26, "notice": notice["digest"]}
@@ -409,6 +409,7 @@ def test_the_apps_documents(run, _):
                 assert "CONSENT_CONNECTOR" in run.refused("submit", token, context), where
             else:
                 run("submit", token, context)
+                assert '"event":"use"' in run("ledger_json"), where
                 step = json.loads(run("step"))["request"]
                 form = "security/advisories/new" if category == "security" else "issues/new?"
                 repo = f"https://github.com/{app['connector']['owner']}/{app['connector']['repo']}/"
