@@ -43,7 +43,7 @@ Text of the release page: [release-notes/v0.1.0.md](release-notes/v0.1.0.md) · 
 | CI: all tests, licences, known vulnerabilities, no build paths, size under 1.5 MB, PII scan | Done |
 | The lists for InputCaps and DisplayCaps reports are as new as the libraries | Done 2027-01-01. Repeat on the day |
 | Lab: `scripts/gate.sh` on `main` (8c12df25) | Passed 2027-01-01 |
-| Lab: fuzzing, 10 minutes per target | `json_roundtrip` and `request_parse` passed on 2027-01-01. **Open:** `prepare_input`, `scrub_canary`, `c_abi` |
+| Lab: fuzzing, 10 minutes per target | All five passed 2027-01-01, on 8c12df25: no crash, no leak |
 | Steam Deck, laptop, IceFin's KDE runtime ([list](BINDINGS.md#to-check-on-real-hardware)) | **Open**; the release page says so |
 | Gate 3: a report sent to the real GitHub ([E2E.md](E2E.md)) | **Open**; the release page says that apps shouldn't send by themselves yet |
 
