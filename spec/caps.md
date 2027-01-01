@@ -27,6 +27,7 @@ A kept attachment's draft field carries `omitted`: **at least** how many members
 
 - An unknown member counts once, whatever is inside it.
 - The summary repeats facts from the snapshot, so of the two counts only the larger is used.
+- A device name refused in the summary isn't counted when the snapshot keeps the same device's name: a summary entry has no bus type, so a `platform` device's name fails there ([below](#names)) and nothing is lost.
 - A value cut short (a kernel's own suffix) counts once.
 
 Not counted, because nothing unexpected was left out: members the allowlist knows and never keeps (rule `drop`: provenance, paths, free text; they are listed in the allowlist, the same for every report), evidence that is text (rule `fact`), unknown members that are `null`, and values the library had already masked (`"redacted": "redacted"`).
@@ -85,11 +86,11 @@ A schema can change without a new version number, so `generated_from` names the 
 | `{"phrases": [...]}` | One of the libraries' fixed sentences, or several joined with `; `. `{}` in a template stands for numbers, units and format names only |
 | `{"id": "ID"}`, `{"id": "MAC"}` | An identifier, re-keyed: a string, or a library's sensitive value `{"kind", "clear"}` / `{"kind", "redacted"}` (kind `bluetooth_address` gives `MAC`) |
 | `{"object": {member: rule, ...}, "required": [...]}` | An object with only the listed members; left out if a `required` member didn't survive |
-| `{"device": {member: rule, ...}}` | As `object`, and decides the `name` rules inside it |
+| `{"device": {member: rule, ...}}` | As `object`, and decides the `name` rules inside it. Another `device` inside it, at any depth, is a document error |
 | `{"array": rule}` | An array; elements that don't fit are left out |
 | `{"value": rule}` | A Caps `Value` wrapper: `state` (`known` or `unknown`), `confidence` and `reason` from the document's closed lists, and `value` through the rule (without it, the wrapper goes). `provenance` and `detail` are known and never kept |
 | `{"tagged": {"tag": key, "variants": {name: members}}}` | An object chosen by its `tag` member, with that variant's members; a variant can be `"drop"` |
-| `{"either": [rule, ...]}` | The first rule that fits. An alternative that holds an `id` rule, at any depth, is a document error |
+| `{"either": [rule, ...]}` | The first rule that fits. An alternative that holds an `id`, `name` or `device` rule, at any depth, is a document error |
 | `{"ref": name}` | The rule in `defs` |
 
 `token` and `label` refuse a string with 12 or more hex digits in a row or `sha256:` in it: a serial, a hash or raw bytes, never a capability. The full scrub still runs over everything these rules keep.
