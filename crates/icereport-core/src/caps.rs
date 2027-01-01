@@ -227,6 +227,10 @@ fn parse_rule(v: &Value, at: &str) -> Result<Rule, AllowlistError> {
     }
 }
 
+fn is_device(r: &Rule) -> bool {
+    matches!(r, Rule::Object { device: true, .. })
+}
+
 impl Rule {
     /// The rules directly inside this one (a `ref`'s target not included).
     fn children(&self) -> Vec<&Rule> {
@@ -250,8 +254,9 @@ impl Allowlist {
     ///
     /// # Errors
     /// When the document isn't a valid `icereport.caps-allowlist/1`, a `ref` names no
-    /// definition, or an `either` alternative holds an `id` rule at any depth (a failed
-    /// alternative would use up a pseudonym number).
+    /// definition, an `either` alternative holds an `id`, `name` or `device` rule at any depth (a
+    /// failed alternative would use up a pseudonym number or count a name), or a `device` holds
+    /// another.
     pub fn parse(text: &str) -> Result<Self, AllowlistError> {
         let doc = json::parse(text).map_err(|e| AllowlistError(format!("{e:?}")))?;
         if doc.get("schema").and_then(Value::as_str) != Some(ALLOWLIST_SCHEMA_ID) {
@@ -296,22 +301,42 @@ impl Allowlist {
             return err(format!("ref {name:?} names no definition"));
         }
         if let Rule::Either(alts) = r
-            && alts.iter().any(|a| self.holds_id(a, &mut Vec::new()))
+            && alts.iter().any(|a| {
+                let counted =
+                    |r: &Rule| matches!(r, Rule::Id(_) | Rule::Name) || is_device(r);
+                self.holds(a, &counted, &mut Vec::new())
+            })
         {
-            return err("an either alternative holds an id rule");
+            return err("an either alternative holds an id, name or device rule");
+        }
+        if is_device(r)
+            && r.children()
+                .into_iter()
+                .any(|c| self.holds(c, &is_device, &mut Vec::new()))
+        {
+            return err("a device rule holds another device rule");
         }
         r.children().into_iter().try_for_each(|c| self.check(c))
     }
 
-    fn holds_id<'a>(&'a self, r: &'a Rule, seen: &mut Vec<&'a str>) -> bool {
+    /// Whether `r` or a rule inside it, through `ref`s too, is one `wanted` looks for.
+    fn holds<'a>(
+        &'a self,
+        r: &'a Rule,
+        wanted: &dyn Fn(&Rule) -> bool,
+        seen: &mut Vec<&'a str>,
+    ) -> bool {
         match r {
-            Rule::Id(_) => true,
+            _ if wanted(r) => true,
             Rule::Ref(name) if seen.contains(&name.as_str()) => false,
             Rule::Ref(name) => {
                 seen.push(name);
-                self.defs.get(name).is_some_and(|d| self.holds_id(d, seen))
+                self.defs.get(name).is_some_and(|d| self.holds(d, wanted, seen))
             }
-            _ => r.children().into_iter().any(|c| self.holds_id(c, seen)),
+            _ => r
+                .children()
+                .into_iter()
+                .any(|c| self.holds(c, wanted, seen)),
         }
     }
 
@@ -473,7 +498,10 @@ pub fn intake(
         }
         wipe(&mut Value::String(id));
     }
-    let omitted = omitted - elsewhere - (copies.summary - elsewhere).min(copies.snapshot);
+    // Bounded by what the summary lost, whatever an allowlist's rules did with a refused name.
+    let elsewhere = elsewhere.min(copies.summary);
+    let twice = (copies.summary - elsewhere).min(copies.snapshot);
+    let omitted = omitted.saturating_sub(elsewhere + twice);
     match out {
         Some(value) => Ok(Rebuilt {
             value,
@@ -1066,10 +1094,11 @@ fn apply_inner(
             let name_ok = if *device { may_name(v, cx) } else { name_ok };
             let names = (cx.names_kept, cx.names_refused);
             let mut out = Value::Object(object(members, input, None, path, name_ok, depth, cx));
-            if *device {
-                note_names(v, path, names, cx);
-            }
             if required.iter().all(|r| out.get(r).is_some()) {
+                // Only now: a name that goes with its device is neither kept nor excused.
+                if *device {
+                    note_names(v, path, names, cx);
+                }
                 return Some(out);
             }
             wipe(&mut out);
