@@ -156,13 +156,13 @@ Measured on 1 January in CI (Linux x86_64, `build-release.sh ffi`, symbols strip
 
 | | |
 | --- | --- |
-| Library | **1,615,352 bytes**, 728 kB compressed |
+| Library | **1,480,040 bytes**, 677 kB compressed |
 | At the app's start | Nothing: it is loaded when the report window opens |
 | Loading it | 0.2 ms |
-| Censoring a log of 300 lines | 2.3 ms |
+| Censoring a log of 300 lines | 3.9 ms, each line with a user name, an address and a link |
 | Memory | About 1.5 MB with that log |
 
-**The library is over the 1.5 MB that the last gate allows.** The project still uses Cargo's default release settings, so link-time optimization and optimizing for size are left to try.
+**The library is under the 1.5 MB that the last gate allows, by 20 kB.** With Cargo's default settings it had 1,623,264 bytes. CI refuses a library over the limit. Other platforms aren't measured yet.
 
 **Tests**
 

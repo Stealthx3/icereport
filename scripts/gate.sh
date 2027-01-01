@@ -20,6 +20,7 @@ after=$(find spec -type f -name '*.json' -print0 | sort -z | xargs -0 sha256sum)
 step "fmt";     cargo fmt --all --check
 step "clippy";  cargo clippy --workspace --all-targets --locked -- -D warnings
 step "test";    cargo test --workspace --locked
+step "test, as released"; cargo test --workspace --locked --release
 step "wasm";    cargo build --locked --target wasm32-unknown-unknown -p icereport-core -p icereport-consent -p icereport-wasm
 step "C ABI: header, exports, example"; bash scripts/gen-header.sh --check; bash scripts/check-c-abi.sh
 step "relay server (its own workspace)"

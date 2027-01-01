@@ -396,3 +396,10 @@ fn the_abi_number_is_the_same_everywhere() {
     let version = unsafe { std::ffi::CStr::from_ptr(icereport_version()) };
     assert_eq!(version.to_str(), Ok(env!("CARGO_PKG_VERSION")));
 }
+
+/// Also in a release build (`cargo test --release`), where Rust leaves the check out by default.
+#[test]
+fn a_number_that_overflows_is_an_error() {
+    let max = std::hint::black_box(u32::MAX);
+    assert!(std::panic::catch_unwind(|| max + 1).is_err());
+}

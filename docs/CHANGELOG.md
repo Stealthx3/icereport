@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - C ABI: `icereport_draft_text`, the report as readable markdown for a file the user saves.
 
 ### Changed
+- The released C library is under 1.5 MB (1,480,040 bytes on Linux x86-64, 1,623,264 before), comes without symbols and checks for overflowing numbers. CI enforces the limit.
 - Links in `url` mode carry no labels: GitHub lets only people who may label issues use them.
 - The released C library and relay server no longer hold paths of the machine that built them (`scripts/build-release.sh`); CI checks the finished files.
 - **Breaking:** for GitHub the notice gives a number of days only when the host states `retention_days`, and otherwise says the report stays until the maintainers delete it. `retention_days` is refused for a public repository without a relay, and required where the rules have a maximum (`gdpr`). String tables need three new keys.

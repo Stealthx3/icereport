@@ -22,6 +22,11 @@ unicode-normalization = { version = "0.1", default-features = false }
 [workspace]
 members = ["."]
 
+# As the library is released (../Cargo.toml), apart from link-time optimization.
+[profile.release]
+opt-level = 2
+codegen-units = 1
+
 [[bin]]
 name = "json_roundtrip"
 path = "fuzz_targets/json_roundtrip.rs"
