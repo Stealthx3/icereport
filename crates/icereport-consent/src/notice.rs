@@ -291,8 +291,9 @@ pub fn generate(
         errs.push(nerr("NOTICE_RETENTION", "/retention_days"));
     }
     let required = |e: &str| r.notice.contains(e);
-    if required("controller_contact")
-        && (info.controller.trim().is_empty() || info.contact.trim().is_empty())
+    let asks = required("retention") && days.is_none();
+    if (required("controller_contact") && info.controller.trim().is_empty())
+        || ((required("controller_contact") || asks) && info.contact.trim().is_empty())
     {
         errs.push(nerr("NOTICE_ELEMENT", "/controller_contact"));
     }

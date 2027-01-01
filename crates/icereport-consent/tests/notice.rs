@@ -267,6 +267,24 @@ fn a_number_of_days_is_promised_only_where_someone_keeps_it() {
     }
 }
 
+/// "Ask here" needs an address, also where no rule asks for a contact.
+#[test]
+fn asking_for_deletion_needs_a_contact() {
+    let catalog = Catalog::standard().unwrap();
+    let req = request(&catalog);
+    let mut resolved = PackSet::select(&["strategy-a@0.1.0"])
+        .unwrap()
+        .resolve("DE")
+        .unwrap();
+    assert!(resolved.rules.notice.remove("controller_contact"));
+    let mut i = info(true, false, "DE");
+    i.contact = " ".into();
+    let errs = notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).unwrap_err();
+    assert_eq!(errs[0].to_string(), "NOTICE_ELEMENT at /controller_contact");
+    i.retention_days = Some(30);
+    assert!(notice::generate(&req, &catalog, &resolved, &i, &Strings::english()).is_ok());
+}
+
 /// The token records where the report goes, so the notice says it even when no rule pack asks.
 #[test]
 fn where_it_goes_is_shown_without_a_rule_for_it() {
