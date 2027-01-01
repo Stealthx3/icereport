@@ -55,7 +55,7 @@ It loads through IceFin's `SuiteLibrary`, with one exception to build in: `ICEFI
 
 A collector gets the request's list of fields and reads only those, once, when the report window opens. It starts no program on the host. What it can't read, it **leaves out**: the preview then shows "unknown" and the draft says `absent`. It never guesses.
 
-The Kotlin and C++ collectors are separate code, kept equal by one set of test folders: a pretend `/proc`, `/sys` and `/etc` with the expected values.
+The Kotlin and C++ collectors are separate code, kept equal by one set of test folders: a pretend `/proc`, `/sys` and `/etc` with the expected values. The C++ one is built, with its exact rules in [BINDINGS.md](BINDINGS.md).
 
 "Tried" means I read it on 1 January inside a Flatpak sandbox with the freedesktop 26.08 runtime and no device or host-file permission, on one desktop computer. IceFin's KDE 6.11 runtime, a Steam Deck and a laptop are still to be tried.
 
@@ -70,13 +70,13 @@ The Kotlin and C++ collectors are separate code, kept equal by one set of test f
 | `device.model` | `sys_vendor` and `product_name` in the same folder. Never the serial numbers | Tried |
 | `hw.cpu`, `hw.cpu_cores` | `/proc/cpuinfo` | Tried |
 | `hw.ram` | `MemTotal` in `/proc/meminfo` | Tried |
-| `hw.gpu` | The name from the app's own graphics code; else the vendor number in `/sys/class/drm`, as vendor only | Folder tried. With two GPUs and no name from the app: unknown |
+| `hw.gpu` | The name from the app's own graphics code; else the vendor number in `/sys/class/drm`, as vendor only | Folder tried. With GPUs of two vendors and no name from the app: unknown |
 | `hw.gpu_driver` | The app's own graphics code; for NVIDIA also `/proc/driver/nvidia/version` | NVIDIA file tried |
 | `display.resolution`, `.refresh`, `.scale`, `.count` | The app's toolkit: Qt's screens; Java's graphics devices | Same. IceBreaker runs through XWayland, whose refresh rate and scale may not be the screen's: unknown there |
 | `display.hdr` | IceFin's capability model, only its "yes" or "no" | Same. IceBreaker: unknown |
 | `locale.language`, `locale.region` | The app's interface language | Same |
 | `locale.timezone` | The system's current offset, as `UTC±HH:MM` | Same |
-| `network.type` | `/sys/class/net`: links that are up, and whether wireless. Never addresses or names | Tried. Neither app asks for it |
+| `network.type` | `/sys/class/net`: links that are up, and whether wireless. Never addresses or names | Tried. Neither app asks for it, so the collectors leave it out for now |
 
 - Names of CPUs, GPUs and devices are tidied into the form icereport takes, vendor first, words joined by `-`. icereport then cuts them down to the level the request asks for.
 - IceBreaker's Settings → Drivers already reads the GPU through `vulkaninfo` and `glxinfo` **on the host**. The report uses that result only if the app already has it from those settings, and otherwise the vendor.

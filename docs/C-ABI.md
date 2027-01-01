@@ -59,6 +59,8 @@ Codes of this layer, beside the spec's `REQ_`, `PREP_`, `NOTICE_`, `CONSENT_`, `
 
 In place of `rule_packs` (names of shipped packs), `rule_pack_documents` takes an array of the host's own `icereport.rulepack/1` documents.
 
+**C++ and other languages:** [BINDINGS.md](BINDINGS.md).
+
 ## Building
 
 `scripts/build-release.sh ffi` gives `libicereport.so` (or `.dylib`, `.dll`) and `libicereport.a`. On Linux and FreeBSD the shared library has the soname `libicereport.so.<ABI version>`, so ship or link it under that name; `--no-default-features` leaves the soname out. On Android it has none, because a package only carries files named `lib*.so`. The shared library comes without symbols; set `CARGO_PROFILE_RELEASE_STRIP=none` to keep them. The script is `cargo build --release -p icereport-ffi` without the build machine's paths: panic messages and debug information name `crates/…/src/lib.rs`, not the home folder in front of it. Ship what the script builds, since plain `cargo build` leaves those paths in; `scripts/check-build-paths.sh` checks the files on Linux. `scripts/gen-header.sh` writes the header. `scripts/check-c-abi.sh` checks that the library exports exactly the header's functions and is under 1.5 MB, and builds and runs the example as C and C++ against the shared library and as C against the static one.
