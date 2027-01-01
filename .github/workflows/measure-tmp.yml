@@ -19,7 +19,9 @@ jobs:
         with:
           tool: cargo-bloat
       - run: |
+          sed -i 's/"staticlib", "cdylib", "rlib"/"cdylib"/' crates/icereport-ffi/Cargo.toml
           cargo bloat --release -p icereport-ffi --crates -n 20
           cargo bloat --release -p icereport-ffi -n 40 -w
           size -A target/release/libicereport.so | sort -k2 -n | tail -14
+          git checkout crates
       - run: cargo test --release --workspace 2>&1 | grep -E "test result|FAILED|panicked|Running" 
