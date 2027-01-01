@@ -376,6 +376,23 @@ pub struct Rebuilt {
     pub omitted: usize,
 }
 
+/// What the snapshot says about one device id, and what became of the device's name.
+struct Verdict {
+    /// The snapshot shows the device isn't Bluetooth.
+    not_bluetooth: bool,
+    /// The rebuilt snapshot has its name.
+    name_kept: bool,
+    /// How many of its summary names were refused.
+    summary_refused: usize,
+}
+
+/// What was left out of each half of a report.
+#[derive(Default)]
+struct Halves {
+    summary: usize,
+    snapshot: usize,
+}
+
 struct Cx<'s, 'k> {
     list: &'static Allowlist,
     scrubber: &'s mut Scrubber<'k>,
@@ -387,10 +404,12 @@ struct Cx<'s, 'k> {
     replaced: Vec<Replaced>,
     omitted: usize,
     /// What was left out of the summary and of the snapshot, which say the same things twice.
-    copies: Vec<usize>,
-    /// Per raw device id, whether the snapshot shows it isn't Bluetooth; `None` without a
-    /// snapshot.
-    verdicts: Option<BTreeMap<String, bool>>,
+    copies: Halves,
+    /// Device names kept and refused so far.
+    names_kept: usize,
+    names_refused: usize,
+    /// Per raw device id; `None` without a snapshot.
+    verdicts: Option<BTreeMap<String, Verdict>>,
 }
 
 impl Cx<'_, '_> {
@@ -433,7 +452,9 @@ pub fn intake(
         replayed: is_replayed(v),
         replaced: Vec::new(),
         omitted: 0,
-        copies: Vec::new(),
+        copies: Halves::default(),
+        names_kept: 0,
+        names_refused: 0,
         verdicts: verdicts(list, v),
     };
     let out = apply(&list.root, v, "", false, 0, &mut cx);
@@ -444,13 +465,15 @@ pub fn intake(
         verdicts,
         ..
     } = cx;
-    let omitted = match copies[..] {
-        [a, b] => omitted - a.min(b),
-        _ => omitted,
-    };
-    for (id, _) in verdicts.into_iter().flatten() {
+    // A summary name the snapshot keeps isn't left out of the report.
+    let mut elsewhere = 0;
+    for (id, d) in verdicts.into_iter().flatten() {
+        if d.name_kept {
+            elsewhere += d.summary_refused;
+        }
         wipe(&mut Value::String(id));
     }
+    let omitted = omitted - elsewhere - (copies.summary - elsewhere).min(copies.snapshot);
     match out {
         Some(value) => Ok(Rebuilt {
             value,
@@ -747,7 +770,7 @@ fn shows_not_bluetooth(v: &Value) -> bool {
 }
 
 /// The snapshot's verdict per raw device id. Two devices with one id must both show it.
-fn verdicts(list: &Allowlist, report: &Value) -> Option<BTreeMap<String, bool>> {
+fn verdicts(list: &Allowlist, report: &Value) -> Option<BTreeMap<String, Verdict>> {
     let mut at = report;
     for step in &list.device_index {
         at = at.get(step)?;
@@ -757,8 +780,12 @@ fn verdicts(list: &Allowlist, report: &Value) -> Option<BTreeMap<String, bool>> 
         if let Some(id) = d.get("id").and_then(Value::as_str) {
             let ok = shows_not_bluetooth(d);
             out.entry(id.to_owned())
-                .and_modify(|v| *v &= ok)
-                .or_insert(ok);
+                .and_modify(|v: &mut Verdict| v.not_bluetooth &= ok)
+                .or_insert(Verdict {
+                    not_bluetooth: ok,
+                    name_kept: false,
+                    summary_refused: 0,
+                });
         }
     }
     Some(out)
@@ -770,9 +797,25 @@ fn may_name(v: &Value, cx: &Cx<'_, '_>) -> bool {
     let id = v.get("id").and_then(Value::as_str);
     let snapshot = match &cx.verdicts {
         None => true,
-        Some(map) => id.and_then(|i| map.get(i)).copied().unwrap_or(false),
+        Some(map) => id
+            .and_then(|i| map.get(i))
+            .is_some_and(|d| d.not_bluetooth),
     };
     snapshot && shows_not_bluetooth(v)
+}
+
+/// Notes for a device object's id what became of its names; `before` is the counts from before it.
+fn note_names(v: &Value, path: &str, before: (usize, usize), cx: &mut Cx<'_, '_>) {
+    let (kept, refused) = (cx.names_kept - before.0, cx.names_refused - before.1);
+    let id = v.get("id").and_then(Value::as_str);
+    let Some(d) = id.and_then(|i| cx.verdicts.as_mut()?.get_mut(i)) else {
+        return;
+    };
+    if path.starts_with("/summary/") {
+        d.summary_refused += refused;
+    } else {
+        d.name_kept |= kept > 0;
+    }
 }
 
 /// A CEC physical address as a number: an integer, or the dotted form `a.b.c.d` of four hex
@@ -907,8 +950,10 @@ fn object(
         if let Some(kept) = apply(rule, v, &pointer(path, k), name_ok, depth + 1, cx) {
             out.push((k.clone(), kept));
         }
-        if path.is_empty() && matches!(k.as_str(), "summary" | "snapshot") {
-            cx.copies.push(cx.omitted - before);
+        match k.as_str() {
+            "summary" if path.is_empty() => cx.copies.summary += cx.omitted - before,
+            "snapshot" if path.is_empty() => cx.copies.snapshot += cx.omitted - before,
+            _ => {}
         }
     }
     out
@@ -1021,7 +1066,11 @@ fn apply_inner(
                 return cx.refuse();
             };
             let name_ok = if *device { may_name(v, cx) } else { name_ok };
+            let names = (cx.names_kept, cx.names_refused);
             let mut out = Value::Object(object(members, input, None, path, name_ok, depth, cx));
+            if *device {
+                note_names(v, path, names, cx);
+            }
             if required.iter().all(|r| out.get(r).is_some()) {
                 return Some(out);
             }
@@ -1089,6 +1138,15 @@ fn apply_inner(
                 cx.omitted += 1;
             }
             Some(Value::string(kept))
+        }
+        Rule::Name => {
+            let kept = leaf(rule, v, name_ok);
+            if kept.is_none() {
+                cx.names_refused += 1;
+                return cx.refuse();
+            }
+            cx.names_kept += 1;
+            kept
         }
         _ => match leaf(rule, v, name_ok) {
             Some(kept) => Some(kept),

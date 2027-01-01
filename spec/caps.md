@@ -27,6 +27,7 @@ A kept attachment's draft field carries `omitted`: **at least** how many members
 
 - An unknown member counts once, whatever is inside it.
 - The summary repeats facts from the snapshot, so of the two counts only the larger is used.
+- A device name refused in the summary isn't counted when the snapshot keeps the same device's name: a summary entry has no bus type, so a `platform` device's name fails there ([below](#names)) and nothing is lost.
 - A value cut short (a kernel's own suffix) counts once.
 
 Not counted, because nothing unexpected was left out: members the allowlist knows and never keeps (rule `drop`: provenance, paths, free text; they are listed in the allowlist, the same for every report), evidence that is text (rule `fact`), unknown members that are `null`, and values the library had already masked (`"redacted": "redacted"`).
