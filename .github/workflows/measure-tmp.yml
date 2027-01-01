@@ -1,0 +1,35 @@
+name: measure (temporary)
+on:
+  push:
+    branches: [phase-4/bindings-design]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: bash scripts/build-release.sh ffi
+      - run: |
+          f=target/release/libicereport.so
+          ls -l $f; cp $f /tmp/l.so; strip /tmp/l.so; ls -l /tmp/l.so; gzip -9 -k /tmp/l.so; ls -l /tmp/l.so.gz
+          objdump -T $f | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -3; readelf -d $f | grep NEEDED
+          cat > /tmp/m.py <<'P'
+          import ctypes, json, time, statistics as s, resource, glob
+          r=lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+          a=r(); t=time.perf_counter(); L=ctypes.CDLL('/tmp/l.so'); L.icereport_abi_version(); print('load ms', (time.perf_counter()-t)*1e3, 'rss kB', r()-a)
+          L.icereport_prepare.restype=ctypes.c_void_p; L.icereport_draft_free.argtypes=[ctypes.c_void_p]; L.icereport_last_error.restype=ctypes.c_char_p
+          key=bytes(range(1,33))
+          for n in (0,300,5000):
+              q={"request":{"schema":"icereport.request/1","category":"performance","fields":[{"id":"app.version","purpose":"match the build"},{"id":"log.tail","purpose":"events","params":{"lines":max(n,1)}}],"policy":"warn"},
+                 "values":{"app.version":"2.0.1","log.tail":"\n".join(f"12:00:{i%60:02}.{i%1000:03} [info] player state changed to buffering at position {i} on https://media.example.com/v/{i}" for i in range(max(n,1)))}}
+              b=json.dumps(q).encode(); ts=[]
+              for _ in range(11):
+                  t=time.perf_counter(); d=L.icereport_prepare(b,key,len(key)) if PROTO3 else L.icereport_prepare(b,key); ts.append((time.perf_counter()-t)*1e3)
+                  if not d: print(L.icereport_last_error()); break
+                  L.icereport_draft_free(d)
+              print(n,'lines; first',ts[0],'median',s.median(ts),'rss kB',r()-a)
+          P
+          if grep -A4 'icereport_prepare(' include/icereport.h | grep -q _len; then P=True; else P=False; fi
+          sed -i "s/^r=lambda/PROTO3=$P\nr=lambda/" /tmp/m.py; python3 /tmp/m.py
