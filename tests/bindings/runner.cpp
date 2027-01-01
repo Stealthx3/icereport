@@ -156,6 +156,10 @@ int main(int argc, char **argv) {
       });
       answer = Text::ok(broken->validate("{}").internal() ? "yes" : "no");
       if (lib.validate("{}").internal()) answer = Text::ok("also a refusal");
+    } else if (call == "own") { // what only this language can get wrong
+      auto empty = Library::load(nullptr);
+      const bool refused = !empty && empty.error().find("BINDING_MISSING") != std::string::npos;
+      answer = Text::ok(refused ? "ok" : "an empty resolve");
     } else if (call == "collect") { // folder, fields, variables, UTC offset in minutes
       Pretend system;
       system.root = arg(0);

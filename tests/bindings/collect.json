@@ -137,6 +137,56 @@
       "expect": { "os.family": "linux", "runtime.sandbox": "none", "hw.cpu_cores": 1 }
     },
     {
+      "id": "a-serial-number-after-the-name",
+      "files": {
+        "/sys/class/dmi/id/sys_vendor": "ExampleCo\n",
+        "/sys/class/dmi/id/product_name": "Vista 0AB0000CDE\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none", "device.model": "ExampleCo" }
+    },
+    {
+      "id": "a-serial-number-of-digits",
+      "files": {
+        "/sys/class/dmi/id/sys_vendor": "ExampleCo\n",
+        "/sys/class/dmi/id/product_name": "000000\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none", "device.model": "ExampleCo" }
+    },
+    {
+      "id": "a-serial-number-in-groups",
+      "files": {
+        "/sys/class/dmi/id/sys_vendor": "ExampleCo\n",
+        "/sys/class/dmi/id/product_name": "Vista 00-0000A0BC-1\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none", "device.model": "ExampleCo" }
+    },
+    {
+      "id": "a-serial-number-as-the-vendor",
+      "files": {
+        "/sys/class/dmi/id/sys_vendor": "0AB0000CDE\n",
+        "/sys/class/dmi/id/product_name": "Vista\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none" }
+    },
+    {
+      "id": "a-model-number-is-no-serial-number",
+      "files": {
+        "/sys/class/dmi/id/sys_vendor": "ExampleCo\n",
+        "/sys/class/dmi/id/product_name": "NUX00PAHi0 OptiVista 0000\n"
+      },
+      "env": {},
+      "offset": null,
+      "expect": { "os.family": "linux", "runtime.sandbox": "none", "device.model": "ExampleCo-NUX00PAHi0-OptiVista-0000" }
+    },
+    {
       "id": "an-empty-computer",
       "files": {},
       "env": { "SNAP": "" },
